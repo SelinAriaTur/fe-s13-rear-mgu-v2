@@ -289,6 +289,14 @@
   revision: Google-indexed public PDF; automated curl received HTTP 403 WAF so online
     hash unverified (also see https://hi-lite.se/hi-lite-techs/)
   sha256: 0578bc13d9a96551ebf322fe3389a7baa222388cfb8cbec2daf9a97d0d0d7473
+- path: docs/references/datasheets/Texas-Instruments_SLUAAR5-IEC-60664-Motor-Drive-Insulation-Design_Aug-2023.pdf
+  title: SLUAAR5 IEC 60664 Motor Drive Insulation Design
+  issuer: Texas Instruments
+  url: https://www.ti.com/lit/wp/sluaar5/sluaar5.pdf
+  access: public_direct
+  retrieved_on: '2026-12-22'
+  revision: Aug 2023
+  sha256: 7993530b9da0ba93e4c8447bba3961d8115dcd32a1d960d5854e437072f592bc
 - path: docs/references/datasheets/Thyssenkrupp_powercore-NO_Catalog.pdf
   title: powercore Non-Oriented Electrical Steel Product Range
   issuer: thyssenkrupp Steel
@@ -386,3 +394,187 @@
   retrieved_on: '2026-12-16'
   revision: null
   sha256: 60252416a35c0cf3c92dc3dd16f64cfff898c9908f17d8aeea926267bee4420c
+- path: docs/references/regulations/FIA_Appendix-J-Art-251-Classification-and-Definitions_2027.pdf
+  title: Appendix J Art 251 Classification and Definitions
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: '2027'
+  sha256: 301a641cbdecdbe10a2e797a0773dbb4b401dac1be1ecc67b6330804a562e3d5
+- path: docs/references/regulations/FIA_Appendix-J-Art-253-Safety-Equipment_2027.pdf
+  title: Appendix J Art 253 Safety Equipment
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: '2027'
+  sha256: 0485e71e3568e229c5c73eb0191ff14bc1357a1e3be3b58851d0692cc5b2d680
+- path: docs/references/regulations/FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf
+  title: Appendix J Art 266 Energy Regulations
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: '2027'
+  sha256: 55848c27472d725aa47d2baf34d53d271b08f4eec520dc94310a1ee9f338a3a3
+- path: docs/references/regulations/FIA_FE-Manufacturer-Registration-Procedure_S13-16-V3.pdf
+  title: FE Manufacturer Registration Procedure
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: S13-16 V3
+  sha256: 792a4ec7eef70f8198edd5f4e15c5f26cecdf418050f3991188709b395599b21
+- path: docs/references/regulations/FIA_FE-Sporting-Regulations_2026-2027.pdf
+  title: FE Sporting Regulations
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: 2026-2027
+  sha256: 287701129ad592900a347858b1f8f926fbfc10add25f38f5e6a40d7812635f78
+- path: docs/references/regulations/FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf
+  title: FE Technical Regulations
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: 2026-2027 S13 V22
+  sha256: b3eeec853250e3bb0a9ee0a18c7d88fd2904b64ee15461eaf1e08f8e75b8c12f
+- path: docs/references/regulations/FIA_Technical-List-112-FE-Gen4-Sensors-and-Valves_v00-2025-06-04.pdf
+  title: Technical List 112 FE Gen4 Sensors and Valves
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: v00 2025-06-04
+  sha256: 876e17dd442a440237cb65cdd6e87d4c31ed74b3c8d8a38158272fb01a975e80
+- path: docs/references/regulations/UNECE_Manual-of-Tests-and-Criteria-UN-38.3_Rev-8-2023.pdf
+  title: Manual of Tests and Criteria UN 38.3
+  issuer: UNECE
+  url: https://unece.org
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: Rev 8 2023
+  sha256: d892df851727dd1cd06cf87ff02811f5b66e1f2133524e51a7c9873e65c6d533
+- path: docs/references/regulations/UNECE_Manual-of-Tests-and-Criteria-UN-38.3_Rev-8-Amend-1-2025.pdf
+  title: Manual of Tests and Criteria UN 38.3
+  issuer: UNECE
+  url: https://unece.org
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: Rev 8 Amend 1 2025
+  sha256: 534abc4b5ecdd56d615e0fa16fb38bccfc580129772f71443a2a2c892188a0db
+- path: docs/references/regulations/UNECE_UN-Regulation-No-100-Electric-Power-Train_05-Series-OJ-L-2026-1695.pdf
+  title: UN Regulation No 100 Electric Power Train
+  issuer: UNECE
+  url: https://eur-lex.europa.eu
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: 05 Series OJ L 2026-1695
+  sha256: 404402faaccc435f6f480ee2a06d68ca376f3c5e9297414ce0bd3951ea4726b3
+- path: docs/references/rejected/FIA_FE-Manufacturer-Registration-Procedure_S13-16-V2.pdf
+  title: FE Manufacturer Registration Procedure
+  issuer: FIA
+  url: https://www.fia.com/regulations
+  access: public_page
+  retrieved_on: '2026-12-22'
+  revision: S13-16 V2
+  sha256: fe5906c1577ffdcda3be3a863e84927d663a812ed779a63be9139de221362d80
+- path: docs/references/rejected/IEC_IEC-60034-18-41_ed1.1-Preview-Only.pdf
+  title: IEC 60034-18-41
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed1.1 Preview Only
+  sha256: f94333095a695925643351ef40ccd90da1e554e9605338547f2f518ac54b1d0e
+- path: docs/references/rejected/IEC_IEC-60034-18-42_ed1.1-Preview-Only.pdf
+  title: IEC 60034-18-42
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed1.1 Preview Only
+  sha256: f237ce51abf457aafdb0ab4ab4e0cb297ab3039c84fd3a684ce2113683f073c9
+- path: docs/references/rejected/IEC_IEC-60034-1_ed15.0-2026-Preview-Only.pdf
+  title: IEC 60034-1
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed15.0 2026 Preview Only
+  sha256: feb446a488f4ca7abc895d9468441e0d0a0558dff2206a9d51834c402d31bc37
+- path: docs/references/rejected/IEC_IEC-60664-1_ed3.1-Preview-Only.pdf
+  title: IEC 60664-1
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed3.1 Preview Only
+  sha256: dd7196ed378a4b8e7b479aba7e3063c2ae0bb9a6304a619c4882324991ce4041
+- path: docs/references/rejected/IEC_IEC-TS-60034-25-CMV_ed4.0-Preview-Only.pdf
+  title: IEC TS 60034-25 CMV
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed4.0 Preview Only
+  sha256: 761b2b8e4abbc869445b88c854701b5e1f6d3e86c26395530ebeeeb862eab757
+- path: docs/references/rejected/IEC_IEC-TS-60034-25_ed4.0-Preview-Only.pdf
+  title: IEC TS 60034-25
+  issuer: IEC
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: ed4.0 Preview Only
+  sha256: d7967381dccc83524090d6fe937bcaed28ff83ff26971c249a22e59aa20d7d42
+- path: docs/references/rejected/NASA_GSFC-STD-7000B-GEVS_Non-FIA-Reference.pdf
+  title: GSFC-STD-7000B GEVS
+  issuer: NASA
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: Non-FIA Reference
+  sha256: 3e4bf794cdba48b00af25be19a13734f9401fb66493cac23939b5adf5b435dfe
+- path: docs/references/rejected/NHTSA_49-CFR-571.305-FMVSS-305_Non-FIA-Reference.pdf
+  title: 49 CFR 571.305 FMVSS 305
+  issuer: NHTSA
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: Non-FIA Reference
+  sha256: caeb35bc1c3e311de730b8832414cf61628af866d66b154cdd313ebdf2a1c724
+- path: docs/references/rejected/NHTSA_FMVSS-305a-Final-Rule_2024-Non-FIA-Reference.pdf
+  title: FMVSS 305a Final Rule
+  issuer: NHTSA
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: 2024 Non-FIA Reference
+  sha256: ad76fe92183f7cd683fbdabc4067fec47aea71217821ffb89ccebf3dc108e4f7
+- path: docs/references/rejected/Texas-Instruments_SLLA473-Isolated-Interface-Motor-Drives_Jan-2020.pdf
+  title: SLLA473 Isolated Interface Motor Drives
+  issuer: Texas Instruments
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: Jan 2020
+  sha256: c0a6ba4d216ad01fabbbf7bc6faf2d103150a2ccb532068756f4ad39e39ed08d
+- path: docs/references/rejected/Texas-Instruments_SLYP722-PIR-Motion-Detection_Misdownloaded-not-IEC-60664-1.pdf
+  title: SLYP722 PIR Motion Detection
+  issuer: Texas Instruments
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: Misdownloaded not IEC 60664-1
+  sha256: 1391279514715070c1aa2a1fa2d0201bdec29c506815ff4df5211cbd75a8470a
+- path: docs/references/rejected/US-DoD_MIL-STD-810H-Environmental-Engineering_Non-FIA-Reference.pdf
+  title: MIL-STD-810H Environmental Engineering
+  issuer: US-DoD
+  url: null
+  access: unknown
+  retrieved_on: '2026-12-22'
+  revision: Non-FIA Reference
+  sha256: 0be42f366c14420c637c8bc0ac857692af92be2345c8a4b8bb970ac6d9abe82a

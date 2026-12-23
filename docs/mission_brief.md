@@ -3,9 +3,9 @@
 Fill in the fields below **before running Prompt 1.1** (`docs/workflow/prompts/1.1_mission_discovery.md`).
 Replace every `<...>` placeholder with project-specific values or write `TBD — ask agent to benchmark`.
 
-- **Application & Duty Class:** `<e.g., EV axle traction, motorsport MGU, aerospace propulsor, industrial high-speed drive>`
-- **Power / Torque / Speed Class:** `<e.g., ___ kW cont / ___ kW peak, base ___ RPM, max ___ RPM, overspeed factor ___>`
-- **DC-Bus Voltage & Inverter Class:** `<e.g., ___ V nominal (___ V low-SOC sag .. ___ V max), SiC / IGBT, target f_sw ___ kHz>`
-- **Regulatory Body / Governing Sector:** `<e.g., UNECE/ISO/IEC traction, motorsport technical regs, DO-160/aerospace, industrial>`
-- **Known Packaging, Ambient & Cooling Constraints:** `<e.g., max OD ___ mm, max length ___ mm, mass cap ___ kg, t_ambient_min ___ degC, altitude ___ m, coolant ___>`
-- **Optional Notes / Special Constraints:** none *(optional — e.g., banned materials, phase-count preference, NVH or envelope restrictions)*
+- **Application & Duty Class:** `FIA Formula E Season 13 racing car main traction unit MGU`
+- **Power / Torque / Speed Class:** `Matching the regulations. I like to use a single speed reduction unit. Maybe a 22000rpm peak with an overspeed factor of 1.1 could work. Advise if this needs expanding.>`
+- **DC-Bus Voltage & Inverter Class:** `1000Vdc. I must admit I do not know enough about the RESS supplied by Podium Advanced Engineering. Consider that Podium uses Molicel power cell in NCA chemistry for their pack. This is what I hear. Please confirm. I assume we will have a switching frequency of around 20kHz and we will use SiC inverter. Some more data could be in the FIA battery tender file attached.`
+- **Regulatory Body / Governing Sector:** `FIA S13 Technical and Sporting Regulations and any regulation or standard they refer to`
+- **Known Packaging, Ambient & Cooling Constraints:** `We need to work this out. My assumption is that this should be a low centre of gravity design. Probably direct winding cooling. As a formula racing car, we can have a heat exchanger and pump but air is directed via car side pod ducts, intake is via moving car. Standstill usually external air blowers are used. As I am not an insider of the championship, I will not be able to receive official car drawings. We just need to make a formula racing car assumptions.`
+- **Optional Notes / Special Constraints:** `This is an mgu for an energy limited racing championship. Specific attention must be given for efficiency improvement. I am assuming 6 phase machine configuration with 30deg asymmetric phases to eliminate 5th and 7th harmonics. Also it should maximize airgap magnetic field density. Best magnet configuration with experience should be in halbach array. `
