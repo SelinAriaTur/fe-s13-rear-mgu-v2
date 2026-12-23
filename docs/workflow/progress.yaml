@@ -9,3 +9,18 @@
 - prompt_id: '1.3'
   completed_on: '2026-12-23'
   output: docs/Baseline_Requirements_Master.md
+- prompt_id: '2.1'
+  completed_on: '2026-12-23'
+  output: docs/stage_outputs/2.1_material_discovery.md
+- prompt_id: '2.2'
+  completed_on: '2026-12-23'
+  output: docs/stage_outputs/2.2_material_topology_brief.md
+- prompt_id: '2.3'
+  completed_on: '2026-12-23'
+  output: docs/Baseline_Requirements_Master.md
+- prompt_id: '3.1'
+  completed_on: '2026-12-23'
+  output: docs/Baseline_Requirements_Master.md
+- prompt_id: '3.2'
+  completed_on: '2026-12-23'
+  output: config/design_requirements.json

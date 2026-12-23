@@ -1,14 +1,16 @@
 # Baseline Requirements Master — `FE_S13_Rear_MGU_v2`
 
-**Document Status:** `Baseline v1 (Stage 1 Complete)`  
-**Machine Scope:** Radial-Flux Permanent Magnet Synchronous Machine (`radial_inner_rotor` | `radial_outer_rotor`)  
+**Document Status:** `Baseline v2 (Stage 2 Complete)`  
+**Machine Scope:** Radial-Flux Permanent Magnet Synchronous Machine (`radial_inner_rotor`)  
 **Schema Contract:** `config/design_requirements.json` (v2.3, raw SI units)  
 **Upstream Provenance:** `library_lock.json` (pinned snapshot from `EM-Design-Workflow`)
+
+> **Case-Study Caveat (Missing P0 Datasheets):** This baseline locks the **Primary Architecture & Materials** for a **case-study engineering execution**. Because several supplier-restricted `P0` datasets cannot be obtained at this time (VAC `> 1,000 Hz` Co-Fe simulation files, `RECOMA 35E` sub-`20 °C` curve, finished BMI/CE CFRP laminate orthotropic TDS, `Castrol ON DC 15` multi-temperature `rho/cp/k/mu` table, `> 200 °C` adhesive oil-aging & `G_adh(T)` curve, and `d = 35–40 mm` SKF hybrid bearing `k_r` / `n_lim` SKU sheet), those specific fields carry explicit **`[Case Study Assumption]`** tags below. **An actual race-car homologation / production build MUST replace every `[Case Study Assumption]` with measured supplier test data before hardware release.**
 
 ---
 
 ## 1. Governance & Source Precedence
-- Document Status: `Baseline v1 (Stage 1 Complete)`
+- Document Status: `Baseline v2 (Stage 2 Complete)`
 - Living Specification: Records qualitative requirements, trade-off rationale, and citations.
 - Source Precedence: `1. Baseline_Requirements_Master -> 2. Official Technical Regulations & Customer Specs -> 3. Verified Supplier Datasheets.`
 - Frozen Execution Contract: Local Python sizing, LPTN, and FEA tools read strictly from `config/design_requirements.json` (Schema v2.3, raw SI units) and `data/materials/`.
@@ -105,12 +107,198 @@
 ---
 
 ## 5. Locked Materials & Radial-Flux Topology (Stage 2 — Baseline v2)
-[Reserved for Stage 2 / Gate 2 lock]
+> **Locked Decision:** **Primary Architecture & Materials** selected per [2.2_material_topology_brief.md](file://docs/stage_outputs/2.2_material_topology_brief.md) (`Prompt 2.2`). Every numerical value is expressed in **raw SI units** (`m`, `kg`, `s`, `A`, `T`, `A/m`, `Pa`, `K`/`°C`, `W`, `W/kg`, `Hz`, `Ω·m`, `J/(kg·K)`, `W/(m·K)`). Items not directly printed in active local PDFs/CSVs are explicitly tagged **`[Case Study Assumption]`** and MUST be verified against official supplier test data for any real racing-car production program.
+>
+> **Environment Caveat (`RECOMA 35E` Racing Floor):** `t_ambient_min_c = -20.0 °C` (`253.15 K`) remains the FIA air-freight / non-energized **mechanical storage** floor (`REG-30`, `App. J Art. 266-C.4.1k`). Because the vehicle **never races below `0.0 °C`**, energized cold-soak electromagnetic & SC checks for `RECOMA 35E` use a **`0.0 °C` (`273.15 K`) racing floor** derived from the actual `20 °C` datasheet/CSV curves and measured reversible coefficients (`α(B_r) = -0.035 %/K`, `α(H_cJ) = -0.25 %/K`).
+
+### 5.1 Locked Radial-Flux Machine Topology
+| Parameter | Locked Value (SI / Enum) | Notes / Basis |
+| :--- | :--- | :--- |
+| `flux_direction` | `radial_inner_rotor` | Keeps `v_tip = 172.8–179.7 m/s` @ `26,400 rpm` (`<= 200.0 m/s`, `REG-04`); preserves OD cooling access (`Prompt 2.2`, Sec. 4.1). |
+| `rotor_type` | `spm_halbach` | Highest air-gap shear (`90–105 kPa`), sinusoidal air-gap flux, low rotor eddy loss (`Prompt 2.2`, Sec. 4.2). |
+| `winding_type` | `distributed` | Paired with `p = 4` (`8`-pole), `Q_s = 48` slots (`q = 1` slot/pole/phase for asymmetric `6`-ph) (`Prompt 2.2`, Sec. 2.1, 5). |
+| `pole_pairs` (`p`) / `stator_slots` (`Q_s`) | `p = 4` (`8`-pole) / `Q_s = 48` | `f_e,max = 1,466.7 Hz` @ `22,000 rpm` (`f_sw / f_e,max = 13.64 >= 12.0`); `1,760.0 Hz` @ `26,400 rpm` overspeed. |
+| `axial_skew_steps` | `1` *(unskewed baseline)* | Halbach + asymmetric `6`-ph (`30°`) cancels `5th`/`7th` MMF harmonics; revisit to `2` in Stage 6 only if cogging/ripple exceeds NVH limit. |
+| `total_skew_angle_mech_deg` | `0.0` | Unskewed baseline (`axial_skew_steps = 1`). |
+
+### 5.2 Selected Stator Core Alloy
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| `catalog_id` | `vac_vacoflux_48` | Locked in `library_lock.json` (`selected_materials`). |
+| `grade_name` | `VACOFLUX 48` (`0.10 mm`, annealed) | `VAC_VACOFLUX-48.pdf`, pp. 1–2. |
+| `lamination_thickness_m` | `1.0e-4` (`0.10 mm`) | Compliant with `REG-18` (`>= 5.0e-5 m`). `VAC_VACOFLUX-48.pdf`, p. 2. |
+| `stacking_factor_kst` | `0.93` | `[Case Study Assumption]` — typical `0.92–0.94` for `0.10 mm` DL1/oxidized bonded Co-Fe (`VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf`, p. 7). |
+| `mass_density_kg_m3` | `8120.0` | `VAC_VACOFLUX-48.pdf`, p. 2 (`8.12 g/cm³`). |
+| `electrical_resistivity_ohm_m` | `4.2e-7` | `VAC_VACOFLUX-48.pdf`, p. 2 (`0.42 µΩ·m`). |
+| `b_saturation_knee_t` | `2.30` (`J_s = 2.30 T`; `B = 2.35 T @ 40 kA/m`) | `VAC_VACOFLUX-48.pdf`, p. 1–2. |
+| `reference_core_loss` | `b_peak_t = 1.5`, `frequency_hz = 1000.0`, `loss_w_kg = 38.0` *(also `2.0 T / 1000 Hz = 69.0 W/kg`; `1.5 T / 400 Hz = 11.0 W/kg`)* | `VAC_VACOFLUX-48.pdf`, p. 2. |
+| `core_loss_build_factor` | `1.20` | `[Case Study Assumption]` — wire-EDM + `VACSTACK` bonding typical `1.15–1.30` (`Prompt 2.2`, Sec. 2.2). |
+| **CSV Coverage Status (`f_e,max = 1,466.7 Hz`)** | **`status: csv_digitized` (`vac_vacoflux48_core_loss.csv`, `24` rows: `50–1,000 Hz`, `B=[1.5, 2.0] T`) — CAVEAT** | **`[Case Study Assumption]`** — local CSV stops at `1,000 Hz` (`n_B = 2`). Production design **must** replace with VAC `50–3,000 Hz, 0.2–2.2 T` simulation file. Zero-blocker fallback for cross-check: `tatasteel_no10_1270n` (`50–10,000 Hz`). |
+
+### 5.3 Selected Rotor Hub / Core, Hollow Shaft, Housing & Hybrid Bearings
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| **Rotor Hub** `catalog_id` | `specialmetals_inconel_718` | Locked in `library_lock.json`. |
+| `core_material_name` | `Inconel 718 (UNS N07718, aged)` | `SpecialMetals_Inconel-718_TDS.pdf`, pp. 1–2. |
+| `is_magnetic` | `false` | Non-magnetic hub prevents Halbach inner flux shorting (`Prompt 2.2`, Sec. 2.3). |
+| `mass_density_kg_m3` | `8190.0` | `SpecialMetals_Inconel-718_TDS.pdf`, p. 1 (`0.296 lb/in³`). |
+| `yield_strength_pa` | `1.207e9` (`1,207 MPa`) | `SpecialMetals_Inconel-718_TDS.pdf`, p. 2 (`175 ksi`, aged). |
+| `youngs_modulus_pa` | `2.00e11` (`200 GPa`) | `SpecialMetals_Inconel-718_TDS.pdf`, p. 1 (`29 Msi`). |
+| `cte_per_k` | `1.31e-5` | `SpecialMetals_Inconel-718_TDS.pdf`, p. 1 (`7.3e-6 /°F`). |
+| **Hollow Shaft** `shaft_material_name` | `17-4PH Stainless (UNS S17400, Cond. H925)` | `catalog_id`: `sandmeyer_17_4ph` / `aksteel_17_4ph`. `Sandmeyer_17-4PH_Stainless_TDS.pdf`, p. 1; `AKSteel_17-4PH_Bulletin.pdf`, pp. 3–4. |
+| `shaft_mass_density_kg_m3` | `7750.0` | `Sandmeyer_17-4PH_Stainless_TDS.pdf`, p. 1. |
+| `shaft_youngs_modulus_pa` | `1.96e11` (`196 GPa`) | `AKSteel_17-4PH_Bulletin.pdf`, p. 3. |
+| `shaft_yield_strength_pa` | `1.070e9` min (`1.207e9` typ) | `Sandmeyer_17-4PH_Stainless_TDS.pdf`, p. 1 (`1,070 MPa` min). |
+| `shaft_ultimate_strength_pa` | `1.170e9` min (`1.310e9` typ) | `Sandmeyer_17-4PH_Stainless_TDS.pdf`, p. 1 (`1,170 MPa` min). |
+| `shaft_inner_diameter_m` | `0.022` (`22.0 mm`) | `[Case Study Assumption]` — hollow-bore target `20–26 mm` (`Prompt 2.2`, Sec. 2.3). |
+| `shaft_outer_diameter_min_m` | `0.035` (`35.0 mm`) | `[Case Study Assumption]` — matches `d = 35 mm` bearing seat (`Prompt 2.2`, Sec. 2.3). |
+| `overhang_length_m` | `0.035` (`35.0 mm`) | `[Case Study Assumption]` — spline/coupler stub to GBX input. |
+| `bearing_span_m` | `0.265` (`265.0 mm`) | `[Case Study Assumption]` — inside `max_axial_length_m = 0.320 m` (`REG-33`). |
+| `bearing_radial_stiffness_n_m` | `2.5e8` (`250 N/µm`) | `[Case Study Assumption]` — SKF extract stops at `d = 25 mm`; typical `35 mm` super-precision hybrid ACBB (`7007 CD/HCP4A` class). |
+| `bearing_min_l10h_hours` | `300.0` (`1,080,000 s`) | `REG-06` (`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 3); oil-lubricated `Si3N4` hybrid ACBB + `NU` (`SKF_Hybrid-Bearings_Catalog.pdf`, p. 7). |
+| **Housing** `housing_material_name` | `Al 7075-T6` | `catalog_id`: `smiths_al_7075`. `Smiths_Aluminium-7075_TDS.pdf`, p. 1 (`rho = 2810 kg/m³`, `k = 134–160 W/(m·K)`). Keep wall `<= 120 °C`. |
+| `housing_cte_per_k` | `2.34e-5` | `[Case Study Assumption]` — typical wrought Al 7075-T6 (matches `Smiths_Aluminium-6061_TDS.pdf`, p. 1 value). |
+| `housing_yield_strength_pa` | `4.55e8` (`455 MPa`) | `Smiths_Aluminium-7075_TDS.pdf`, p. 1 (`455–465 MPa`). |
+| `sc_mech_safety_factor_min` | `1.25` | `REG-06` (`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 3). |
+
+### 5.4 Selected Rotor Magnet Alloy
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| `catalog_id` | `arnold_recoma_35e` | Locked in `library_lock.json`. |
+| `grade_name` | `RECOMA 35E` (Sintered `Sm2Co17`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| `mass_density_kg_m3` | `8300.0` | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`8.3 Mg/m³`). |
+| `remanence_br_20c_t` | `1.190` nom (`1.170` min) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`CSV 20 °C: 1.1898 T`). |
+| `coercivity_hcj_20c_a_m` | `1.800e6` nom (`1.710e6` min) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`1,800 kA/m`). |
+| `t_magnet_max_c` | `200.0` (`473.15 K`) | Design operating ceiling (`T_max_use = 300 °C`, `T_c = 820 °C`, `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1). |
+| `remanence_br_tmax_t` | `1.115` | `arnold_recoma35e_demag.csv` (`200 °C` curve). |
+| `coercivity_hcj_tmax_a_m` | `9.90e5` (`990 kA/m`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`1.80e6 × (1 - 0.0025 × 180)` = linear reversible projection; CSV knee verify below). |
+| `knee_field_hk_tmax_a_m` | `-8.457e5` (`H_D5 = -5.085e5 A/m`) | `arnold_recoma35e_demag.csv` (`200 °C` curve; `Prompt 2.2`, Sec. 3.1). |
+| `recoil_permeability_mu_r` | `1.05` | `[Case Study Assumption]` — standard sintered `Sm2Co17` linear recoil slope (matches `Prompt 2.1`, Sec. 3). |
+| `temp_coef_br_pct_per_k` | `-0.035` *(divide by `100.0` → `-3.5e-4 /K`)* | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`20–200 °C`; CSV `20→100 °C` confirms `-0.0349 %/K`). |
+| `temp_coef_hcj_pct_per_k` | `-0.25` *(divide by `100.0` → `-2.5e-3 /K`)* | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`20–200 °C`). |
+| `electrical_resistivity_ohm_m` | `9.0e-7` (`90 µΩ·cm`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| `max_continuous_temp_c` | `300.0` | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| `axial_segment_length_m` | `2.0e-3` (`2.0 mm`) | `[Case Study Assumption]` — aligned with `REG-19` minimize directive (`1.0–2.0 mm` laminated sintered slices; `>= 0.05 mm` FIA floor). |
+| `youngs_modulus_pa` | `1.40e11` (`140 GPa`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| `cte_parallel_per_k` | `1.1e-5` | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`20–200 °C`). |
+| `cte_perp_per_k` | `1.3e-5` | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1 (`20–200 °C`). |
+| `compressive_strength_pa` | `8.00e8` (`800 MPa`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| `flexural_strength_pa` | `1.20e8` (`120 MPa`) | `Arnold_RECOMA-35E_Sm2Co17.pdf`, p. 1. |
+| **CSV Coverage Status (`0..200 °C` Racing / `-20 °C` Storage)** | **`status: csv_digitized` (`arnold_recoma35e_demag.csv`, `960` rows: `20..350 °C`) — CAVEAT** | **`[Case Study Assumption]`** — CSV starts at `20 °C`. Racing energized cold floor is **`0.0 °C`**: `B_r(0 °C) = 1.1983 T` (`+0.70%` via `α(B_r) = -0.035 %/K` for worst-case cold flux/SC); demag check conservatively uses measured **`20 °C` curve (`H_cJ = 1.800e6 A/m`)** since `H_cJ(0 °C) ≈ 1.890e6 A/m` (`+5.0%` higher). |
+
+### 5.5 Selected Rotor Sleeve Material (Required for `radial_inner_rotor + spm_halbach`)
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| `catalog_id` | `null` *(composite laminate; bare fiber reference `toray_t1000g` / `hexcel_im7_cfrp`)* | Locked bare fibers in `library_lock.json` (`Toray_TORAYCA-T1000G_CFRP.pdf`, p. 1; `Hexcel_HexTow-IM7_CFRP.pdf`, p. 1). |
+| `material_type` | `cfrp_bmi_laminate` (`PAN IM7 / T1000G + CYCOM 5250-4 BMI`, filament-wound UD) | Compliant with `REG-21` (`E <= 550 GPa`, `rho <= 1,920 kg/m³`, BMI matrix). |
+| `mass_density_kg_m3` | `1580.0` | `[Case Study Assumption]` — typical cured IM7/BMI laminate at `V_f ≈ 0.60–0.65` (fiber `1780–1800 kg/m³`). |
+| `allowable_hoop_stress_pa` | `1.80e9` (`1,800 MPa`) | `[Case Study Assumption]` — conservative **finished filament-wound laminate** allowable (NOT bare fiber `6.37 GPa`!), after wind/thermal/fatigue knockdowns. |
+| `youngs_modulus_hoop_pa` | `1.65e11` (`165 GPa`) | `[Case Study Assumption]` — cured hoop laminate modulus (`V_f ≈ 0.60`, conservative vs. `210–240 GPa` @ `V_f = 0.70–0.75`). |
+| `cte_hoop_per_k` | `-0.5e-6` | `[Case Study Assumption]` — typical UD carbon/BMI fiber-dominated hoop CTE. |
+| `youngs_modulus_radial_pa` | `9.0e9` (`9.0 GPa`) | `[Case Study Assumption]` — matrix-dominated transverse/radial modulus. |
+| `cte_radial_per_k` | `3.5e-5` | `[Case Study Assumption]` — matrix-dominated transverse/radial CTE (`3.0–4.0e-5 /K`). |
+| `allowable_radial_tensile_stress_pa` | `5.0e7` (`50 MPa`) | `[Case Study Assumption]` — interlaminar transverse tensile limit for carbon/BMI. |
+| `electrical_resistivity_hoop_ohm_m` | `2.5e-5` | `[Case Study Assumption]` — typical finished CFRP hoop resistivity (`1.0–5.0e-5 Ω·m`, `Prompt 2.1`, Sec. 4). |
+| `cure_temp_c` | `191.0` | `[Case Study Assumption]` — web-verified `CYCOM 5250-4` BMI cure `177–204 °C` (post-cure `227–232 °C`). |
+| `max_operating_temp_c` | `204.0` (`>= t_magnet_max_c = 200.0 °C`) | `[Case Study Assumption]` — `CYCOM 5250-4` BMI continuous service `204 °C` (`232 °C` peak), dry `T_g ≈ 250–300 °C`, wet `T_g ≈ 195–200 °C`. |
+| `safety_factor_min` | `1.50` | `[Case Study Assumption]` — composite hoop burst / radial contact margin at `26,400 rpm` overspeed. |
+| `radial_thickness_m` | `null` *(swept in Stage 5)* | Sized in Stage 5 4-corner Lamé shrink-fit solver (`1.5–2.5 mm` typical target). |
+
+### 5.6 Locked Phase-Count & Inverter Interface
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| `num_phases` | `6` | Asymmetric dual 3-phase (`REG-23`); cancels `5th`/`7th` harmonics & halves DC-link ripple inside `<= 1.0 mF` (`Prompt 2.2`, Sec. 5). |
+| `winding_set_shift_deg` | `30.0` | Asymmetric 6-phase shift (`30°` electrical). |
+| `v_dc_bus_min_v` / `nominal_v` / `max_v` | `620.0` / `820.0` / `1000.0` | `REG-07`, `REG-08` (`FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 9). |
+| `inverter_modulation_index_max` | `0.95` | SVPWM-normalized linear limit (`REG-09`; linear max `1.0`, six-step `1.1027`). |
+| `min_pwm_to_fund_ratio` | `12.0` (`f_sw = 20,000.0 Hz`, actual `13.64`) | `REG-09`. |
+| `ucg_safe_state` | `active_short_circuit` (`ASC`) | `REG-17` (principal-engineer Gate 1 lock). |
+| `pdiv_min_v_pk` | `2900.0` | `REG-15` (at sea-level RT; derated for `2,400 m` / `76,000 Pa` altitude, `REG-16`). |
+| `max_voltage_overshoot_factor` | `1.6` | `REG-15`. |
+| `min_power_factor_rated` | `0.88` | `REG-09`. |
+| `inverter_loss_model` (6× `Wolfspeed CAS380M17HM3`, 1/leg) | `v_rated_v = 1700.0`, `i_dc_90c_a = 406.0`, `i_dm_pk_a = 1520.0`, `r_ds_on_25c_ohm = 2.86e-3`, `r_ds_on_175c_ohm = 6.33e-3`, `v_sd_175c_v = 2.5`, `e_on_j = 8.6e-3`, `e_off_j = 5.0e-3`, `e_rr_j = 2.2e-3` (`@ 900 V, 380 A, 175 °C`), `r_th_jc_fet_k_w = 0.079`, `r_th_jc_diode_k_w = 0.091`, `l_stray_h = 4.9e-9`, `mass_per_module_kg = 0.167`, `t_vj_max_c = 175.0` | **Ingested active PDF:** [Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf](file://docs/references/datasheets/Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf), pp. 1–3 (`catalog_id: null`, project-ingested). |
+
+### 5.7 Locked Winding, Conductor, Insulation & Cooling Architecture
+| Field | Value (Raw SI) | Provenance / Citation |
+| :--- | :--- | :--- |
+| `conductor_type` | `compacted_litz` | `catalog_id`: `elektrisola_profiled_litz_types` / `pack_rupalit_safety_profile` (`Elektrisola_Profiled-Litz-Wire-Types.pdf`, p. 1; `Pack_RUPALIT-Safety-Profile_Datasheet.pdf`, pp. 1–3). |
+| `winding_connection` | `star_isolated` | Dual isolated star neutrals (blocks triplen circulating currents, `Prompt 2.2`, Sec. 5). |
+| `coils_per_slot_layers` | `2` | Double-layer distributed, short-pitched (`Prompt 2.2`, Sec. 6.1). |
+| `parallel_paths_max` | `2` | Exact symmetry at `p = 4, Q_s = 48` (6-phase, `q = 1`). |
+| `strand_or_bar_height_m` | `1.0e-4` (`0.10 mm` strand dia.) | Beats skin depth at both `1,467 Hz` (`2.12 mm`) and `20 kHz` PWM (`0.57 mm`); `Pack_RUPALIT-Safety-Profile_Datasheet.pdf`, p. 1 (`0.02–0.80 mm` range). |
+| `slot_liner_thickness_m` | `2.5e-4` (`0.25 mm`) | `DuPont_Kapton-CR_TDS.pdf`, pp. 1–4 + `DuPont_Nomex-410_TDS.pdf`, pp. 1–2 (`catalog_id: dupont_kapton_cr` / `dupont_nomex_410`). |
+| `phase_separator_thickness_m` | `2.5e-4` (`0.25 mm`) | `[Case Study Assumption]` — composite `Nomex 410` + `Kapton CR` barrier for `>= 2,900 V_pk` @ `2,400 m`. |
+| `wedge_height_m` | `1.5e-3` (`1.5 mm`) | `[Case Study Assumption]` — non-conductive slot closure wedge retaining compacted litz. |
+| `packing_efficiency_max` | `0.54` | `[Case Study Assumption]` — net `k_cu` (`0.48–0.56` band) after liner, separator, wedge, and in-slot oil ducts (`Prompt 2.2`, Sec. 6.1). |
+| `end_winding_overhang_est_m` | `0.035` (`35.0 mm`/side) | `[Case Study Assumption]` — refined from `30 mm` Gate 1 placeholder (`Prompt 2.2`, Sec. 6.1; check `L_stk <= 0.195 m`). |
+| `max_current_density_a_m2` | `2.2e7` (`22.0 A/mm²`) | `[Case Study Assumption]` — continuous direct oil-cooled litz (`18–25 A/mm²`, `Prompt 2.2`, Sec. 6.3). |
+| `max_peak_current_density_a_m2` | `4.0e7` (`40.0 A/mm²`) | `[Case Study Assumption]` — `10 s` peak burst direct oil-cooled (`35–45 A/mm²`, `Prompt 2.2`, Sec. 6.3). |
+| `in_slot_cooling_area_fraction` | `0.08` (`8%` of slot area) | `[Case Study Assumption]` — internal axial oil cooling channels inside slot bundle. |
+| `stator_bore_sleeve_thickness_m` | `4.0e-4` (`0.40 mm`) | `[Case Study Assumption]` — non-magnetic thin-wall PEEK/G11 oil-containment sleeve inside `1.0 mm` mechanical gap (`Prompt 2.2`, Sec. 6.3). |
+| `cooling_method` | `direct_in_slot_oil` | Primary direct in-slot + end-winding dielectric oil cooling (single-phase, `REG-27`). |
+| `coolant_type` | `castrol_on_dc15` (PFAS-free dielectric oil) | Locked in `library_lock.json` (`REG-28`); [Castrol_ON-Immersion-DC15_TDS.pdf](file://docs/references/datasheets/Castrol_ON-Immersion-DC15_TDS.pdf), p. 2. |
+| `coolant_inlet_temp_c` | `60.0` (`333.15 K`) | `REG-29` (`60.0–65.0 °C` sidepod radiator boundary @ `45 °C / 2,400 m`). |
+| `coolant_flow_rate_m3_s` | `3.33e-4` (`20.0 L/min`) | `[Case Study Assumption]` — nominal volumetric flow rate (swept in Stage 5b LPTN). |
+| `coolant_specific_heat_j_kgk` | `2240.0` | `Castrol_ON-Immersion-DC15_TDS.pdf`, p. 2 (`@ 40 °C`; **`[Case Study Assumption]`** constant/linearized across `0–140 °C`). |
+| `coolant_density_kg_m3` | `835.0` | `Castrol_ON-Immersion-DC15_TDS.pdf`, p. 2 (`@ 15.6 °C`; **`[Case Study Assumption]`** vs. multi-temp table). |
+| `coolant_max_bulk_temp_c` | `120.0` | `[Case Study Assumption]` — margin below `154 °C` PMCC / `166 °C` COC flash point (`Castrol_ON-Immersion-DC15_TDS.pdf`, p. 2). |
+| `coolant_max_wall_film_temp_c` | `145.0` | `[Case Study Assumption]` — prevents coking & maintains margin below `154 °C` PMCC flash point. |
+| `insulation_temp_class_c` | `180.0` *(Class H)* | Capped by local VPI `ELANTAS Elan-tron 4539` (`catalog_id: elantas_elantron_4539`, `ELANTAS_Elan-tron-4539_TDS.pdf`, pp. 2–3). Upgrade to Class `220 °C` VPI recommended for production. |
+| `max_winding_hotspot_c` | `180.0` | Class `H` (`180 °C`) hotspot cap matching `Elan-tron 4539`. |
+| `max_bearing_temp_c` | `150.0` | `SKF_Hybrid-Bearings_Catalog.pdf`, p. 5 (`S0` ring heat-stabilization limit `<= 150 °C`). |
+| `max_adhesive_tg_c` | `220.0` | **`[Case Study Assumption]`** — based on `LOCTITE EA 9394C-2 AERO` / `DELO MONOPOX HT2999` (`220–232 °C` continuous service class; local `EA 9497` caps at `T_g = 116 °C` and is insufficient for `200 °C` bonded SPM!). |
+
+### 5.8 Traceable Citations & Case-Study Audit Notes
+- **Active Local PDFs Cited:** `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, `VAC_VACOFLUX-48.pdf`, `VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf`, `SpecialMetals_Inconel-718_TDS.pdf`, `Sandmeyer_17-4PH_Stainless_TDS.pdf`, `AKSteel_17-4PH_Bulletin.pdf`, `Smiths_Aluminium-7075_TDS.pdf`, `Smiths_Aluminium-6061_TDS.pdf`, `SKF_Hybrid-Bearings_Catalog.pdf`, `Arnold_RECOMA-35E_Sm2Co17.pdf`, `Toray_TORAYCA-T1000G_CFRP.pdf`, `Hexcel_HexTow-IM7_CFRP.pdf`, `Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf`, `Elektrisola_Profiled-Litz-Wire-Types.pdf`, `Pack_RUPALIT-Safety-Profile_Datasheet.pdf`, `DuPont_Kapton-CR_TDS.pdf`, `DuPont_Nomex-410_TDS.pdf`, `ELANTAS_Elan-tron-4539_TDS.pdf`, `Castrol_ON-Immersion-DC15_TDS.pdf`.
+- **Active Local Digitized CSVs Cited:** `data/materials/vac_vacoflux48_core_loss.csv`, `data/materials/arnold_recoma35e_demag.csv`.
+- **Mandatory Production Upgrade List (`[Case Study Assumption]` items):** (1) VAC `50–3,000 Hz, 0.2–2.2 T` `VACOFLUX 48` ring-core loss file; (2) Arnold `RECOMA 35E` verified `0 °C` curve (or `-20 °C` if energized cold test required); (3) Finished `IM7/BMI` filament-wound sleeve orthotropic TDS + `rho_e`; (4) Multi-temp `Castrol ON DC 15` (or `TotalEnergies Quartz EV-Battery D`) `rho, cp, k, mu` CSV + boiling/coking limit; (5) `> 200 °C` magnet adhesive (`LOCTITE EA 9394C-2` / `DELO HT2999`) TDS with `G_adh(T)` & oil aging; (6) SKU-level `d = 35 mm` SKF hybrid bearing `C, C0, P_u, k_r, n_lim` sheet; (7) Class `220 °C` oil-compatible VPI resin TDS.
 
 ---
 
 ## 6. Worst-Case Fault & Demagnetization Matrix (Stage 3)
-[Reserved for Stage 3 fault matrix]
+> **Stage 3 Boundary:** Motor sizing (`L_d`, `L_q`, `psi_f`) has **not** been executed yet. Provisional `fixed_vector` currents use the locked asymmetric `6`-phase inverter ceiling `I_pk_max = sqrt(2) * i_phase_max_arms = sqrt(2) * 340.0 = 480.8 A_pk` (`hypot(i_d_pk_a, i_q_pk_a) <= 480.8 A_pk`, amplitude-invariant Park peak phase currents per `AGENTS.md` Rule 1). All `fixed_vector` angles **must be re-anchored** from the actual Stage 6 FEA MTPA/FW trajectory. For `solve_transient_ode` cases, `i_d_pk_a` and `i_q_pk_a` are `null` and solved dynamically in Stage 6.
+>
+> **Cold-Soak Temperature Convention (`RECOMA 35E` Racing Case-Study Assumption):** Because the vehicle never races below `0.0 °C` and `arnold_recoma35e_demag.csv` begins at `20.0 °C`, all `*_COLD` energized fault rows use **`T_rotor = 0.0 °C`** (`B_r(0 °C) = 1.1983 T`, `+0.70%` via `α(B_r) = -0.035 %/K`; `R_Cu` evaluated at `0.0 °C` for worst-case `I_sc_pk` & `T_sc_pk`; demagnetization margin conservatively checked against the measured `20.0 °C` curve `H_cJ = 1.800e6 A/m`). Non-energized `-20.0 °C` air-freight cold soak remains a mechanical sleeve/adhesive preload check (`REG-30`).
+
+### 6.1 Operational Fault Corners
+| Case ID | Current Source | i_d_pk_a | i_q_pk_a | T_rotor (°C) | T_stator (°C) | Notes |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `CASE-01` | `fixed_vector` | `0.0` | `480.8` | `200.0` | `180.0` | Peak transient motoring at low-SOC `V_dc_min = 620.0 V` / `I_pk_max = 480.8 A_pk` (`spm_halbach` seed `[0, +I_pk_max]`). Re-anchor from Stage 6 FEA MTPA trajectory. |
+| `CASE-02` | `fixed_vector` | `0.0` | `-480.8` | `200.0` | `180.0` | Max regeneration / dynamic braking (`350 kW` RESS DC / `~366.3 kW` shaft in — governing torque corner, `spm_halbach` seed `[0, -I_pk_max]`). Re-anchor from Stage 6 FEA regen MTPA. |
+| `CASE-03` | `fixed_vector` | `-480.8` | `0.0` | `200.0` | `180.0` | Deep field-weakening / max overspeed (`N_max * overspeed_factor = 26,400 rpm` / `2,764.6 rad/s`, `f_e = 1,760.0 Hz`, pure opposing `d`-axis ceiling `[-I_pk_max, 0]`). Re-anchor from Stage 6 FEA FW trajectory. |
+| `CASE-04` | `solve_transient_ode` | `null` | `null` | `200.0` | `180.0` | Symmetrical 3-phase short circuit / `ASC` transient (`REG-17`) from `26,400 rpm` overspeed — **worst hot demagnetization** (`RECOMA 35E` @ `200.0 °C`). Solve peak `I_sc_pk`, `T_sc_pk`, and `t_peak` in Stage 6. |
+| `CASE-04_COLD` | `solve_transient_ode` | `null` | `null` | `0.0` | `0.0` | Symmetrical 3-phase short circuit / `ASC` transient from `26,400 rpm` at racing cold floor (`0.0 °C`) — **worst cold `I_sc_pk` & `T_sc_pk`** (lower `R_Cu` + higher `B_r = 1.1983 T`). `[Case Study Assumption]` vs. `-20.0 °C` storage floor. |
+| `CASE-05` | `solve_transient_ode` | `null` | `null` | `200.0` | `180.0` | Asymmetrical 2-phase / line-to-line short circuit from `26,400 rpm` overspeed at `200.0 °C` — worst-case electrical inception angle swept in Stage 6. |
+| `CASE-05_COLD` | `solve_transient_ode` | `null` | `null` | `0.0` | `0.0` | Asymmetrical 2-phase / line-to-line short circuit from `26,400 rpm` at racing cold floor (`0.0 °C`) — worst-case inception angle + cold `R_Cu` / high `B_r`. `[Case Study Assumption]`. |
+| `CASE-06` | `fixed_vector` | `-340.0` | `340.0` | `200.0` | `180.0` | Combined tooth-tip saturation harmonic (with `k_st = 0.93` `B_gross(H)` correction per `AGENTS.md` Rule 1) + high-temp opposing peak current (`beta = 45°`, `hypot = 480.8 A_pk`). Re-anchor from Stage 6 FEA peak-saturation angle. |
+| `CASE-07` | `solve_transient_ode` | `null` | `null` | `200.0` | `180.0` | **Mandatory (`num_phases = 6`):** Single-channel 3-phase `ASC` (winding set 1 shorted while set 2 remains open or active) from `26,400 rpm` at `200.0 °C`. Evaluates inter-set mutual coupling fault current & demag. |
+| `CASE-07_COLD` | `solve_transient_ode` | `null` | `null` | `0.0` | `0.0` | **Mandatory (`num_phases = 6`):** Single-channel 3-phase `ASC` at racing cold floor (`0.0 °C`, lower `R_Cu` + higher `B_r = 1.1983 T`). `[Case Study Assumption]`. |
+
+### 6.2 Segment Stress Rules (`spm_halbach`, `2.0 mm` Axial Segments)
+Armature demagnetizing fields and stator slot-opening harmonics concentrate in localized magnet zones. Stage 6 FEA **must** monitor element-level fields in these zones separately from bulk segment averages:
+1. **Halbach Radial-to-Azimuthal Block Transitions (Pole-Edge Corners):** Sharp magnetization-vector rotation (`45°` or `90°` step) between radial and azimuthal blocks concentrates both tangential cross-flux and opposing `d`-axis armature reaction along the outer airgap corner (`r ≈ R_mag_out`, top `0.5–1.0 mm` layer). Monitor **every** radial-block corner element adjacent to the azimuthal block.
+2. **Stator Slot-Opening Harmonics (Outer Airgap Skin):** At `Q_s = 48, p = 4` (`q = 1` per 3-phase set), permeance slotting harmonics (`11th`/`13th` and tooth-tip saturation peaks) act on the outer `0.5–1.0 mm` skin of the radial Halbach blocks right beneath the `0.40 mm` bore sleeve + `1.0 mm` mechanical gap. Evaluate with full `k_st = 0.93` gross B-H correction.
+3. **Azimuthal Segment Trailing / Leading Corners:** Under peak `i_q` load (`CASE-01` / `CASE-02`) and peak `CASE-04/05/07` fault torque, quadrature armature flux reinforces one pole edge and opposes the opposite pole edge, stressing the outer corner of the azimuthal segments perpendicular to their easy axis.
+4. **Axial Segment End-Faces (`axial_segment_length_m = 2.0 mm`):** Verify eddy-current heating at segment ends does not push local surface temperature above `t_magnet_max_c = 200.0 °C` (or trigger `RECOMA 35E` knee shift near `250.0 °C`).
+
+### 6.3 Element-Level FEA Pass/Fail Criteria (`RECOMA 35E` — `arnold_recoma35e_demag.csv`)
+All checks evaluate the component of local magnetic field **parallel to each element's easy magnetization axis** (`B_parallel`, `H_opposing = -H_parallel` when opposing):
+
+| Temperature Anchor | IEC `H_D5` (`95% J_r`, Reversible Limit) | Knee Field `H_k` (`90% J_r`, Hard Knee) | CSV Reference `B` @ `H_D5` / `H_k` | Source |
+| :--- | :---: | :---: | :---: | :--- |
+| **`200.0 °C` (Hot Fault Ceiling)** | **`-508.5 kA/m`** *(CSV bracket: `-510.0 kA/m`)* | **`-845.7 kA/m`** *(CSV bracket: `-852.1 kA/m`)* | `0.42 T` / `-0.07 T` | `arnold_recoma35e_demag.csv` (`200 °C` curve; `J_r = 1.1148 T`) |
+| **`20.0 °C` (Conservative Cold-Floor Check)** | **`-780.9 kA/m`** *(CSV row)* | **`-1,415.3 kA/m`** *(CSV row)* | `0.15 T` / `-0.71 T` | `arnold_recoma35e_demag.csv` (`20 °C` curve; `J_r = 1.1898 T`) |
+
+- **PASS (Reversible — No Permanent Loss):**
+  - Every magnet element in **all operational & fault cases** (`CASE-01`..`CASE-07_COLD`) satisfies `|H_opposing| < |H_D5|` (`< 508.5 kA/m` @ `200.0 °C`; `< 780.9 kA/m` conservative @ `0.0 °C`) **and** `B_parallel > 0.42 T` (`200.0 °C`) / `> 0.15 T` (`0.0 °C` conservative).
+  - Bulk irreversible flux loss `Δψ_m / ψ_m <= 0.5%` after fault removal across the entire rotor.
+- **MARGINAL / REVIEW (Localized Corner Knee Only):**
+  - `|H_D5| <= |H_opposing| < |H_k|` (`508.5–845.7 kA/m` @ `200.0 °C`) confined strictly to `< 1.0%` of magnet volume at corner/skin monitoring elements, with bulk irreversible flux loss `<= 1.0%`. Requires documented corner-chamfer (`0.3–0.5 mm`) or magnet-thickness margin increase before Gate 6 sign-off.
+- **FAIL (Irreversible Demagnetization — Redesign Required):**
+  - Any contiguous region `>= 1.0%` of magnet volume exceeds `|H_k|` (`>= 845.7 kA/m` @ `200.0 °C`) or drops below `B_parallel <= -0.07 T` (`200.0 °C`), **or** bulk irreversible flux loss `Δψ_m / ψ_m > 1.0%`.
+- **Mechanical & Thermal Fault Coupling (`REG-06`, `REG-17`):**
+  - Peak cold/hot fault torque `T_sc_pk` must satisfy `sc_mech_safety_factor_min >= 1.25` on shaft torsion, hub spline, and sleeve/adhesive shear (evaluated in Stage 5/6).
+  - Peak `ASC` fault current `I_sc_pk` and steady-state `I_ch` must keep `Wolfspeed CAS380M17HM3` `T_vj <= 175.0 °C` (`I_DM <= 1,520 A_pk` transient, `I_DC <= 406 A @ T_c = 90 °C`).
 
 ---
 

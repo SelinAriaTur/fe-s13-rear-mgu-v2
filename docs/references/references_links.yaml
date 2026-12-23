@@ -247,6 +247,14 @@
   retrieved_on: '2026-12-16'
   revision: Published on shell-livedocs.com (Viva Energy Australia / Shell licensee)
   sha256: 6f7132668ed6833528a6fd3da2b53c3cf581b7c4f06b888200a375ec7dd25007
+- path: docs/references/datasheets/Shell_Thermal-Fluid-E5-TM-410_v1.2-2023-05-09.pdf
+  title: Thermal Fluid E5 TM 410
+  issuer: Shell
+  url: null
+  access: public_direct
+  retrieved_on: '2026-12-23'
+  revision: v1.2 2023-05-09
+  sha256: 579c01cb0633582160a9c850adaad6a31a6ede795518d605f41d54a7535657f9
 - path: docs/references/datasheets/Smiths_Aluminium-6061_TDS.pdf
   title: 6061-T6 Aluminium Alloy
   issuer: Smiths Metal Centres
@@ -386,6 +394,14 @@
   retrieved_on: '2026-12-16'
   revision: null
   sha256: f0ab578ee09a92f9a1cc4ceab1163d7c28354200b25f818bdc112d8c3086cec1
+- path: docs/references/datasheets/Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf
+  title: CAS380M17HM3 1700V 380A SiC Half-Bridge Module
+  issuer: Wolfspeed
+  url: null
+  access: public_direct
+  retrieved_on: '2026-12-23'
+  revision: Rev 4 Sep 2025
+  sha256: eb91e41fe9630195e6b2ece4a3077986249d3b0d7fb15056ac3202ba6b7b8f4e
 - path: docs/references/datasheets/Wolfspeed_CLB650M17HM3_1700V-SiC-Module.pdf
   title: CLB650M17HM3 (1700 V 650 A HM3 SiC Module)
   issuer: Wolfspeed
@@ -530,6 +546,14 @@
   retrieved_on: '2026-12-22'
   revision: ed4.0 Preview Only
   sha256: d7967381dccc83524090d6fe937bcaed28ff83ff26971c249a22e59aa20d7d42
+- path: docs/references/rejected/Infineon-Technologies_IMBF170R450M1-1700V-9.8A-Discrete-TO-263-MOSFET_Rev-1.10-Flyback-Only.pdf
+  title: IMBF170R450M1 1700V 9.8A Discrete TO-263 MOSFET
+  issuer: Infineon Technologies
+  url: null
+  access: public_direct
+  retrieved_on: '2026-12-23'
+  revision: Rev 1.10 Flyback-Only
+  sha256: 51a3dd54fc763d2ab31fd04515234b23aeafb6da44cb85766ae6d83042538bb2
 - path: docs/references/rejected/NASA_GSFC-STD-7000B-GEVS_Non-FIA-Reference.pdf
   title: GSFC-STD-7000B GEVS
   issuer: NASA
@@ -578,3 +602,11 @@
   retrieved_on: '2026-12-22'
   revision: Non-FIA Reference
   sha256: 0be42f366c14420c637c8bc0ac857692af92be2345c8a4b8bb970ac6d9abe82a
+- path: docs/references/rejected/Wolfspeed_CAR600M17HN6-1700V-600A-SiC-Half-Bridge-Rectifier_Rev-4-Sep-2025-Rectifier-Only.pdf
+  title: CAR600M17HN6 1700V 600A SiC Half-Bridge Rectifier
+  issuer: Wolfspeed
+  url: null
+  access: public_direct
+  retrieved_on: '2026-12-23'
+  revision: Rev 4 Sep 2025 Rectifier-Only
+  sha256: faf00c6b82759de30675255fef01f37f0cc5ee50c6b02f320396f65376357989
