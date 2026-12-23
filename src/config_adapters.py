@@ -1122,13 +1122,22 @@ def run_electrical_spec_precheck(
     power_factor_rated: float = 0.90,
     t_mag_nom_c: float = 20.0,
     r_th_jc_per_switch_k_w: float = 0.25,
+    v_dc_regen_v: float | None = None,
 ) -> dict[str, object]:
-    """Run coupled PDIV, cont/peak/regen inverter fit, SOA, and cold UCG/MTPV precheck."""
+    """Run coupled PDIV, cont/peak/regen inverter fit, SOA, and cold UCG/MTPV precheck.
+
+    ``v_dc_regen_v`` sets the DC-bus voltage evaluated for peak regeneration (defaults
+    to ``cfg.electrical_operating_limits.v_dc_bus_nominal_v`` rather than the low-SOC
+    discharge sag floor ``v_dc_bus_min_v``).
+    """
     elec = cfg.electrical_operating_limits
     env = cfg.regulatory_envelope
     wind = cfg.winding_and_cooling
     mag = cfg.permanent_magnet
     duty = cfg.duty_cycle_and_objectives
+    v_dc_regen_eff = elec.v_dc_bus_nominal_v if v_dc_regen_v is None else v_dc_regen_v
+    if v_dc_regen_eff <= 0.0:
+        raise ValueError("v_dc_regen_v must be positive.")
 
     is_oil = any(tok in wind.cooling_method.lower() for tok in ("in_slot_oil", "flooded", "immersion"))
     pdiv = evaluate_insulation_pdiv(
@@ -1178,7 +1187,7 @@ def run_electrical_spec_precheck(
         evaluate_inverter_electrical_fit(
             p_mech_w=duty.peak_regen_power_w,
             efficiency_est=efficiency_est,
-            v_dc_bus_min_v=elec.v_dc_bus_min_v,
+            v_dc_bus_min_v=v_dc_regen_eff,
             inverter_modulation_index_max=elec.inverter_modulation_index_max,
             i_phase_limit_arms=elec.i_phase_max_arms,
             num_phases=elec.num_phases,

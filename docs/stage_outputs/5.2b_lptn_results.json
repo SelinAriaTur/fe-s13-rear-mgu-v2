@@ -1,0 +1,121 @@
+{
+  "promoted_stage52_rank": 3,
+  "all_passed": true,
+  "k_rotor_hub_w_mk": 7.0,
+  "h_slot_w_m2k": 573.1224215111178,
+  "cold_soak_0c_dp_pa": 7995.810697373118,
+  "cold_soak_neg20c_dp_pa": 27138.127586541723,
+  "onb_chf_ss_passed": true,
+  "onb_chf_peak_chf_ratio": 0.6271374070862061,
+  "ss_weighted_race": {
+    "t_winding_c": 85.56418934669666,
+    "t_magnet_c": 98.18270488526191,
+    "t_sleeve_c": 96.88039281060543,
+    "t_bearing_c": 97.34983956372271,
+    "t_coolant_out_c": 65.13275419211286,
+    "passed": true
+  },
+  "ss_180kw_base": {
+    "t_winding_c": 91.72603672780875,
+    "t_magnet_c": 87.05769573333315,
+    "passed": true
+  },
+  "ss_230a_cont": {
+    "t_winding_c": 115.98855816728435,
+    "t_magnet_c": 116.27496250278921,
+    "passed": true
+  },
+  "tr_peak_from_180kw": {
+    "t_winding_peak_c": 131.769378037215,
+    "t_magnet_peak_c": 87.22134494199925,
+    "passed": true
+  },
+  "tr_stall_3s": {
+    "t_winding_peak_c": 143.41315686730437,
+    "passed": true
+  },
+  "tr_soak_120s": {
+    "t_winding_peak_c": 119.17129522614215,
+    "t_magnet_peak_c": 87.22134494199925,
+    "passed": true
+  },
+  "tr_duty_cycle": {
+    "t_winding_peak_c": 112.17226272581954,
+    "t_magnet_peak_c": 98.18270488526191,
+    "passed": true
+  },
+  "shortlist": [
+    {
+      "rank": 1,
+      "stator_od_m": 0.18,
+      "m_active_kg": 21.58863378376214,
+      "m_eff_kg": 49.355287577146335,
+      "efficiency_weighted": 0.9773005217545382,
+      "j_cu_cont_a_m2": 22640833.129160713,
+      "all_passed": false,
+      "ss_180kw_tw_c": 101.69850112460388,
+      "tr_peak_tw_c": 164.1434452015122,
+      "tr_stall_tw_c": 183.7624094080889
+    },
+    {
+      "rank": 2,
+      "stator_od_m": 0.18,
+      "m_active_kg": 21.59050465865268,
+      "m_eff_kg": 49.375253600976464,
+      "efficiency_weighted": 0.9772793193130653,
+      "j_cu_cont_a_m2": 22495792.225697476,
+      "all_passed": false,
+      "ss_180kw_tw_c": 101.81789797440716,
+      "tr_peak_tw_c": 163.4740061987482,
+      "tr_stall_tw_c": 182.93359859800688
+    },
+    {
+      "rank": 3,
+      "stator_od_m": 0.186,
+      "m_active_kg": 23.64979141232545,
+      "m_eff_kg": 49.771540087718584,
+      "efficiency_weighted": 0.9804720913995417,
+      "j_cu_cont_a_m2": 18262535.079371925,
+      "all_passed": true,
+      "ss_180kw_tw_c": 91.72603672780875,
+      "tr_peak_tw_c": 131.769378037215,
+      "tr_stall_tw_c": 143.41315686730437
+    },
+    {
+      "rank": 4,
+      "stator_od_m": 0.186,
+      "m_active_kg": 23.65250897570225,
+      "m_eff_kg": 49.79037037969045,
+      "efficiency_weighted": 0.9804536743567538,
+      "j_cu_cont_a_m2": 18155823.69613682,
+      "all_passed": true,
+      "ss_180kw_tw_c": 91.83223805237728,
+      "tr_peak_tw_c": 131.4245225192722,
+      "tr_stall_tw_c": 142.99894368189464
+    },
+    {
+      "rank": 5,
+      "stator_od_m": 0.174,
+      "m_active_kg": 21.171558826310832,
+      "m_eff_kg": 49.962547253743224,
+      "efficiency_weighted": 0.975813312578034,
+      "j_cu_cont_a_m2": 24525443.448487103,
+      "all_passed": false,
+      "ss_180kw_tw_c": 104.16075960081868,
+      "tr_peak_tw_c": 178.61534761348838,
+      "tr_stall_tw_c": 201.4131437219655
+    },
+    {
+      "rank": 6,
+      "stator_od_m": 0.18,
+      "m_active_kg": 23.124063733073495,
+      "m_eff_kg": 50.1318843322469,
+      "efficiency_weighted": 0.9790854378910104,
+      "j_cu_cont_a_m2": 19605048.631358743,
+      "all_passed": true,
+      "ss_180kw_tw_c": 94.90627407335407,
+      "tr_peak_tw_c": 140.14733411833285,
+      "tr_stall_tw_c": 153.64165546810312
+    }
+  ]
+}

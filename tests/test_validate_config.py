@@ -91,3 +91,62 @@ def test_validate_config_reports_paths_and_plausibility_warnings(
     assert rc_miss == 1
     assert err_miss.count("coolant_type") == 1
     assert "is a required property" not in err_miss
+
+
+def test_validate_config_gate3_feasibility_errors_and_strict_warnings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = json.loads(EXAMPLE_CFG.read_text(encoding="utf-8"))
+    raw["project_metadata"]["status"] = "FROZEN_BASE"
+    raw["machine_topology"]["rotor_type"] = "spm_halbach"
+    raw["regulatory_envelope"]["base_speed_rpm"] = 7500.0
+    raw["regulatory_envelope"]["max_operating_speed_rpm"] = 22000.0
+    raw["electrical_operating_limits"]["num_phases"] = 6
+    raw["electrical_operating_limits"]["winding_set_shift_deg"] = 30.0
+    raw["electrical_operating_limits"]["v_dc_bus_min_v"] = 620.0
+    raw["electrical_operating_limits"]["i_phase_max_arms"] = 340.0
+    raw["electrical_operating_limits"]["i_phase_cont_arms"] = 195.0
+    raw["electrical_operating_limits"]["peak_active_power_w"] = 366500.0
+    raw["duty_cycle_and_objectives"]["operating_points"] = [
+        {"point_id": "OP1", "speed_rpm": 7500.0, "torque_nm": 420.0, "weight": 1.0, "mode": "drive"}
+    ]
+    raw["demagnetization_fault_cases"] = [
+        {"case_id": "CASE-01", "current_source": "fixed_vector", "i_d_pk_a": 0.0, "i_q_pk_a": 340.0, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-02", "current_source": "fixed_vector", "i_d_pk_a": 0.0, "i_q_pk_a": -340.0, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-03", "current_source": "fixed_vector", "i_d_pk_a": -340.0, "i_q_pk_a": 0.0, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-04", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-04_COLD", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": -20.0, "stator_temp_c": -20.0},
+        {"case_id": "CASE-05", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-07", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+    ]
+    cfg_path = tmp_path / "pinch.json"
+    cfg_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+
+    # Default: feasibility warning passes with [WARN]
+    rc_warn = vc.main([str(cfg_path), "--schema", str(SCHEMA_CFG), "--example", str(tmp_path / "no_ex.json")])
+    out_warn = capsys.readouterr().out
+    assert rc_warn == 0
+    assert "[WARN] feasibility.dq_envelope:" in out_warn
+
+    # --strict-feasibility promotes warnings to errors
+    rc_strict = vc.main(
+        [str(cfg_path), "--schema", str(SCHEMA_CFG), "--example", str(tmp_path / "no_ex.json"), "--strict-feasibility"]
+    )
+    err_strict = capsys.readouterr().err
+    assert rc_strict == 1
+    assert "feasibility.dq_envelope:" in err_strict
+
+    # Hard feasibility error (P_pk > S_max) fails even without --strict-feasibility
+    raw["electrical_operating_limits"]["i_phase_max_arms"] = 200.0
+    raw["electrical_operating_limits"]["i_phase_cont_arms"] = 150.0
+    raw["demagnetization_fault_cases"][0]["i_q_pk_a"] = 200.0
+    raw["demagnetization_fault_cases"][1]["i_q_pk_a"] = -200.0
+    raw["demagnetization_fault_cases"][2]["i_d_pk_a"] = -200.0
+    raw["duty_cycle_and_objectives"]["operating_points"] = [
+        {"point_id": "OP1", "speed_rpm": 7500.0, "torque_nm": 200.0, "weight": 1.0, "mode": "drive"}
+    ]
+    cfg_path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+    rc_err = vc.main([str(cfg_path), "--schema", str(SCHEMA_CFG), "--example", str(tmp_path / "no_ex.json")])
+    err_out = capsys.readouterr().err
+    assert rc_err == 1
+    assert "feasibility.apparent_power:" in err_out

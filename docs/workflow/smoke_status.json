@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "status": "passed",
+  "checked_utc": "2026-12-23T16:55:13Z",
+  "test": "tests/test_fea_smoke.py"
+}

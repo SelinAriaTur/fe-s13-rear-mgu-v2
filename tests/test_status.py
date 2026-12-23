@@ -465,3 +465,75 @@ def test_assume_fea_tools_env_var_stubs_tool_detection(
     res_passed = st._check_smoke_status(proj, run_smoke=False)
     assert res_passed["fea_tools_available"] is True
     assert res_passed["status"] == "passed"
+
+
+def _prepare_stage3_project(tmp_path: Path, name: str) -> Path:
+    proj = _seed_project(tmp_path, name)
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Draft — Stage 1)", "Baseline v2 (Stage 2 Locked)"
+        ),
+        encoding="utf-8",
+    )
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    for pid in ("1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2"):
+        st.record_prompt_completion(proj, pid)
+    return proj
+
+
+def test_status_blocks_gate3_on_feasibility_error(tmp_path: Path) -> None:
+    proj = _prepare_stage3_project(tmp_path, "feas_err")
+    _write_customized_frozen_config(proj)
+    cfg_path = proj / "config" / "design_requirements.json"
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    # Force P_pk > S_max at v_dc_bus_min_v (560 V, 200 A_rms)
+    cfg["electrical_operating_limits"]["i_phase_max_arms"] = 200.0
+    cfg["electrical_operating_limits"]["i_phase_cont_arms"] = 150.0
+    cfg["demagnetization_fault_cases"][0].update({"i_d_pk_a": 0.0, "i_q_pk_a": 200.0})
+    cfg["demagnetization_fault_cases"][1].update({"i_d_pk_a": 0.0, "i_q_pk_a": -200.0})
+    cfg["demagnetization_fault_cases"][2].update({"i_d_pk_a": -200.0, "i_q_pk_a": 0.0})
+    cfg["demagnetization_fault_cases"][7].update({"i_d_pk_a": 0.0, "i_q_pk_a": 200.0})
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+    report = st.collect_status(proj)
+    text = st.format_status(report)
+    assert report["checks"]["config_feasibility_errors"]
+    assert report["gate_auto_passed"][3] is False
+    assert report["held_gate"] == 3
+    assert "FROZEN_BASE (blocked)" in text
+    assert "Gate 3 physics feasibility error" in text
+
+
+def test_status_surfaces_feasibility_warning_without_holding_gate3(tmp_path: Path) -> None:
+    proj = _prepare_stage3_project(tmp_path, "feas_warn")
+    _write_customized_frozen_config(proj)
+    cfg_path = proj / "config" / "design_requirements.json"
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    # Trigger cooling/J_cu warning without feasibility errors
+    cfg["winding_and_cooling"]["cooling_method"] = "water_glycol_jacket"
+    cfg["winding_and_cooling"]["max_current_density_a_m2"] = 25_000_000.0
+    cfg["winding_and_cooling"]["max_peak_current_density_a_m2"] = 38_000_000.0
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+    report = st.collect_status(proj)
+    text = st.format_status(report)
+    assert report["checks"]["config_feasibility_errors"] == []
+    assert any("feasibility.cooling_jcu:" in w for w in report["checks"]["config_feasibility_warnings"])
+    assert any("feasibility.cooling_jcu:" in w for w in report["warnings"])
+    assert report["gate_auto_passed"][3] is True
+    assert "[WARN] design_requirements.json" in text

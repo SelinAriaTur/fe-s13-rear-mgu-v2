@@ -506,3 +506,53 @@ def test_dowtherm_fluid_props_csv_cold_soak_and_htc() -> None:
     assert cold_audit.passed is False
     h_ch = convective_htc_channel_w_m2k(5000.0, fp_hot.prandtl_number, fp_hot.thermal_conductivity_w_mk, 0.006, 1.2)
     assert h_ch > 500.0
+
+
+def test_fe_s13_lptn_shortlist_filters_rank1_and_promotes_rank3() -> None:
+    """Verify Rank #1 trips transient wall-film/stall while promoted Rank #3 passes all LPTN gates."""
+    import json
+    from src.config_loader import load_design_requirements
+    from src.thermal.lptn_prescreening import (
+        DEFAULT_CONFIG_PATH,
+        DEFAULT_SELECTED_JSON_PATH,
+        DEFAULT_TOP_JSON_PATH,
+        run_lptn_prescreening,
+    )
+
+    cfg = load_design_requirements(DEFAULT_CONFIG_PATH)
+    top_r1 = json.loads(DEFAULT_TOP_JSON_PATH.read_text(encoding="utf-8"))
+    win_r3 = json.loads(DEFAULT_SELECTED_JSON_PATH.read_text(encoding="utf-8"))
+
+    res_r1 = run_lptn_prescreening(cfg, top_r1)
+    assert res_r1.ss_180kw_base.passed
+    assert not res_r1.all_passed
+    assert not res_r1.tr_stall_3s.passed
+
+    res_r3 = run_lptn_prescreening(
+        cfg,
+        win_r3,
+        p_contact_stator_housing_pa=win_r3["p_contact_stator_housing_hot_pa"],
+    )
+    assert res_r3.all_passed
+    assert res_r3.params.k_rotor_hub_w_mk == pytest.approx(7.0)
+    assert res_r3.ss_180kw_base.energy_balance_rel_error < 1e-4
+    assert res_r3.tr_peak_from_180kw.t_winding_peak_c <= cfg.winding_and_cooling.max_winding_hotspot_c
+    assert res_r3.tr_stall_3s.t_winding_peak_c <= cfg.winding_and_cooling.max_winding_hotspot_c
+    assert res_r3.tr_duty_cycle.passed
+    assert res_r3.cold_soak_0c.passed
+    assert res_r3.cold_soak_neg20c.passed
+    assert res_r3.onb_chf_ss.passed
+
+
+def test_load_fluid_props_csv_smoke_on_locked_dowtherm() -> None:
+    """Confirm shipped load_fluid_props_csv() reads locked DOWTHERM SR-1 50% SI CSV."""
+    from src.thermal.lptn_prescreening import PROJECT_ROOT
+
+    csv_path = PROJECT_ROOT / "data" / "materials" / "dow_dowtherm_sr1_50pct_fluid_props.csv"
+    fp = load_fluid_props_csv(csv_path, 60.0)
+    assert fp.density_kg_m3 > 0.0
+    assert fp.specific_heat_j_kgk > 0.0
+    assert fp.thermal_conductivity_w_mk > 0.0
+    assert fp.dynamic_viscosity_pa_s > 0.0
+    assert fp.kinematic_viscosity_m2_s > 0.0
+    assert fp.prandtl_number > 0.0

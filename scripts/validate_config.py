@@ -28,6 +28,7 @@ from src.config_loader import (  # noqa: E402
     DesignRequirements,
     check_config_plausibility,
     check_example_similarity,
+    check_gate3_spec_feasibility,
 )
 
 
@@ -98,6 +99,7 @@ def validate_config_file(
     schema_path: Path | None = None,
     example_path: Path | None = None,
     allow_draft: bool = False,
+    strict_feasibility: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Return deduplicated `(errors, warnings)` formatted by JSON path without raw tracebacks."""
     errors: list[str] = []
@@ -191,7 +193,21 @@ def validate_config_file(
                         errors.append(f"project_metadata: {sim_msg}")
                     else:
                         warnings_list.append(sim_msg)
-        warnings_list.extend(check_config_plausibility(cfg))
+        plausibility_warnings = check_config_plausibility(cfg)
+        warnings_list.extend(plausibility_warnings)
+        feas = check_gate3_spec_feasibility(cfg)
+        if plausibility_warnings:
+            if feas.errors:
+                warnings_list.append(
+                    "feasibility: fix SI unit-slip warnings first before relying on feasibility errors."
+                )
+                warnings_list.extend(feas.errors)
+        else:
+            errors.extend(feas.errors)
+            if strict_feasibility:
+                errors.extend(feas.warnings)
+            else:
+                warnings_list.extend(feas.warnings)
 
     return errors, warnings_list
 
@@ -224,6 +240,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Allow non-frozen status ('EXAMPLE' or 'DRAFT') and skip example-similarity blocking during authoring.",
     )
+    parser.add_argument(
+        "--strict-feasibility",
+        action="store_true",
+        help="Promote Gate 3 physics feasibility warnings to errors.",
+    )
     args = parser.parse_args(argv)
 
     errors, warnings_list = validate_config_file(
@@ -231,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         schema_path=args.schema,
         example_path=args.example,
         allow_draft=args.allow_draft,
+        strict_feasibility=args.strict_feasibility,
     )
 
     for w in warnings_list:

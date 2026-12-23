@@ -1488,8 +1488,15 @@ def evaluate_dq_voltage_speed_reachability(
     dead_time_drop_ll_pk_v: float = 0.0,
     r_ds_on_ohm: float = 0.0,
     i_phase_cont_arms: float | None = None,
+    mode: Literal["drive", "regen"] = "drive",
 ) -> DqVoltageSpeedAudit:
-    """Analytical d-q SVPWM voltage-speed envelope check at base speed and max operating speed."""
+    """Analytical d-q SVPWM voltage-speed envelope check at base speed and max operating speed.
+
+    ``v_dc_bus_min_v`` is the DC-bus voltage evaluated for the specified ``mode``
+    (e.g., low-SOC discharge sag floor ``V_dc_min`` for ``"drive"``, or regen bus
+    voltage such as ``V_dc_nom`` / conservative low-SOC regen ``V_dc`` for ``"regen"``).
+    Targets (``target_peak_torque_nm``, ``target_cont_power_w``) remain positive magnitudes.
+    """
     if (
         psi_f_wb <= 0.0
         or l_d_total_h <= 0.0
@@ -1512,17 +1519,26 @@ def evaluate_dq_voltage_speed_reachability(
         raise ValueError("Invalid voltage, current, speed, or torque/power targets.")
     if winding_connection not in ("star_isolated", "star_grounded", "delta"):
         raise ValueError(f"Unsupported winding_connection: {winding_connection!r}")
+    if mode not in ("drive", "regen"):
+        raise ValueError(f"Unsupported mode: {mode!r}")
 
     is_delta = winding_connection == "delta"
     i_cont_rms = i_phase_max_arms if i_phase_cont_arms is None else i_phase_cont_arms
     i_max_pk = (math.sqrt(2.0) * i_phase_max_arms) / (math.sqrt(3.0) if is_delta else 1.0)
     i_cont_pk = (math.sqrt(2.0) * i_cont_rms) / (math.sqrt(3.0) if is_delta else 1.0)
     v_ir_ll = math.sqrt(3.0) * math.sqrt(2.0) * i_phase_max_arms * r_ds_on_ohm
-    v_ll_avail = max(0.0, inverter_modulation_index_max * v_dc_bus_min_v - dead_time_drop_ll_pk_v - v_ir_ll)
-    v_ph_avail = v_ll_avail if is_delta else (v_ll_avail / math.sqrt(3.0))
     v_ir_ll_cont = math.sqrt(3.0) * math.sqrt(2.0) * i_cont_rms * r_ds_on_ohm
-    v_ll_avail_cont = max(0.0, inverter_modulation_index_max * v_dc_bus_min_v - dead_time_drop_ll_pk_v - v_ir_ll_cont)
+    if mode == "drive":
+        v_ll_avail = max(0.0, inverter_modulation_index_max * v_dc_bus_min_v - dead_time_drop_ll_pk_v - v_ir_ll)
+        v_ll_avail_cont = max(
+            0.0, inverter_modulation_index_max * v_dc_bus_min_v - dead_time_drop_ll_pk_v - v_ir_ll_cont
+        )
+    else:
+        v_ll_avail = inverter_modulation_index_max * v_dc_bus_min_v + dead_time_drop_ll_pk_v + v_ir_ll
+        v_ll_avail_cont = inverter_modulation_index_max * v_dc_bus_min_v + dead_time_drop_ll_pk_v + v_ir_ll_cont
+    v_ph_avail = v_ll_avail if is_delta else (v_ll_avail / math.sqrt(3.0))
     v_ph_avail_cont = v_ll_avail_cont if is_delta else (v_ll_avail_cont / math.sqrt(3.0))
+    iq_sign = 1.0 if mode == "drive" else -1.0
 
     torque_k = 0.5 * num_phases * pole_pairs
 
@@ -1554,8 +1570,9 @@ def evaluate_dq_voltage_speed_reachability(
             break
 
     omega_base = pole_pairs * base_speed_rpm * 2.0 * math.pi / 60.0
-    v_d_base = r_phase_ohm * best_id - omega_base * l_q_total_h * best_iq
-    v_q_base = r_phase_ohm * best_iq + omega_base * (psi_f_wb + l_d_total_h * best_id)
+    iq_base = iq_sign * best_iq
+    v_d_base = r_phase_ohm * best_id - omega_base * l_q_total_h * iq_base
+    v_q_base = r_phase_ohm * iq_base + omega_base * (psi_f_wb + l_d_total_h * best_id)
     v_req_base = math.hypot(v_d_base, v_q_base)
     v_margin_pct = ((v_ph_avail - v_req_base) / max(v_ph_avail, 1e-6)) * 100.0
     base_reachable = target_found and (v_req_base <= v_ph_avail)
@@ -1568,7 +1585,7 @@ def evaluate_dq_voltage_speed_reachability(
     for k in range(401):
         id_cand = -i_cont_pk * (k / 400.0)
         iq_curr = math.sqrt(max(0.0, i_cont_pk**2 - id_cand**2))
-        b_quad = 2.0 * r_phase_ohm * omega_max * (psi_f_wb + (l_d_total_h - l_q_total_h) * id_cand)
+        b_quad = 2.0 * iq_sign * r_phase_ohm * omega_max * (psi_f_wb + (l_d_total_h - l_q_total_h) * id_cand)
         c_quad = (r_phase_ohm * id_cand) ** 2 + (omega_max * (psi_f_wb + l_d_total_h * id_cand)) ** 2 - v_ph_avail_cont**2
         disc = b_quad**2 - 4.0 * a_quad * c_quad
         if disc < 0.0:

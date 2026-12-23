@@ -1,10 +1,10 @@
 {
   "project_metadata": {
     "project_name": "FE_S13_Rear_MGU_v2",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "schema_version": "2.3",
     "status": "FROZEN_BASE",
-    "timestamp_utc": "2026-12-23T16:45:00Z"
+    "timestamp_utc": "2026-12-23T17:50:00Z"
   },
   "library_provenance": {
     "upstream_repo": "EM-Design-Workflow",
@@ -22,7 +22,7 @@
     "max_outer_diameter_m": 0.215,
     "stator_housing_radial_thickness_m": 0.01,
     "max_axial_length_m": 0.32,
-    "max_active_mass_kg": 18.0,
+    "max_active_mass_kg": 24.0,
     "base_speed_rpm": 7500.0,
     "max_operating_speed_rpm": 22000.0,
     "overspeed_factor": 1.2,
@@ -93,8 +93,8 @@
     "v_dc_bus_nominal_v": 820.0,
     "v_dc_bus_max_v": 1000.0,
     "v_dc_bus_min_v": 620.0,
-    "i_phase_max_arms": 340.0,
-    "i_phase_cont_arms": 195.0,
+    "i_phase_max_arms": 380.0,
+    "i_phase_cont_arms": 230.0,
     "f_switching_pwm_hz": 20000.0,
     "inverter_modulation_index_max": 0.95,
     "min_pwm_to_fund_ratio": 12.0,
@@ -106,7 +106,7 @@
     "max_voltage_overshoot_factor": 1.6,
     "min_power_factor_rated": 0.88,
     "inverter_loss_model": {
-      "r_ds_on_ohm": 0.00633,
+      "r_ds_on_ohm": 0.00286,
       "e_sw_total_j_at_ref": 0.0158,
       "v_ref_v": 900.0,
       "i_ref_a": 380.0
@@ -128,13 +128,13 @@
     "core_loss_build_factor": 1.2
   },
   "rotor_core_and_shaft": {
-    "catalog_id": "specialmetals_inconel_718",
-    "core_material_name": "Inconel 718 (UNS N07718, aged)",
+    "catalog_id": null,
+    "core_material_name": "Ti-6Al-4V Grade 5 (AMS 4928)",
     "is_magnetic": false,
-    "mass_density_kg_m3": 8190.0,
-    "yield_strength_pa": 1207000000.0,
-    "youngs_modulus_pa": 200000000000.0,
-    "cte_per_k": 1.31e-05,
+    "mass_density_kg_m3": 4430.0,
+    "yield_strength_pa": 880000000.0,
+    "youngs_modulus_pa": 113800000000.0,
+    "cte_per_k": 8.6e-06,
     "shaft_material_name": "17-4PH Stainless (UNS S17400, Cond. H925)",
     "shaft_mass_density_kg_m3": 7750.0,
     "shaft_youngs_modulus_pa": 196000000000.0,
@@ -211,8 +211,8 @@
     "stator_bore_sleeve_thickness_m": 0.0004,
     "insulation_temp_class_c": 180.0,
     "max_winding_hotspot_c": 180.0,
-    "max_current_density_a_m2": 22000000.0,
-    "max_peak_current_density_a_m2": 40000000.0,
+    "max_current_density_a_m2": 27500000.0,
+    "max_peak_current_density_a_m2": 48000000.0,
     "in_slot_cooling_area_fraction": 0.08,
     "max_bearing_temp_c": 150.0,
     "max_adhesive_tg_c": 220.0
@@ -222,7 +222,7 @@
       "case_id": "CASE-01",
       "current_source": "fixed_vector",
       "i_d_pk_a": 0.0,
-      "i_q_pk_a": 480.8,
+      "i_q_pk_a": 537.4,
       "rotor_temp_c": 200.0,
       "stator_temp_c": 180.0
     },
@@ -230,14 +230,14 @@
       "case_id": "CASE-02",
       "current_source": "fixed_vector",
       "i_d_pk_a": 0.0,
-      "i_q_pk_a": -480.8,
+      "i_q_pk_a": -537.4,
       "rotor_temp_c": 200.0,
       "stator_temp_c": 180.0
     },
     {
       "case_id": "CASE-03",
       "current_source": "fixed_vector",
-      "i_d_pk_a": -480.8,
+      "i_d_pk_a": -537.4,
       "i_q_pk_a": 0.0,
       "rotor_temp_c": 200.0,
       "stator_temp_c": 180.0
@@ -277,8 +277,8 @@
     {
       "case_id": "CASE-06",
       "current_source": "fixed_vector",
-      "i_d_pk_a": -340.0,
-      "i_q_pk_a": 340.0,
+      "i_d_pk_a": -380.0,
+      "i_q_pk_a": 380.0,
       "rotor_temp_c": 200.0,
       "stator_temp_c": 180.0
     },

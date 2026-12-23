@@ -542,3 +542,315 @@ def test_plausibility_warnings_flag_unit_slips_without_raising(tmp_path: Path) -
         load_design_requirements(cfg_k)
     joined_k = "\n".join(str(w.message) for w in record_k)
     assert "looks like Kelvin" in joined_k
+
+
+def test_frozen_fe_s13_config_loads_and_passes_plausibility() -> None:
+    """Project-specific regression test for frozen FE_S13_Rear_MGU_v2 config."""
+    from src.config_loader import check_config_plausibility
+
+    cfg = load_design_requirements(PROJECT_CFG)
+    assert cfg.project_metadata.project_name == "FE_S13_Rear_MGU_v2"
+    assert cfg.project_metadata.schema_version == "2.3"
+    assert cfg.project_metadata.status == "FROZEN_BASE"
+    assert cfg.electrical_operating_limits.num_phases == 6
+    assert cfg.electrical_operating_limits.winding_set_shift_deg == pytest.approx(30.0)
+    assert cfg.machine_topology.rotor_type == "spm_halbach"
+    assert cfg.open_parameters_for_sweep == ["rotor_sleeve.radial_thickness_m"]
+    case_ids = {c.case_id for c in cfg.demagnetization_fault_cases}
+    assert len(cfg.demagnetization_fault_cases) == 10
+    assert {"CASE-07", "CASE-07_COLD"}.issubset(case_ids)
+    assert check_config_plausibility(cfg) == []
+
+
+def test_frozen_fe_s13_library_lock_and_material_helpers() -> None:
+    """Verify library_lock integrity, CSV resolution, %/100 magnet scaling, and k_st helpers."""
+    from src.materials.helpers import resolve_material_csv
+    from src.materials.material_defaults import (
+        resolve_rotor_hub_conductivity_w_mk,
+        resolve_shaft_density_kg_m3,
+        resolve_sleeve_conductivity_w_mk,
+        resolve_stator_steel_conductivity_w_mk,
+    )
+
+    cfg = load_design_requirements(PROJECT_CFG)
+    assert verify_library_lock(PROJECT_ROOT, require_pdfs=False) == []
+
+    for csv_name in (
+        "vac_vacoflux48_bh.csv",
+        "vac_vacoflux48_core_loss.csv",
+        "arnold_recoma35e_demag.csv",
+    ):
+        resolved = resolve_material_csv(PROJECT_ROOT, csv_name)
+        assert resolved is not None and resolved.is_file()
+
+    pm = cfg.permanent_magnet
+    assert remanence_at_temp(pm.remanence_br_20c_t, pm.temp_coef_br_pct_per_k, 0.0) == pytest.approx(
+        1.19833, rel=1e-4
+    )
+    assert coercivity_at_temp(
+        pm.coercivity_hcj_20c_a_m, pm.temp_coef_hcj_pct_per_k, 0.0
+    ) == pytest.approx(1.89e6, rel=1e-4)
+    assert remanence_at_temp(
+        pm.remanence_br_20c_t, pm.temp_coef_br_pct_per_k, 200.0
+    ) == pytest.approx(1.11503, rel=1e-4)
+    assert coercivity_at_temp(
+        pm.coercivity_hcj_20c_a_m, pm.temp_coef_hcj_pct_per_k, 200.0
+    ) == pytest.approx(9.9e5, rel=1e-4)
+
+    kst = cfg.stator_steel.stacking_factor_kst
+    assert kst == pytest.approx(0.93)
+    b_gross = bh_steel_to_gross(5000.0, 2.0, kst)
+    assert b_gross < 2.0
+    assert bh_gross_to_steel(5000.0, b_gross, kst) == pytest.approx(2.0, rel=1e-12)
+
+    k_stator, _ = resolve_stator_steel_conductivity_w_mk(
+        cfg.stator_steel.catalog_id, cfg.stator_steel.grade_name
+    )
+    k_hub, _ = resolve_rotor_hub_conductivity_w_mk(
+        cfg.rotor_core_and_shaft.catalog_id, cfg.rotor_core_and_shaft.core_material_name
+    )
+    assert cfg.rotor_sleeve is not None
+    k_sleeve, _ = resolve_sleeve_conductivity_w_mk(
+        cfg.rotor_sleeve.catalog_id, cfg.rotor_sleeve.material_type
+    )
+    rho_shaft, _ = resolve_shaft_density_kg_m3(
+        cfg.rotor_core_and_shaft.shaft_material_name,
+        cfg.rotor_core_and_shaft.shaft_mass_density_kg_m3,
+    )
+    assert k_stator == pytest.approx(33.0)
+    assert k_hub == pytest.approx(7.0)
+    assert k_sleeve == pytest.approx(0.65)
+    assert rho_shaft == pytest.approx(7750.0)
+
+
+def test_frozen_fe_s13_electrical_spec_precheck() -> None:
+    """Verify run_electrical_spec_precheck() passes with 25 C CAS380M17HM3 R_DS(on) ref."""
+    cfg = load_design_requirements(PROJECT_CFG)
+    pre = run_electrical_spec_precheck(
+        cfg,
+        pole_pairs=4,
+        psi_f_nom_wb=0.085,
+        l_d_total_h=3.5e-4,
+        r_th_jc_per_switch_k_w=0.079,
+    )
+    assert pre["pdiv"].passed
+    assert pre["inverter_fit"].passed
+    assert pre["inverter_fit_peak"].passed
+    assert pre["inverter_fit_regen"].passed
+    assert pre["ucg_mtpv"].passed
+    assert pre["inverter_soa"].passed
+    assert pre["inverter_soa"].r_ds_on_tj_ohm == pytest.approx(
+        0.00286 * (1.0 + 0.0045 * 100.0), rel=1e-4
+    )
+
+def _make_6ph_spm_raw(
+    *,
+    i_max: float = 400.0,
+    i_cont: float = 240.0,
+    p_pk: float = 350000.0,
+    p_cont: float = 180000.0,
+    p_regen: float = 350000.0,
+    m_active: float = 21.0,
+    hub_density: float = 4430.0,
+    j_cu_a_m2: float = 27_000_000.0,
+    cooling_method: str = "direct_in_slot_oil",
+) -> dict:
+    raw = copy.deepcopy(_load_raw_example())
+    raw["machine_topology"]["rotor_type"] = "spm_halbach"
+    raw["regulatory_envelope"]["max_outer_diameter_m"] = 0.23
+    raw["regulatory_envelope"]["max_axial_length_m"] = 0.35
+    raw["regulatory_envelope"]["max_active_mass_kg"] = m_active
+    raw["regulatory_envelope"]["base_speed_rpm"] = 7500.0
+    raw["regulatory_envelope"]["max_operating_speed_rpm"] = 22000.0
+    raw["regulatory_envelope"]["overspeed_factor"] = 1.15
+    raw["duty_cycle_and_objectives"]["continuous_active_power_w"] = p_cont
+    raw["duty_cycle_and_objectives"]["peak_regen_power_w"] = p_regen
+    raw["duty_cycle_and_objectives"]["operating_points"] = [
+        {"point_id": "OP1", "speed_rpm": 7500.0, "torque_nm": 420.0, "weight": 0.35, "mode": "drive"},
+        {"point_id": "OP2", "speed_rpm": 16000.0, "torque_nm": 100.0, "weight": 0.45, "mode": "drive"},
+        {"point_id": "OP3", "speed_rpm": 14000.0, "torque_nm": -200.0, "weight": 0.20, "mode": "regen"},
+    ]
+    raw["electrical_operating_limits"]["num_phases"] = 6
+    raw["electrical_operating_limits"]["winding_set_shift_deg"] = 30.0
+    raw["electrical_operating_limits"]["v_dc_bus_min_v"] = 620.0
+    raw["electrical_operating_limits"]["v_dc_bus_nominal_v"] = 800.0
+    raw["electrical_operating_limits"]["v_dc_bus_max_v"] = 1000.0
+    raw["electrical_operating_limits"]["i_phase_max_arms"] = i_max
+    raw["electrical_operating_limits"]["i_phase_cont_arms"] = i_cont
+    raw["electrical_operating_limits"]["peak_active_power_w"] = p_pk
+    raw["electrical_operating_limits"]["f_switching_pwm_hz"] = 24000.0
+    raw["electrical_operating_limits"]["min_pwm_to_fund_ratio"] = 12.0
+    raw["electrical_operating_limits"]["inverter_modulation_index_max"] = 0.95
+    raw["rotor_core_and_shaft"]["is_magnetic"] = False
+    raw["rotor_core_and_shaft"]["mass_density_kg_m3"] = hub_density
+    raw["winding_and_cooling"]["winding_connection"] = "star_isolated"
+    raw["winding_and_cooling"]["cooling_method"] = cooling_method
+    raw["winding_and_cooling"]["max_current_density_a_m2"] = j_cu_a_m2
+    raw["winding_and_cooling"]["max_peak_current_density_a_m2"] = max(j_cu_a_m2, 38_000_000.0)
+    raw["demagnetization_fault_cases"] = [
+        {"case_id": "CASE-01", "current_source": "fixed_vector", "i_d_pk_a": 0.0, "i_q_pk_a": i_max, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-02", "current_source": "fixed_vector", "i_d_pk_a": 0.0, "i_q_pk_a": -i_max, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-03", "current_source": "fixed_vector", "i_d_pk_a": -i_max, "i_q_pk_a": 0.0, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-04", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-04_COLD", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": -20.0, "stator_temp_c": -20.0},
+        {"case_id": "CASE-05", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+        {"case_id": "CASE-07", "current_source": "solve_transient_ode", "i_d_pk_a": None, "i_q_pk_a": None, "rotor_temp_c": 220.0, "stator_temp_c": 180.0},
+    ]
+    return raw
+
+
+def test_gate3_feasibility_clean_6ph_spm_passes() -> None:
+    from src.config_loader import check_gate3_spec_feasibility
+
+    # 450/300 A_rms @ 620 V passes with zero errors AND zero warnings (including sustained ASC I_ch <= I_cont)
+    cfg_clean = DesignRequirements.model_validate(_make_6ph_spm_raw(i_max=450.0, i_cont=300.0))
+    audit_clean = check_gate3_spec_feasibility(cfg_clean)
+    assert audit_clean.passed is True
+    assert audit_clean.dq_mtpa_feasible is True
+    assert audit_clean.dq_fw_base_feasible is True
+    assert audit_clean.asc_ich_compatible_with_mtpa is True
+    assert audit_clean.errors == ()
+    assert audit_clean.warnings == ()
+
+    # 400/240 A_rms @ 620 V is MTPA-feasible with zero errors, flagging only ASC I_ch > I_cont
+    cfg_400 = DesignRequirements.model_validate(_make_6ph_spm_raw(i_max=400.0, i_cont=240.0))
+    audit_400 = check_gate3_spec_feasibility(cfg_400)
+    assert audit_400.passed is True
+    assert audit_400.dq_mtpa_feasible is True
+    assert audit_400.asc_ich_compatible_with_mtpa is False
+    assert audit_400.errors == ()
+    assert any("sustained ASC I_ch" in w for w in audit_400.warnings)
+
+
+def test_gate3_feasibility_catches_pinch_point_warnings() -> None:
+    from src.config_loader import check_gate3_spec_feasibility
+
+    raw = _make_6ph_spm_raw(
+        i_max=340.0,
+        i_cont=195.0,
+        p_pk=366500.0,
+        p_cont=180000.0,
+        p_regen=350000.0,
+        m_active=18.0,
+        hub_density=8190.0,
+        j_cu_a_m2=22_000_000.0,
+        cooling_method="direct_in_slot_oil",
+    )
+    cfg = DesignRequirements.model_validate(raw)
+    audit = check_gate3_spec_feasibility(cfg)
+    assert audit.passed is True
+    assert audit.dq_mtpa_feasible is False
+    assert audit.dq_fw_base_feasible is True
+    assert audit.min_v_ratio_mtpa is not None and audit.min_v_ratio_mtpa > 1.0
+    assert audit.specific_torque_nm_per_kg > 22.0
+    joined = "\n".join(audit.warnings)
+    assert "feasibility.dq_envelope:" in joined
+    assert "0 feasible (psi_f, L_d) pairs exist under base-speed MTPA" in joined
+    assert "feasibility.active_mass:" in joined
+    assert "feasibility.hub_density:" in joined
+    assert "feasibility.cooling_jcu:" in joined
+
+
+def test_gate3_feasibility_hard_errors() -> None:
+    from src.config_loader import check_gate3_spec_feasibility
+
+    simple_op = [{"point_id": "OP1", "speed_rpm": 7500.0, "torque_nm": 200.0, "weight": 1.0, "mode": "drive"}]
+
+    # 1. P_pk > S_max at v_dc_bus_min_v
+    raw_pk = _make_6ph_spm_raw(i_max=200.0, i_cont=150.0, p_pk=350000.0, p_cont=150000.0, p_regen=250000.0)
+    raw_pk["duty_cycle_and_objectives"]["operating_points"] = simple_op
+    audit_pk = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_pk))
+    assert audit_pk.passed is False
+    assert any("peak_active_power_w" in e and "S_max" in e for e in audit_pk.errors)
+
+    # 2. P_cont > S_cont at v_dc_bus_min_v
+    raw_ct = _make_6ph_spm_raw(i_max=400.0, i_cont=100.0, p_pk=350000.0, p_cont=180000.0, p_regen=250000.0)
+    raw_ct["duty_cycle_and_objectives"]["operating_points"] = simple_op
+    audit_ct = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_ct))
+    assert audit_ct.passed is False
+    assert any("continuous_active_power_w" in e and "S_cont" in e for e in audit_ct.errors)
+
+    # 3. Zero (psi_f, L_d) pairs even with early FW at base speed
+    raw_dq = _make_6ph_spm_raw(i_max=400.0, i_cont=160.0, p_pk=520000.0, p_cont=180000.0, p_regen=250000.0)
+    raw_dq["regulatory_envelope"]["base_speed_rpm"] = 4400.0
+    raw_dq["regulatory_envelope"]["max_operating_speed_rpm"] = 22000.0
+    raw_dq["duty_cycle_and_objectives"]["operating_points"] = simple_op
+    audit_dq = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_dq))
+    assert audit_dq.passed is False
+    assert audit_dq.dq_mtpa_feasible is False
+    assert audit_dq.dq_fw_base_feasible is False
+    assert any("feasibility.dq_envelope:" in e for e in audit_dq.errors)
+
+    # 4. p_max_pwm < 2
+    raw_pwm = _make_6ph_spm_raw()
+    raw_pwm["electrical_operating_limits"]["f_switching_pwm_hz"] = 6000.0
+    raw_pwm["regulatory_envelope"]["max_operating_speed_rpm"] = 25000.0
+    raw_pwm["electrical_operating_limits"]["min_pwm_to_fund_ratio"] = 15.0
+    raw_pwm["duty_cycle_and_objectives"]["operating_points"] = simple_op
+    audit_pwm = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_pwm))
+    assert audit_pwm.passed is False
+    assert audit_pwm.p_max_pwm < 2
+    assert any("feasibility.pwm_ratio:" in e for e in audit_pwm.errors)
+
+    # 5. Packaging implied shear stress > 200 kPa
+    raw_pkg = _make_6ph_spm_raw()
+    raw_pkg["regulatory_envelope"]["max_outer_diameter_m"] = 0.14
+    raw_pkg["regulatory_envelope"]["max_axial_length_m"] = 0.16
+    raw_pkg["duty_cycle_and_objectives"]["operating_points"] = simple_op
+    audit_pkg = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_pkg))
+    assert audit_pkg.passed is False
+    assert audit_pkg.min_package_shear_stress_pa > 200_000.0
+    assert any("feasibility.packaging:" in e for e in audit_pkg.errors)
+
+
+def test_gate3_feasibility_delta_cpsr1_and_cooling_jcu_upper_bounds() -> None:
+    from src.config_loader import check_gate3_spec_feasibility
+
+    # Delta connection yields identical S_max to star for same line RMS current & V_ll
+    raw_star = _make_6ph_spm_raw()
+    raw_star["electrical_operating_limits"]["num_phases"] = 3
+    raw_star["electrical_operating_limits"]["winding_set_shift_deg"] = 0.0
+    raw_star["electrical_operating_limits"]["i_phase_max_arms"] = 800.0
+    raw_star["electrical_operating_limits"]["i_phase_cont_arms"] = 480.0
+    raw_star["regulatory_envelope"]["max_operating_speed_rpm"] = 7500.0  # CPSR == 1.0
+    raw_star["duty_cycle_and_objectives"]["operating_points"] = [
+        {"point_id": "OP1", "speed_rpm": 7500.0, "torque_nm": 400.0, "weight": 1.0, "mode": "drive"}
+    ]
+    raw_star["demagnetization_fault_cases"] = raw_star["demagnetization_fault_cases"][:6]
+    raw_delta = copy.deepcopy(raw_star)
+    raw_delta["winding_and_cooling"]["winding_connection"] = "delta"
+
+    a_star = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_star))
+    a_delta = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_delta))
+    assert a_star.cpsr == 1.0
+    assert math.isclose(a_star.s_max_va, a_delta.s_max_va, rel_tol=1e-9)
+    assert math.isclose(a_star.s_cont_va, a_delta.s_cont_va, rel_tol=1e-9)
+
+    # Cooling upper bounds
+    raw_jkt = _make_6ph_spm_raw(cooling_method="water_glycol_jacket", j_cu_a_m2=25_000_000.0)
+    a_jkt = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_jkt))
+    assert any("22 A/mm^2" in w for w in a_jkt.warnings)
+
+    raw_air = _make_6ph_spm_raw(cooling_method="forced_air", j_cu_a_m2=15_000_000.0)
+    a_air = check_gate3_spec_feasibility(DesignRequirements.model_validate(raw_air))
+    assert any("12 A/mm^2" in w for w in a_air.warnings)
+
+
+def test_run_electrical_spec_precheck_uses_regen_bus_voltage() -> None:
+    cfg = load_design_requirements(EXAMPLE_CFG, warn_plausibility=False)
+    pre_default = run_electrical_spec_precheck(
+        cfg, pole_pairs=4, psi_f_nom_wb=0.068, l_d_total_h=2.2e-4
+    )
+    assert pre_default["inverter_fit_regen"].v_ll_rms_max_v > pre_default["inverter_fit_peak"].v_ll_rms_max_v
+    assert pre_default["inverter_fit_regen"].i_line_req_arms < pre_default["inverter_fit_peak"].i_line_req_arms
+
+    pre_750 = run_electrical_spec_precheck(
+        cfg, pole_pairs=4, psi_f_nom_wb=0.068, l_d_total_h=2.2e-4, v_dc_regen_v=750.0
+    )
+    expected_v_ll_rms = (cfg.electrical_operating_limits.inverter_modulation_index_max * 750.0) / math.sqrt(2.0)
+    assert math.isclose(pre_750["inverter_fit_regen"].v_ll_rms_max_v, expected_v_ll_rms, rel_tol=1e-9)
+
+    with pytest.raises(ValueError, match="v_dc_regen_v"):
+        run_electrical_spec_precheck(
+            cfg, pole_pairs=4, psi_f_nom_wb=0.068, l_d_total_h=2.2e-4, v_dc_regen_v=0.0
+        )

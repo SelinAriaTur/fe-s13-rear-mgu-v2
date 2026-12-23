@@ -24,3 +24,19 @@
 - prompt_id: '3.2'
   completed_on: '2026-12-23'
   output: config/design_requirements.json
+- prompt_id: '4.1'
+  completed_on: '2026-12-23'
+  output: docs/stage_outputs/4.1_env_audit_plan.md
+- prompt_id: '4.2'
+  completed_on: '2026-12-23'
+- prompt_id: '5.1'
+  completed_on: '2026-12-23'
+- prompt_id: '5.2'
+  completed_on: '2026-12-23'
+  output: docs/analytical_screening_results.md
+- prompt_id: 5.2b
+  completed_on: '2026-12-23'
+  output: docs/analytical_screening_results.md
+- prompt_id: '5.3'
+  completed_on: '2026-12-23'
+  output: docs/gate5_audit.md

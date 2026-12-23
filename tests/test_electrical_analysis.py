@@ -680,3 +680,46 @@ def test_dec028_closure_electrical_fixes() -> None:
         parallel_paths=4, winding_connection="star_isolated", double_layer=False,
     )
     assert lay_ok.passed is True and lay_bad.passed is False
+
+
+def test_dq_voltage_speed_reachability_regen_mode() -> None:
+    common = dict(
+        psi_f_wb=0.068,
+        l_d_total_h=1.2e-4,
+        l_q_total_h=2.0e-4,
+        r_phase_ohm=0.020,
+        pole_pairs=4,
+        num_phases=3,
+        inverter_modulation_index_max=0.95,
+        i_phase_max_arms=650.0,
+        i_phase_cont_arms=350.0,
+        base_speed_rpm=7000.0,
+        max_operating_speed_rpm=20000.0,
+        target_cont_power_w=160000.0,
+        dead_time_drop_ll_pk_v=12.0,
+        r_ds_on_ohm=0.004,
+    )
+    dq_drive = evaluate_dq_voltage_speed_reachability(
+        v_dc_bus_min_v=650.0, target_peak_torque_nm=260.0, mode="drive", **common
+    )
+    dq_regen_same_v = evaluate_dq_voltage_speed_reachability(
+        v_dc_bus_min_v=650.0, target_peak_torque_nm=260.0, mode="regen", **common
+    )
+    assert dq_regen_same_v.v_ph_avail_pk_v > dq_drive.v_ph_avail_pk_v
+    assert dq_regen_same_v.base_speed_v_req_pk_v < dq_drive.base_speed_v_req_pk_v
+    assert dq_regen_same_v.max_speed_power_avail_w > dq_drive.max_speed_power_avail_w
+
+    # Split drive (lower torque @ V_dc_min) and regen (higher torque @ V_dc_nom) both pass
+    dq_drive_split = evaluate_dq_voltage_speed_reachability(
+        v_dc_bus_min_v=650.0, target_peak_torque_nm=250.0, mode="drive", **common
+    )
+    dq_regen_split = evaluate_dq_voltage_speed_reachability(
+        v_dc_bus_min_v=800.0, target_peak_torque_nm=285.0, mode="regen", **common
+    )
+    assert dq_drive_split.passed is True
+    assert dq_regen_split.passed is True
+
+    with pytest.raises(ValueError, match="Unsupported mode"):
+        evaluate_dq_voltage_speed_reachability(
+            v_dc_bus_min_v=650.0, target_peak_torque_nm=260.0, mode="invalid", **common  # type: ignore[arg-type]
+        )

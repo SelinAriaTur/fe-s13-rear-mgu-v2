@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import warnings
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -543,6 +544,447 @@ def check_config_plausibility(cfg: DesignRequirements) -> list[str]:
             _warn(path, f"{val:g} Pa looks like MPa, did you mean {val * 1e6:g} Pa?")
 
     return issues
+
+
+@dataclass(frozen=True)
+class Gate3FeasibilityAudit:
+    """Zero-geometry Gate 3 physics feasibility pre-check results for DesignRequirements."""
+
+    s_max_va: float
+    s_cont_va: float
+    p_pk_to_s_max: float
+    p_cont_to_s_cont: float
+    cpsr: float
+    i_cont_to_i_max: float
+    dq_mtpa_feasible: bool
+    dq_fw_base_feasible: bool
+    min_v_ratio_mtpa: Optional[float]
+    min_xd_pu_mtpa: Optional[float]
+    min_xd_pu_fw_base: Optional[float]
+    asc_ich_compatible_with_mtpa: Optional[bool]
+    p_max_pwm: int
+    t_pk_base_nm: float
+    specific_torque_nm_per_kg: float
+    specific_power_kw_per_kg: float
+    min_package_shear_stress_pa: float
+    errors: tuple[str, ...]
+    warnings: tuple[str, ...]
+    passed: bool
+
+
+def _linspace(lo: float, hi: float, n: int) -> list[float]:
+    if n <= 1 or hi <= lo:
+        return [lo]
+    step = (hi - lo) / float(n - 1)
+    return [lo + i * step for i in range(n)]
+
+
+def _max_speed_min_v_ratio(
+    e0: float,
+    xd: float,
+    xq: float,
+    cpsr: float,
+    alpha: float,
+    t_cont_norm: float,
+    n_id: int = 41,
+) -> Optional[float]:
+    """Return lowest V_req/V_ph at max speed achieving normalized t_cont_norm inside alpha."""
+    best_v: Optional[float] = None
+    alpha2 = alpha * alpha
+    for i in range(n_id):
+        id_n = -alpha * (i / float(n_id - 1))
+        denom = e0 + (xd - xq) * id_n
+        if denom <= 1e-12:
+            continue
+        iq_req = t_cont_norm / denom
+        iq_lim = math.sqrt(max(0.0, alpha2 - id_n * id_n))
+        if iq_req <= iq_lim + 1e-12:
+            v_r = math.hypot(-cpsr * xq * iq_req, cpsr * (e0 + xd * id_n))
+            if best_v is None or v_r < best_v:
+                best_v = v_r
+    return best_v
+
+
+def check_gate3_spec_feasibility(cfg: DesignRequirements) -> Gate3FeasibilityAudit:
+    """Run zero-geometry Gate 3 physics feasibility pre-checks on frozen DesignRequirements.
+
+    Checks (pole-pair- and geometry-independent where applicable):
+    1. Inverter apparent-power & voltage ceiling at v_dc_bus_min_v (connection-aware).
+    2. Dimensionless two-point d-q voltage-speed reachability (base-speed MTPA and early FW).
+    3. PWM-to-fundamental pole-pair headroom (f_sw, N_max, min_pwm_to_fund_ratio).
+    4. Active mass (T_pk/M_active), D^2*L packaging shear floor, Halbach hub density,
+       and cooling-method vs. J_cu consistency.
+    """
+    env = cfg.regulatory_envelope
+    duty = cfg.duty_cycle_and_objectives
+    elec = cfg.electrical_operating_limits
+    rotor = cfg.rotor_core_and_shaft
+    wind = cfg.winding_and_cooling
+    topo = cfg.machine_topology
+
+    errors: list[str] = []
+    warnings_list: list[str] = []
+
+    # 1. Apparent-power & voltage ceiling at v_dc_bus_min_v
+    is_delta = wind.winding_connection == "delta"
+    v_ll_pk_min = elec.inverter_modulation_index_max * elec.v_dc_bus_min_v
+    v_ph_pk_min = v_ll_pk_min if is_delta else (v_ll_pk_min / math.sqrt(3.0))
+    i_scale = math.sqrt(3.0) if is_delta else 1.0
+    i_max_branch_pk = (math.sqrt(2.0) * elec.i_phase_max_arms) / i_scale
+    i_cont_branch_pk = (math.sqrt(2.0) * elec.i_phase_cont_arms) / i_scale
+    s_max_va = 0.5 * elec.num_phases * v_ph_pk_min * i_max_branch_pk
+    s_cont_va = 0.5 * elec.num_phases * v_ph_pk_min * i_cont_branch_pk
+    s_max_va_vdc_max = s_max_va * (elec.v_dc_bus_max_v / elec.v_dc_bus_min_v)
+
+    p_pk_to_s_max = elec.peak_active_power_w / s_max_va
+    p_cont_to_s_cont = duty.continuous_active_power_w / s_cont_va
+    cpsr = env.max_operating_speed_rpm / env.base_speed_rpm
+    alpha = elec.i_phase_cont_arms / elec.i_phase_max_arms
+
+    apparent_power_error = False
+    if elec.peak_active_power_w > s_max_va:
+        apparent_power_error = True
+        errors.append(
+            f"feasibility.apparent_power: peak_active_power_w ({elec.peak_active_power_w / 1e3:.1f} kW) "
+            f"exceeds available inverter apparent power S_max ({s_max_va / 1e3:.1f} kVA) at "
+            f"v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V and i_phase_max_arms={elec.i_phase_max_arms:.1f} A_rms "
+            "(impossible even at PF=1.0, eta=1.0)."
+        )
+    elif p_pk_to_s_max > 0.95:
+        warnings_list.append(
+            f"feasibility.apparent_power: peak_active_power_w / S_max = {p_pk_to_s_max:.3f} (> 0.95) at "
+            f"v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V — less than 5% headroom for motor losses and reactive power."
+        )
+
+    if duty.continuous_active_power_w > s_cont_va:
+        apparent_power_error = True
+        errors.append(
+            f"feasibility.apparent_power: continuous_active_power_w ({duty.continuous_active_power_w / 1e3:.1f} kW) "
+            f"exceeds available continuous apparent power S_cont ({s_cont_va / 1e3:.1f} kVA) at "
+            f"v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V and i_phase_cont_arms={elec.i_phase_cont_arms:.1f} A_rms."
+        )
+    elif p_cont_to_s_cont > 0.95:
+        warnings_list.append(
+            f"feasibility.apparent_power: continuous_active_power_w / S_cont = {p_cont_to_s_cont:.3f} (> 0.95) at "
+            f"v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V — less than 5% continuous headroom for losses and reactive power."
+        )
+
+    if duty.peak_regen_power_w > s_max_va_vdc_max:
+        apparent_power_error = True
+        errors.append(
+            f"feasibility.apparent_power: peak_regen_power_w ({duty.peak_regen_power_w / 1e3:.1f} kW) "
+            f"exceeds available inverter apparent power ({s_max_va_vdc_max / 1e3:.1f} kVA) even at "
+            f"v_dc_bus_max_v={elec.v_dc_bus_max_v:.1f} V."
+        )
+    elif duty.peak_regen_power_w > s_max_va:
+        warnings_list.append(
+            f"feasibility.apparent_power: peak_regen_power_w ({duty.peak_regen_power_w / 1e3:.1f} kW) "
+            f"exceeds S_max ({s_max_va / 1e3:.1f} kVA) at v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V — "
+            "requires DC-bus voltage rise above v_dc_bus_min_v during peak regen."
+        )
+
+    # 2. Dimensionless two-point d-q voltage-speed reachability
+    t_pk_norm = p_pk_to_s_max
+    t_cont_norm = duty.continuous_active_power_w / (cpsr * s_max_va)
+    is_spm = topo.rotor_type.startswith("spm_")
+    xi_values: tuple[float, ...] = (1.0,) if is_spm else (1.3, 1.8, 2.5)
+
+    dq_mtpa_feasible = False
+    dq_fw_base_feasible = False
+    min_v_ratio_mtpa: Optional[float] = None
+    min_xd_pu_mtpa: Optional[float] = None
+    min_xd_pu_fw_base: Optional[float] = None
+    asc_ich_ok_found = False
+
+    # Base-speed MTPA scan
+    for xi in xi_values:
+        if xi == 1.0:
+            if t_pk_norm <= 1.0:
+                for e0 in _linspace(t_pk_norm, 1.0, 100):
+                    if e0 <= 1e-12:
+                        continue
+                    iq_base = t_pk_norm / e0
+                    xd_max_base = math.sqrt(max(0.0, 1.0 - e0 * e0)) / iq_base
+                    iq_cont = t_cont_norm / e0
+                    if iq_cont > alpha + 1e-12:
+                        continue
+                    xd_cands: list[float] = []
+                    if xd_max_base >= 0.02:
+                        xd_cands.extend(_linspace(0.02, xd_max_base, 40))
+                    elif xd_max_base > 0.0:
+                        xd_cands.append(xd_max_base)
+                    xd_opt = e0 * math.sqrt(max(0.0, alpha * alpha - iq_cont * iq_cont)) / (alpha * alpha)
+                    xd_opt = min(xd_max_base, xd_opt)
+                    if xd_opt > 0.0:
+                        xd_cands.append(xd_opt)
+                    for xd in xd_cands:
+                        v_r = _max_speed_min_v_ratio(e0, xd, xd, cpsr, alpha, t_cont_norm)
+                        if v_r is None:
+                            continue
+                        if min_v_ratio_mtpa is None or v_r < min_v_ratio_mtpa:
+                            min_v_ratio_mtpa = v_r
+                        if v_r <= 1.0 + 1e-9:
+                            dq_mtpa_feasible = True
+                            if min_xd_pu_mtpa is None or xd < min_xd_pu_mtpa:
+                                min_xd_pu_mtpa = xd
+                            if e0 / max(xd, 1e-12) <= alpha + 1e-9:
+                                asc_ich_ok_found = True
+        else:
+            for e0 in _linspace(0.10, 1.25, 30):
+                for xd in _linspace(0.05, 1.50, 30):
+                    xq = xi * xd
+                    dl = xq - xd
+
+                    def _id_mtpa(iq_v: float, _e0: float = e0, _dl: float = dl) -> float:
+                        return (_e0 - math.sqrt(_e0 * _e0 + 4.0 * _dl * _dl * iq_v * iq_v)) / (2.0 * _dl)
+
+                    def _t_mtpa(iq_v: float, _e0: float = e0, _dl: float = dl) -> float:
+                        id_v = _id_mtpa(iq_v, _e0, _dl)
+                        return (_e0 - _dl * id_v) * iq_v
+
+                    # Bisect to find max MTPA iq on unit current circle
+                    lo_c, hi_c = 0.0, 1.0
+                    for _ in range(25):
+                        mid = 0.5 * (lo_c + hi_c)
+                        if math.hypot(_id_mtpa(mid), mid) <= 1.0:
+                            lo_c = mid
+                        else:
+                            hi_c = mid
+                    iq_max_mtpa = lo_c
+                    if _t_mtpa(iq_max_mtpa) < t_pk_norm:
+                        continue
+                    # Bisect to match t_pk_norm along MTPA
+                    lo_t, hi_t = 0.0, iq_max_mtpa
+                    for _ in range(25):
+                        mid = 0.5 * (lo_t + hi_t)
+                        if _t_mtpa(mid) < t_pk_norm:
+                            lo_t = mid
+                        else:
+                            hi_t = mid
+                    iq_m = hi_t
+                    id_m = _id_mtpa(iq_m)
+                    if math.hypot(-xq * iq_m, e0 + xd * id_m) > 1.0 + 1e-9:
+                        continue
+                    v_r = _max_speed_min_v_ratio(e0, xd, xq, cpsr, alpha, t_cont_norm)
+                    if v_r is None:
+                        continue
+                    if min_v_ratio_mtpa is None or v_r < min_v_ratio_mtpa:
+                        min_v_ratio_mtpa = v_r
+                    if v_r <= 1.0 + 1e-9:
+                        dq_mtpa_feasible = True
+                        if min_xd_pu_mtpa is None or xd < min_xd_pu_mtpa:
+                            min_xd_pu_mtpa = xd
+                        if e0 / max(xd, 1e-12) <= alpha + 1e-9:
+                            asc_ich_ok_found = True
+
+    # Base-speed early-FW scan (arbitrary i_d <= 0 allowed at base speed)
+    e0_lo = max(0.05, 0.5 * t_pk_norm)
+    if e0_lo <= 1.40:
+        e0_fw_grid = _linspace(e0_lo, 1.40, 35)
+        xd_fw_grid = _linspace(0.05, 1.80, 35)
+        for xi in xi_values:
+            for e0 in e0_fw_grid:
+                for xd in xd_fw_grid:
+                    if min_xd_pu_fw_base is not None and xd >= min_xd_pu_fw_base:
+                        continue
+                    xq = xi * xd
+                    base_ok = False
+                    for i in range(41):
+                        id_n = -(i / 40.0)
+                        denom = e0 + (xd - xq) * id_n
+                        if denom <= 1e-12:
+                            continue
+                        iq_req = t_pk_norm / denom
+                        if iq_req <= math.sqrt(max(0.0, 1.0 - id_n * id_n)) + 1e-12:
+                            if math.hypot(-xq * iq_req, e0 + xd * id_n) <= 1.0 + 1e-9:
+                                base_ok = True
+                                break
+                    if not base_ok:
+                        continue
+                    v_r = _max_speed_min_v_ratio(e0, xd, xq, cpsr, alpha, t_cont_norm)
+                    if v_r is not None and v_r <= 1.0 + 1e-9:
+                        dq_fw_base_feasible = True
+                        if min_xd_pu_fw_base is None or xd < min_xd_pu_fw_base:
+                            min_xd_pu_fw_base = xd
+
+    if dq_mtpa_feasible:
+        dq_fw_base_feasible = True
+        if min_xd_pu_mtpa is not None and (min_xd_pu_fw_base is None or min_xd_pu_mtpa < min_xd_pu_fw_base):
+            min_xd_pu_fw_base = min_xd_pu_mtpa
+
+    asc_ich_compatible_with_mtpa: Optional[bool] = (
+        asc_ich_ok_found if (elec.ucg_safe_state == "active_short_circuit" and dq_mtpa_feasible) else None
+    )
+
+    if not dq_mtpa_feasible and not dq_fw_base_feasible and not apparent_power_error:
+        errors.append(
+            f"feasibility.dq_envelope: 0 feasible (psi_f, L_d) pairs exist for {topo.rotor_type} at "
+            f"v_dc_bus_min_v={elec.v_dc_bus_min_v:.1f} V even with early field-weakening at base speed "
+            f"(P_pk/S_max={p_pk_to_s_max:.3f}, CPSR={cpsr:.2f}, I_cont/I_max={alpha:.3f}). "
+            "Adjust i_phase_max_arms, i_phase_cont_arms, v_dc_bus_min_v, inverter_modulation_index_max, "
+            "base_speed_rpm, or peak/continuous power targets."
+        )
+    elif not dq_mtpa_feasible and dq_fw_base_feasible:
+        v_r_str = f"{min_v_ratio_mtpa:.3f}" if min_v_ratio_mtpa is not None else "n/a"
+        xd_fw_str = f"{min_xd_pu_fw_base:.2f}" if min_xd_pu_fw_base is not None else "n/a"
+        spm_note = (
+            " (x_d > 0.65 pu is typically unrealizable on surface-PM machines)"
+            if (is_spm and min_xd_pu_fw_base is not None and min_xd_pu_fw_base > 0.65)
+            else ""
+        )
+        warnings_list.append(
+            f"feasibility.dq_envelope: 0 feasible (psi_f, L_d) pairs exist under base-speed MTPA for "
+            f"{topo.rotor_type} (P_pk/S_max={p_pk_to_s_max:.3f}, CPSR={cpsr:.2f}, I_cont/I_max={alpha:.3f}, "
+            f"min_v_ratio_mtpa={v_r_str}); Prompt 5.2 evaluate_dq_voltage_speed_reachability() will reject "
+            f"all candidates unless early FW at base speed is used (min x_d={xd_fw_str} pu{spm_note}). "
+            "Consider adjusting i_phase_max_arms, i_phase_cont_arms, v_dc_bus_min_v, "
+            "inverter_modulation_index_max, or base_speed_rpm."
+        )
+    elif is_spm and dq_mtpa_feasible and min_xd_pu_mtpa is not None and min_xd_pu_mtpa > 0.65:
+        warnings_list.append(
+            f"feasibility.dq_envelope: lowest-inductance MTPA-feasible SPM solution requires "
+            f"x_d >= {min_xd_pu_mtpa:.2f} pu (> 0.65 pu), which may be difficult to achieve physically "
+            "with large effective magnetic air gap."
+        )
+
+    if elec.ucg_safe_state == "active_short_circuit" and dq_mtpa_feasible and asc_ich_compatible_with_mtpa is False:
+        warnings_list.append(
+            f"feasibility.dq_envelope: no base-speed-MTPA-feasible (psi_f, L_d) pair also satisfies "
+            f"sustained ASC I_ch <= i_phase_cont_arms ({elec.i_phase_cont_arms:.1f} A_rms; e0/x_d <= {alpha:.3f})."
+        )
+
+    if elec.inverter_loss_model is not None and not dq_mtpa_feasible and elec.i_phase_cont_arms < 0.55 * elec.inverter_loss_model.i_ref_a:
+        warnings_list.append(
+            f"feasibility.inverter_rating: i_phase_cont_arms ({elec.i_phase_cont_arms:.1f} A_rms) is "
+            f"{elec.i_phase_cont_arms / elec.inverter_loss_model.i_ref_a:.0%} of inverter_loss_model.i_ref_a "
+            f"({elec.inverter_loss_model.i_ref_a:.1f} A) — reconcile continuous/peak current bounds against "
+            "the locked module's actual AC/switching thermal SOA."
+        )
+
+    # 3. PWM-to-fundamental pole-pair room
+    p_max_pwm = int(
+        math.floor(
+            60.0 * elec.f_switching_pwm_hz / (elec.min_pwm_to_fund_ratio * env.max_operating_speed_rpm)
+        )
+    )
+    if p_max_pwm < 2:
+        errors.append(
+            f"feasibility.pwm_ratio: f_switching_pwm_hz={elec.f_switching_pwm_hz:.0f} Hz and "
+            f"min_pwm_to_fund_ratio={elec.min_pwm_to_fund_ratio:.1f} at "
+            f"max_operating_speed_rpm={env.max_operating_speed_rpm:.0f} RPM allow only p <= {p_max_pwm} "
+            "(cannot fit even a 4-pole PMSM)."
+        )
+    elif p_max_pwm == 2:
+        warnings_list.append(
+            f"feasibility.pwm_ratio: f_switching_pwm_hz={elec.f_switching_pwm_hz:.0f} Hz restricts the "
+            f"machine to 4-pole (p <= 2) at max_operating_speed_rpm={env.max_operating_speed_rpm:.0f} RPM "
+            f"for min_pwm_to_fund_ratio={elec.min_pwm_to_fund_ratio:.1f}, driving thick stator yoke and active mass."
+        )
+
+    # 4. Active mass, packaging (D^2*L), hub density, & cooling-vs-J_cu
+    omega_base_mech = env.base_speed_rpm * 2.0 * math.pi / 60.0
+    t_pk_base_nm = elec.peak_active_power_w / omega_base_mech
+    specific_torque_nm_per_kg = t_pk_base_nm / env.max_active_mass_kg
+    specific_power_kw_per_kg = (elec.peak_active_power_w / 1000.0) / env.max_active_mass_kg
+
+    od_active_max = env.max_outer_diameter_m - 2.0 * env.stator_housing_radial_thickness_m
+    d_g_max = (0.85 if topo.flux_direction == "radial_outer_rotor" else 0.72) * od_active_max
+    l_stk_max = env.max_axial_length_m - env.non_active_axial_allowance_m - 2.0 * wind.end_winding_overhang_est_m
+    if l_stk_max <= 0.0:
+        min_package_shear_stress_pa = math.inf
+        errors.append(
+            f"feasibility.packaging: max_axial_length_m ({env.max_axial_length_m:.4f} m) leaves non-positive "
+            f"active stack length after non_active_axial_allowance_m ({env.non_active_axial_allowance_m:.4f} m) "
+            f"and 2*end_winding_overhang_est_m ({2.0 * wind.end_winding_overhang_est_m:.4f} m)."
+        )
+    else:
+        min_package_shear_stress_pa = (2.0 * t_pk_base_nm) / (math.pi * d_g_max * d_g_max * l_stk_max)
+        if min_package_shear_stress_pa > 200_000.0:
+            errors.append(
+                f"feasibility.packaging: implied minimum peak air-gap shear stress is "
+                f"{min_package_shear_stress_pa / 1e3:.1f} kPa (> 200 kPa) even filling the full active envelope "
+                f"(D_g_max={d_g_max:.3f} m, L_stk_max={l_stk_max:.3f} m, T_pk={t_pk_base_nm:.1f} N*m)."
+            )
+        elif min_package_shear_stress_pa > 110_000.0:
+            warnings_list.append(
+                f"feasibility.packaging: tight active envelope implies minimum peak air-gap shear stress "
+                f"{min_package_shear_stress_pa / 1e3:.1f} kPa (> 110 kPa) at T_pk={t_pk_base_nm:.1f} N*m."
+            )
+
+    if specific_torque_nm_per_kg > 22.0:
+        warnings_list.append(
+            f"feasibility.active_mass: T_pk / M_active = {specific_torque_nm_per_kg:.1f} N*m/kg "
+            f"({specific_power_kw_per_kg:.1f} kW/kg active) is in an extreme motorsport regime — verify "
+            "whether max_active_mass_kg is a hard regulatory limit or a soft screening assumption."
+        )
+
+    if (
+        topo.rotor_type == "spm_halbach"
+        and not rotor.is_magnetic
+        and rotor.mass_density_kg_m3 > 6500.0
+        and specific_torque_nm_per_kg > 18.0
+    ):
+        warnings_list.append(
+            f"feasibility.hub_density: high-density non-magnetic hub ({rotor.mass_density_kg_m3:.0f} kg/m^3) "
+            f"adds substantial avoidable rotor mass on a self-shielding spm_halbach rotor at "
+            f"{specific_torque_nm_per_kg:.1f} N*m/kg — evaluate a titanium alloy hub (~4,430 kg/m^3)."
+        )
+
+    j_cu_a_mm2 = wind.max_current_density_a_m2 / 1e6
+    cm = wind.cooling_method.lower()
+    if any(tok in cm for tok in ("in_slot", "flooded", "immersion")):
+        if j_cu_a_mm2 < 24.0 and specific_torque_nm_per_kg > 18.0:
+            warnings_list.append(
+                f"feasibility.cooling_jcu: max_current_density_a_m2 ({j_cu_a_mm2:.1f} A/mm^2) is conservative "
+                f"for {wind.cooling_method!r} at {specific_torque_nm_per_kg:.1f} N*m/kg (typically 25-30 A/mm^2, "
+                "with Stage 5.2b LPTN enforcing the thermal hotspot limit)."
+            )
+        elif j_cu_a_mm2 > 38.0:
+            warnings_list.append(
+                f"feasibility.cooling_jcu: max_current_density_a_m2 ({j_cu_a_mm2:.1f} A/mm^2) is very aggressive "
+                f"for continuous {wind.cooling_method!r} — verify hotspot and ONB/CHF margins in Stage 5.2b."
+            )
+    elif any(tok in cm for tok in ("spray", "end_winding", "oil_jet")):
+        if j_cu_a_mm2 > 28.0:
+            warnings_list.append(
+                f"feasibility.cooling_jcu: max_current_density_a_m2 ({j_cu_a_mm2:.1f} A/mm^2) exceeds typical "
+                f"28 A/mm^2 continuous guidance for {wind.cooling_method!r}."
+            )
+    elif any(tok in cm for tok in ("jacket", "water", "glycol")):
+        if j_cu_a_mm2 > 22.0:
+            warnings_list.append(
+                f"feasibility.cooling_jcu: max_current_density_a_m2 ({j_cu_a_mm2:.1f} A/mm^2) exceeds typical "
+                f"22 A/mm^2 continuous guidance for {wind.cooling_method!r}."
+            )
+    elif "air" in cm and "oil" not in cm and "water" not in cm:
+        if j_cu_a_mm2 > 12.0:
+            warnings_list.append(
+                f"feasibility.cooling_jcu: max_current_density_a_m2 ({j_cu_a_mm2:.1f} A/mm^2) exceeds typical "
+                f"12 A/mm^2 continuous guidance for air cooling ({wind.cooling_method!r})."
+            )
+
+    return Gate3FeasibilityAudit(
+        s_max_va=s_max_va,
+        s_cont_va=s_cont_va,
+        p_pk_to_s_max=p_pk_to_s_max,
+        p_cont_to_s_cont=p_cont_to_s_cont,
+        cpsr=cpsr,
+        i_cont_to_i_max=alpha,
+        dq_mtpa_feasible=dq_mtpa_feasible,
+        dq_fw_base_feasible=dq_fw_base_feasible,
+        min_v_ratio_mtpa=min_v_ratio_mtpa,
+        min_xd_pu_mtpa=min_xd_pu_mtpa,
+        min_xd_pu_fw_base=min_xd_pu_fw_base,
+        asc_ich_compatible_with_mtpa=asc_ich_compatible_with_mtpa,
+        p_max_pwm=p_max_pwm,
+        t_pk_base_nm=t_pk_base_nm,
+        specific_torque_nm_per_kg=specific_torque_nm_per_kg,
+        specific_power_kw_per_kg=specific_power_kw_per_kg,
+        min_package_shear_stress_pa=min_package_shear_stress_pa,
+        errors=tuple(errors),
+        warnings=tuple(warnings_list),
+        passed=len(errors) == 0,
+    )
 
 
 EXAMPLE_SIMILARITY_WARN_RATIO = 0.70

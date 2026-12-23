@@ -1,11 +1,12 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "4716233ffe2e5a12589a76589e8c1ea45ed35dd3",
+  "upstream_commit_sha": "96c1dae2a3c5ed86b45fd00183f57ff93f426d76",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
   "created_utc": "2026-12-23T14:24:39Z",
+  "updated_utc": "2026-12-23T18:05:43Z",
   "project_name": "FE_S13_Rear_MGU_v2",
   "selected_materials": [
     "aksteel_17_4ph",
@@ -834,13 +835,13 @@
     },
     {
       "target_path": "docs/workflow/EM_Design_Workflow_Master.md",
-      "bytes": 99395,
-      "sha256": "9d8589f549b004474088013ff92601deb94165af503134729711d3591fbf301e"
+      "bytes": 100941,
+      "sha256": "0536bbe2ba0afc8eff003d3ba84fcd98892acc743975f519c536ae44a253d83d"
     },
     {
       "target_path": "docs/workflow/catalog_summary.md",
       "bytes": 5289,
-      "sha256": "b336a4db759cf58e36e891b33e59f9db69107fa2b9fa158e46f701512bbbabd4"
+      "sha256": "02ca1a167511bc9e590e8789958e7cd2b4c4f0fdaf11de37205fb3858a5e7221"
     },
     {
       "target_path": "docs/workflow/progress.yaml",
@@ -869,8 +870,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/2.2_material_topology_brief.md",
-      "bytes": 4191,
-      "sha256": "f0af5b0568f1b294d63e24edb5ba58ce12f3ad241404fd5f7adc8d896e80738f"
+      "bytes": 4631,
+      "sha256": "4242130bd79c9992fecb8187acdffeeb94f5120051d62a3b07d48f206d103a43"
     },
     {
       "target_path": "docs/workflow/prompts/2.3_baseline_v2.md",
@@ -884,8 +885,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/3.2_design_requirements_json.md",
-      "bytes": 6874,
-      "sha256": "bcfd5f967180cba4958327855e93f133d50d33b5342c49fed0802cbba56ae49b"
+      "bytes": 7362,
+      "sha256": "297af252e738f32df4cb392d006abe790e56ebd60c1f10201478a514035d1a6e"
     },
     {
       "target_path": "docs/workflow/prompts/4.1_env_audit_plan.md",
@@ -904,8 +905,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/5.2_analytical_sizing.md",
-      "bytes": 7292,
-      "sha256": "da6bff02cc514ed75413608471edcc6de21eba035b1fd749373a4d408a1fedcb"
+      "bytes": 7910,
+      "sha256": "9b12ae0bf49cfa3b3babecc7df817161771f8c7b1f3a39181cf511dc2f998027"
     },
     {
       "target_path": "docs/workflow/prompts/5.2b_lptn_prescreening.md",
@@ -960,7 +961,7 @@
     {
       "target_path": "docs/workflow/prompts/README.md",
       "bytes": 3899,
-      "sha256": "1132e0583fa6b0459534fe3f9cd43f9b8baf9cae0ceb95125c0c117da8bf8df8"
+      "sha256": "27da4a922b92aa70c484a93041ca23cef24ae98a0901115866f4f33f31ef1e0c"
     },
     {
       "target_path": "pyproject.toml",

@@ -31,6 +31,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.config_loader import (  # noqa: E402
     check_config_plausibility,
     check_example_similarity,
+    check_gate3_spec_feasibility,
     load_design_requirements,
 )
 from src.materials.helpers import verify_library_lock  # noqa: E402
@@ -366,6 +367,8 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
     cfg_status: str | None = None
     cfg_error: str | None = None
     cfg_plausibility: list[str] = []
+    cfg_feasibility_errors: list[str] = []
+    cfg_feasibility_warnings: list[str] = []
     cfg_example_sim_msg: str | None = None
     cfg_example_sim_blocker = False
     cfg_catalog_ids: list[str] = []
@@ -392,6 +395,14 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
                         warnings.append(f"config similarity: {cfg_example_sim_msg}")
             for msg in cfg_plausibility:
                 warnings.append(f"config plausibility: {msg}")
+            if not cfg_plausibility:
+                feas = check_gate3_spec_feasibility(cfg)
+                cfg_feasibility_errors = list(feas.errors)
+                cfg_feasibility_warnings = list(feas.warnings)
+                for err in cfg_feasibility_errors:
+                    blockers.append(f"config feasibility: {err}")
+                for w in cfg_feasibility_warnings:
+                    warnings.append(f"config feasibility: {w}")
             for cid in (
                 cfg.stator_steel.catalog_id,
                 cfg.rotor_core_and_shaft.catalog_id,
@@ -573,6 +584,10 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
         gate_hold_reasons[3].append(
             f"{len(cfg_plausibility)} open SI plausibility warning(s) in config/design_requirements.json"
         )
+    if cfg_feasibility_errors:
+        gate_hold_reasons[3].append(
+            f"{len(cfg_feasibility_errors)} Gate 3 physics feasibility error(s) in config/design_requirements.json"
+        )
     if not smoke["fea_tools_available"]:
         gate_hold_reasons[4].append("FEA tools (gmsh/meshio/getdp) missing")
     if smoke["status"] != "passed":
@@ -665,6 +680,8 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
             "config_status": cfg_status,
             "config_error": cfg_error,
             "config_plausibility_warnings": cfg_plausibility,
+            "config_feasibility_errors": cfg_feasibility_errors,
+            "config_feasibility_warnings": cfg_feasibility_warnings,
             "config_example_similarity_warning": cfg_example_sim_msg,
             "config_example_similarity_blocker": cfg_example_sim_blocker,
             "library_lock_ok": not lock_errors,
@@ -705,11 +722,16 @@ def format_status(report: dict[str, Any]) -> str:
     else:
         header = f"Stage {report['stage']} – next: Prompt {report['next_prompt_id']} ({report['next_prompt_path']})"
 
-    cfg_has_warn = bool(chk["config_plausibility_warnings"]) or bool(chk["config_example_similarity_warning"])
+    cfg_has_warn = (
+        bool(chk["config_plausibility_warnings"])
+        or bool(chk.get("config_feasibility_warnings"))
+        or bool(chk["config_example_similarity_warning"])
+    )
     cfg_ok = (
         chk["config_loads"]
         and chk["config_status"] in ("FROZEN_BASE", "DESIGN_FREEZE")
         and not chk["config_example_similarity_blocker"]
+        and not chk.get("config_feasibility_errors")
     )
     if cfg_ok and cfg_has_warn:
         cfg_tag = "[WARN]"
