@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "em-design-project"
+version = "0.1.0"
+description = "Radial-flux permanent magnet electric machine design project (SI units)"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.7",
+  "numpy>=1.26",
+  "scipy>=1.12",
+  "pyyaml>=6.0",
+  "jsonschema>=4.20",
+  "certifi>=2024.0",
+  "matplotlib>=3.8",
+  "pytest>=8.0",
+]
+
+[project.optional-dependencies]
+fea = [
+  "gmsh>=4.13",
+  "meshio>=5.3",
+]
+opt = [
+  "pymoo>=0.6",
+]
+cad = [
+  "gmsh>=4.13",
+  "ezdxf>=1.3",
+]
+report = [
+  "reportlab>=4.0",
+]
+all = [
+  "gmsh>=4.13",
+  "meshio>=5.3",
+  "pymoo>=0.6",
+  "ezdxf>=1.3",
+  "reportlab>=4.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

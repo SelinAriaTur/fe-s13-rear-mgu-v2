@@ -1,0 +1,467 @@
+"""Tests for scripts/status.py (H1 22-prompt ordering, H2 optional brief, H6a/b, H8 smoke hint)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+SCAFFOLD_ROOT = Path(__file__).resolve().parent.parent
+if str(SCAFFOLD_ROOT) not in sys.path:
+    sys.path.insert(0, str(SCAFFOLD_ROOT))
+
+from scripts import status as st  # noqa: E402
+from src.reference_utils import DEFAULT_REFERENCES_MANIFEST_HEADER, ensure_reference_subdirs  # noqa: E402
+
+
+def _seed_project(tmp_path: Path, name: str = "proj") -> Path:
+    proj = tmp_path / name
+    ensure_reference_subdirs(proj)
+    (proj / "docs" / "references" / "references_links.yaml").write_text(
+        DEFAULT_REFERENCES_MANIFEST_HEADER + "[]\n", encoding="utf-8"
+    )
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n"
+        "- **Application & Duty Class:** <e.g., EV axle>\n"
+        "- **Optional Notes / Special Constraints:** none *(optional — e.g., NVH)*\n",
+        encoding="utf-8",
+    )
+    (proj / "docs" / "Baseline_Requirements_Master.md").write_text(
+        "# Baseline\n\n**Document Status:** `Baseline v1 (Draft — Stage 1)`\n\n"
+        "## 4. Regulatory Compliance Matrix (Stage 1)\n"
+        "| Constraint ID | Domain | Limit | Exc | Citation |\n| :--- | :--- | :--- | :--- | :--- |\n"
+        "| `REG-01` | | | | |\n\n"
+        "## 5. Locked Materials\n[Reserved]\n\n"
+        "## 6. Worst-Case Fault\n[Reserved for Stage 3]\n\n"
+        "## 7. Design Freeze Summary\n[Reserved]\n",
+        encoding="utf-8",
+    )
+    (proj / "docs" / "DECISION_GATES.md").write_text(
+        "## Gate 1 — Freeze\n"
+        "- [ ] `[auto]` Repo bootstrapped.\n"
+        "- [ ] `[human]` Review regulatory compliance matrix.\n\n"
+        "## Gate 2 — Materials\n"
+        "- [ ] `[human]` Confirm digitized curve coverage.\n\n"
+        "## Gate 3 — Contract\n"
+        "- [ ] `[human]` Confirm sweep variables.\n",
+        encoding="utf-8",
+    )
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": [],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    cfg_dir = proj / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "design_requirements.example.json").write_text(
+        (SCAFFOLD_ROOT / "config" / "design_requirements.example.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    return proj
+
+
+def _write_customized_frozen_config(
+    proj: Path,
+    *,
+    status_val: str = "FROZEN_BASE",
+    stator_cid: str | None = "vac_vacodur_49",
+    max_od_m: float = 0.240,
+) -> None:
+    cfg = json.loads((SCAFFOLD_ROOT / "config" / "design_requirements.example.json").read_text(encoding="utf-8"))
+    cfg["project_metadata"]["project_name"] = "Custom_EV_PMSM"
+    cfg["project_metadata"]["version"] = "2.0.0"
+    cfg["project_metadata"]["status"] = status_val
+    cfg["project_metadata"]["timestamp_utc"] = "2026-12-23T12:00:00Z"
+    cfg["machine_topology"]["rotor_type"] = "ipm_v"
+    cfg["machine_topology"]["winding_type"] = "fractional_slot_concentrated"
+    cfg["regulatory_envelope"]["max_outer_diameter_m"] = max_od_m
+    cfg["regulatory_envelope"]["stator_housing_radial_thickness_m"] = 0.012
+    cfg["regulatory_envelope"]["max_axial_length_m"] = 0.310
+    cfg["regulatory_envelope"]["max_active_mass_kg"] = 24.0
+    cfg["regulatory_envelope"]["base_speed_rpm"] = 5500.0
+    cfg["regulatory_envelope"]["max_operating_speed_rpm"] = 18000.0
+    cfg["regulatory_envelope"]["overspeed_factor"] = 1.25
+    cfg["regulatory_envelope"]["t_ambient_min_c"] = -40.0
+    cfg["regulatory_envelope"]["mechanical_airgap_min_m"] = 0.0008
+    cfg["regulatory_envelope"]["non_active_axial_allowance_m"] = 0.055
+    cfg["regulatory_envelope"]["operating_altitude_m"] = 2000.0
+    cfg["regulatory_envelope"]["banned_materials"] = ["beryllium", "cadmium"]
+    cfg["duty_cycle_and_objectives"]["continuous_active_power_w"] = 150000.0
+    cfg["duty_cycle_and_objectives"]["peak_regen_power_w"] = 280000.0
+    cfg["duty_cycle_and_objectives"]["peak_pulse_duration_s"] = 15.0
+    cfg["duty_cycle_and_objectives"]["mass_equivalence_kg_per_kw_loss"] = 0.8
+    cfg["duty_cycle_and_objectives"]["housing_mass_overhead_ratio"] = 0.5
+    cfg["duty_cycle_and_objectives"]["operating_points"] = [
+        {"point_id": "OP1_CITY", "speed_rpm": 5000.0, "torque_nm": 250.0, "weight": 0.5, "mode": "drive"},
+        {"point_id": "OP2_HWY", "speed_rpm": 12000.0, "torque_nm": 90.0, "weight": 0.35, "mode": "drive"},
+        {"point_id": "OP3_BRK", "speed_rpm": 10000.0, "torque_nm": -150.0, "weight": 0.15, "mode": "regen"},
+    ]
+    cfg["electrical_operating_limits"]["v_dc_bus_nominal_v"] = 700.0
+    cfg["electrical_operating_limits"]["v_dc_bus_min_v"] = 560.0
+    cfg["electrical_operating_limits"]["v_dc_bus_max_v"] = 850.0
+    cfg["electrical_operating_limits"]["i_phase_max_arms"] = 580.0
+    cfg["electrical_operating_limits"]["i_phase_cont_arms"] = 300.0
+    cfg["electrical_operating_limits"]["f_switching_pwm_hz"] = 20000.0
+    cfg["electrical_operating_limits"]["pdiv_min_v_pk"] = 2200.0
+    cfg["electrical_operating_limits"]["peak_active_power_w"] = 300000.0
+    cfg["stator_steel"]["catalog_id"] = stator_cid
+    cfg["permanent_magnet"]["catalog_id"] = None
+    cfg["rotor_sleeve"] = None
+    cfg["open_parameters_for_sweep"] = []
+    cfg["winding_and_cooling"]["stator_bore_sleeve_thickness_m"] = 0.0
+    cfg["winding_and_cooling"]["coolant_inlet_temp_c"] = 55.0
+    cfg["winding_and_cooling"]["max_winding_hotspot_c"] = 180.0
+    cfg["winding_and_cooling"]["max_current_density_a_m2"] = 18000000.0
+    cfg["demagnetization_fault_cases"][0].update({"i_d_pk_a": -250.0, "i_q_pk_a": 700.0})
+    cfg["demagnetization_fault_cases"][1].update({"i_d_pk_a": -300.0, "i_q_pk_a": -680.0})
+    cfg["demagnetization_fault_cases"][2].update({"i_d_pk_a": -800.0, "i_q_pk_a": 0.0})
+    cfg["demagnetization_fault_cases"][7].update({"i_d_pk_a": -550.0, "i_q_pk_a": 500.0})
+
+    cfg_dir = proj / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "design_requirements.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
+def test_fresh_project_reports_stage_1_prompt_1_1(tmp_path: Path) -> None:
+    proj = _seed_project(tmp_path, "fresh")
+    report = st.collect_status(proj)
+    text = st.format_status(report)
+    assert text.startswith("Stage 1 – next: Prompt 1.1 (docs/workflow/prompts/1.1_mission_discovery.md)")
+    assert report["blockers"] == []
+
+
+def test_optional_line_placeholder_does_not_block_mission_brief(tmp_path: Path) -> None:
+    """H2: Unfilled Optional line placeholder keeps mission_filled True once required lines are filled."""
+    proj = _seed_project(tmp_path, "opt_brief")
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n"
+        "- **Application & Duty Class:** EV axle traction\n"
+        "- **Power / Torque / Speed Class:** 150 kW cont / 300 kW peak\n"
+        "- **Optional Notes / Special Constraints:** `<e.g., banned materials>`\n",
+        encoding="utf-8",
+    )
+    report = st.collect_status(proj)
+    assert report["checks"]["mission_brief_filled"] is True
+
+
+def test_blockers_inbox_example_config_similarity_and_lock_mismatch(tmp_path: Path) -> None:
+    """H6a: Example copy with ONLY status flipped to FROZEN_BASE triggers a Gate 3 blocker."""
+    proj = _seed_project(tmp_path, "blocked")
+    inbox_pdf = proj / "docs" / "references" / "inbox" / "drop.pdf"
+    inbox_pdf.write_bytes(b"%PDF-1.4\n%x\n")
+
+    ex = json.loads((SCAFFOLD_ROOT / "config" / "design_requirements.example.json").read_text(encoding="utf-8"))
+    ex["project_metadata"]["status"] = "FROZEN_BASE"
+    (proj / "config" / "design_requirements.json").write_text(json.dumps(ex, indent=2), encoding="utf-8")
+
+    report = st.collect_status(proj)
+    joined = "\n".join(report["blockers"])
+    assert "docs/references/inbox/" in joined
+    assert "identical to design_requirements.example.json" in joined
+    assert "vac_vacodur_49" in joined
+    assert report["suggested_commit"] is None
+
+
+def test_plausibility_warning_shows_warn_and_holds_gate3_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """H6b: Open plausibility warnings show [WARN] on design_requirements.json and hold Gate 3 commit."""
+    proj = _seed_project(tmp_path, "warn_hold")
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Draft — Stage 1)", "Baseline v2 (Stage 2 Locked)"
+        ),
+        encoding="utf-8",
+    )
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    for pid in ("1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2"):
+        st.record_prompt_completion(proj, pid)
+
+    _write_customized_frozen_config(proj, max_od_m=220.0)
+    report = st.collect_status(proj)
+    text = st.format_status(report)
+    assert "[WARN] design_requirements.json" in text
+    assert report["gate_auto_passed"][3] is False
+    assert report["suggested_gate"] == 2
+    # J2: held Gate 3 MUST stop next-prompt walk at Stage 3 (never jump to Stage 4!)
+    assert report["stage"] == 3
+    assert report["held_gate"] == 3
+    assert report["next_prompt_id"] is None
+    assert "Stage 3 – Gate 3 held" in text
+    assert "Gate 3 held:" in text
+    assert report["suggested_commit"] is not None
+
+
+def test_unrecorded_earlier_prompt_and_pending_upstream_updates(tmp_path: Path) -> None:
+    """J1 repro: later Stage 1 done without recording 1.1 prints hint; J4: reports _upstream/ count."""
+    proj = _seed_project(tmp_path, "j1_j4")
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8")
+        .replace("Baseline v1 (Draft — Stage 1)", "Baseline v1 (Stage 1 Complete)")
+        .replace("| `REG-01` | | | | |", "| `REG-01` | Mass | <= 18 kg | none | Reg p.1 |"),
+        encoding="utf-8",
+    )
+    up_dir = proj / "docs" / "workflow" / "_upstream" / "prompts"
+    up_dir.mkdir(parents=True, exist_ok=True)
+    (up_dir / "1.2_compliance_matrix.md").write_text("# v2\n", encoding="utf-8")
+
+    rep1 = st.collect_status(proj)
+    txt1 = st.format_status(rep1)
+    assert rep1["stage"] == 1 and rep1["next_prompt_id"] == "1.1"
+    assert "Prompt 1.1 not recorded – if you ran it: python3 scripts/status.py --complete 1.1" in txt1
+    assert "1 upstream prompt update pending review" in txt1
+    assert (
+        "take upstream: mv docs/workflow/_upstream/prompts/1.2_compliance_matrix.md "
+        "docs/workflow/prompts/1.2_compliance_matrix.md"
+    ) in txt1
+    assert "keep your version: merge what you want, then delete the _upstream copy" in txt1
+
+    (up_dir / "2.2_material_topology_brief.md").write_text("# v2\n", encoding="utf-8")
+    txt2 = st.format_status(st.collect_status(proj))
+    assert "2 upstream prompt updates pending review" in txt2
+    assert (
+        "take upstream: mv docs/workflow/_upstream/prompts/2.2_material_topology_brief.md "
+        "docs/workflow/prompts/2.2_material_topology_brief.md"
+    ) in txt2
+
+
+def test_walk_all_22_prompts_exactly_once_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """H1/H8: Walking through project milestones suggests all 22 prompts exactly once in exact order."""
+    proj = _seed_project(tmp_path, "walk22")
+    monkeypatch.setattr(
+        st,
+        "_check_smoke_status",
+        lambda root, run_smoke=False: {
+            "has_gmsh": True,
+            "has_meshio": True,
+            "has_getdp": True,
+            "fea_tools_available": True,
+            "smoke_test_present": True,
+            "status": "passed" if (root / "docs" / "workflow" / "smoke_status.json").is_file() else "not_run",
+        },
+    )
+
+    expected_order = [pid for pid, _ in st.PROMPT_ORDER]
+    assert len(expected_order) == 22
+    seen: list[str] = []
+
+    def _step() -> dict:
+        rep = st.collect_status(proj)
+        assert rep["next_prompt_id"] is not None
+        seen.append(rep["next_prompt_id"])
+        return rep
+
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+
+    # 1.1
+    _step()
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    st.record_prompt_completion(proj, "1.1")
+
+    # 1.2
+    _step()
+    st.record_prompt_completion(proj, "1.2")
+
+    # 1.3
+    _step()
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Draft — Stage 1)", "Baseline v1 (Stage 1 Complete)"
+        ),
+        encoding="utf-8",
+    )
+    r_g1 = st.collect_status(proj)
+    assert r_g1["suggested_gate"] == 1
+    assert any("regulatory compliance matrix" in item.lower() for item in r_g1["open_human_items"])
+    assert "[human] Review regulatory compliance matrix." in st.format_status(r_g1)
+
+    # 2.1
+    _step()
+    st.record_prompt_completion(proj, "2.1")
+
+    # 2.2
+    _step()
+    brief = proj / "docs" / "stage_outputs" / "2.2_material_topology_brief.md"
+    brief.parent.mkdir(parents=True, exist_ok=True)
+    brief.write_text("# Brief\n", encoding="utf-8")
+
+    # 2.3
+    _step()
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Stage 1 Complete)", "Baseline v2 (Stage 2 Locked)"
+        ),
+        encoding="utf-8",
+    )
+
+    # 3.1
+    _step()
+    st.record_prompt_completion(proj, "3.1")
+
+    # 3.2
+    _step()
+    _write_customized_frozen_config(proj)
+
+    # 4.1
+    _step()
+    st.record_prompt_completion(proj, "4.1")
+
+    # 4.2 — Stage 4 MUST hold while smoke is not_run even with tools present, and mention --run-smoke
+    r42 = _step()
+    assert r42["stage"] == 4 and r42["next_prompt_id"] == "4.2"
+    assert "--run-smoke" in st.format_status(r42)
+    marker = proj / "docs" / "workflow" / "smoke_status.json"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({"passed": True}), encoding="utf-8")
+
+    # 5.1
+    _step()
+    st.record_prompt_completion(proj, "5.1")
+
+    # 5.2
+    _step()
+    (proj / "docs" / "analytical_screening_results.md").write_text("# Sizing\n", encoding="utf-8")
+
+    # 5.2b
+    _step()
+    st.record_prompt_completion(proj, "5.2b")
+
+    # 5.3 — confirm Gate 6 is NOT suggested while 5.3 is still pending even if Stage 6 files exist!
+    (proj / "docs" / "flux_map_lut.csv").write_text("id,iq\n", encoding="utf-8")
+    (proj / "docs" / "fea_demag_audit_summary.md").write_text("# Demag\n", encoding="utf-8")
+    r53 = _step()
+    assert r53["next_prompt_id"] == "5.3"
+    assert r53["gate_auto_passed"][6] is False
+    assert r53["suggested_gate"] == 4
+    (proj / "docs" / "flux_map_lut.csv").unlink()
+    (proj / "docs" / "fea_demag_audit_summary.md").unlink()
+    (proj / "docs" / "gate5_audit.md").write_text("# Gate 5 Audit\n", encoding="utf-8")
+
+    # 6.1
+    _step()
+    cv = proj / "src" / "materials" / "curve_validator.py"
+    cv.parent.mkdir(parents=True, exist_ok=True)
+    cv.write_text("# validator\n", encoding="utf-8")
+
+    # 6.2
+    _step()
+    mg = proj / "src" / "fea" / "mesh_generator.py"
+    mg.parent.mkdir(parents=True, exist_ok=True)
+    mg.write_text("# mesh\n", encoding="utf-8")
+
+    # 6.3a
+    _step()
+    (proj / "docs" / "flux_map_lut.csv").write_text("id,iq\n", encoding="utf-8")
+
+    # 6.3b
+    _step()
+    (proj / "docs" / "fea_demag_audit_summary.md").write_text("# Demag\n", encoding="utf-8")
+    assert st.collect_status(proj)["suggested_gate"] == 6
+
+    # 7.1
+    _step()
+    (proj / "docs" / "efficiency_map_data.csv").write_text("rpm,nm,eff\n", encoding="utf-8")
+
+    # 7.2
+    _step()
+    sk = proj / ".agents" / "skills" / "cad-and-deliverables-package" / "SKILL.md"
+    sk.parent.mkdir(parents=True, exist_ok=True)
+    sk.write_text("# skill\n", encoding="utf-8")
+
+    # 7.3
+    _step()
+    deliv = proj / "docs" / "deliverables"
+    deliv.mkdir(parents=True, exist_ok=True)
+    (deliv / "design_report_v1.md").write_text("# Report\n", encoding="utf-8")
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v2 (Stage 2 Locked)", "Baseline v3 (Design Freeze)"
+        ),
+        encoding="utf-8",
+    )
+
+    # 7.4
+    _step()
+    (proj / "docs" / "gate7_audit.md").write_text("# Final Audit\n", encoding="utf-8")
+
+    final_rep = st.collect_status(proj)
+    assert final_rep["next_prompt_id"] is None
+    assert final_rep["suggested_gate"] == 7
+    assert "all 22 prompts completed" in st.format_status(final_rep)
+    assert seen == expected_order
+
+
+def test_assume_fea_tools_env_var_stubs_tool_detection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """K1: EMDW_ASSUME_FEA_TOOLS=1 stubs tool availability without fabricating a passing smoke test."""
+    proj = _seed_project(tmp_path, "k1_smoke_stub")
+    monkeypatch.setattr(st.importlib.util, "find_spec", lambda _name: None)
+    monkeypatch.setattr(st.shutil, "which", lambda _name: None)
+    monkeypatch.delenv("EMDW_ASSUME_FEA_TOOLS", raising=False)
+
+    res_absent = st._check_smoke_status(proj, run_smoke=False)
+    assert res_absent["fea_tools_available"] is False
+    assert res_absent["tools_assumed"] is False
+    assert res_absent["status"] == "not_run"
+
+    monkeypatch.setenv("EMDW_ASSUME_FEA_TOOLS", "1")
+    res_stubbed = st._check_smoke_status(proj, run_smoke=False)
+    assert res_stubbed["fea_tools_available"] is True
+    assert res_stubbed["tools_assumed"] is True
+    assert res_stubbed["status"] == "not_run"
+
+    formatted = st.format_status(st.collect_status(proj))
+    assert "tools=assumed (EMDW_ASSUME_FEA_TOOLS=1)" in formatted
+    assert "tools=ready" not in formatted
+
+    marker = proj / "docs" / "workflow" / "smoke_status.json"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({"passed": True, "status": "passed"}), encoding="utf-8")
+    res_passed = st._check_smoke_status(proj, run_smoke=False)
+    assert res_passed["fea_tools_available"] is True
+    assert res_passed["status"] == "passed"

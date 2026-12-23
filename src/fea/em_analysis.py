@@ -1,0 +1,1241 @@
+"""Deterministic SI EM-analysis helpers covering Stage 6/7 verification gaps (DEC-014)."""
+
+from __future__ import annotations
+
+import cmath
+import csv
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Sequence
+
+import numpy as np
+from scipy.interpolate import RegularGridInterpolator
+from scipy.optimize import minimize_scalar, nnls
+
+from src.fea.mesh_sizing import skin_depth_m
+
+MU_0 = 4.0 * math.pi * 1e-7
+BERTOTTI_MAX_REL_ERR_THRESHOLD_PCT: float = 15.0
+BERTOTTI_WARN_REL_ERR_PCT: float = 10.0
+BERTOTTI_MIN_RESIDUAL_DOF: int = 2
+
+
+@dataclass(frozen=True)
+class IrreversibleRecoilAudit:
+    """Element-level 2nd-quadrant irreversible demagnetization recoil flux-drop audit."""
+
+    open_circuit_flux_drop_pct: float
+    demagnetized_area_fraction: float
+    worst_element_br_loss_pct: float
+    passed: bool
+
+
+@dataclass(frozen=True)
+class SteppingPlan:
+    """Aligned MovingBand2D angular stepping and multi-slice axial skew plan."""
+
+    delta_theta_mech_deg: float
+    delta_theta_elec_deg: float
+    steps_per_slot_pitch: float
+    torque_lut_span_elec_deg: float
+    torque_lut_steps: int
+    full_fft_span_elec_deg: float
+    full_fft_steps: int
+    skew_slice_offsets_mech_deg: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class BertottiFitResult:
+    """Physically anchored Bertotti core-loss fit (kc fixed from thickness/rho/density)."""
+
+    k_h: float
+    k_c: float
+    k_e: float
+    alpha: float
+    rmse_w_kg: float
+    max_rel_err_pct: float
+    f_range_hz: tuple[float, float] = (0.0, 0.0)
+    b_range_t: tuple[float, float] = (0.0, 0.0)
+    n_points: int = 0
+    n_params: int = 2
+
+
+@dataclass(frozen=True)
+class BertottiFitQualityCheck:
+    """Gate 6 fit-quality audit for Bertotti core-loss coefficients."""
+
+    status: Literal["PASS", "WARN", "FAIL", "INSUFFICIENT_DATA"]
+    passed: bool
+    warning: bool
+    max_rel_err_pct: float
+    threshold_pct: float
+    warn_threshold_pct: float
+    f_range_hz: tuple[float, float]
+    b_range_t: tuple[float, float]
+    n_points: int
+    n_params: int
+    residual_dof: int
+    min_residual_dof: int
+    note: str
+
+
+@dataclass(frozen=True)
+class MultiTempLutPlan:
+    """Multi-temperature flux-map LUT evaluation plan across cold/nominal/hot magnets."""
+
+    temps_c: tuple[float, ...]
+    br_by_temp_t: tuple[float, ...]
+    max_rel_br_span_pct: float
+    requires_multi_temp_fea_resolve: bool
+
+
+@dataclass(frozen=True)
+class FluxMapReciprocityAudit:
+    """Differential inductance grid & Maxwell reciprocity (dpsi_d/di_q == dpsi_q/di_d) check."""
+
+    l_dd_min_h: float
+    l_qq_min_h: float
+    max_reciprocity_rel_err_pct: float
+    passed: bool
+
+
+@dataclass(frozen=True)
+class LutTrajectoryPoint:
+    """Optimal current vector solved on a cross-saturated FEA flux-linkage LUT."""
+
+    i_d_pk_a: float
+    i_q_pk_a: float
+    psi_d_wb: float
+    psi_q_wb: float
+    torque_achieved_nm: float
+    v_ph_req_pk_v: float
+    regime: Literal["MTPA", "FW", "MTPV", "CURRENT_LIMITED"]
+    feasible: bool
+
+
+def sector_boundary_condition(
+    pole_pairs: int,
+    num_slots: int,
+    double_layer: bool = True,
+    has_eccentricity: bool = False,
+    for_moving_band: bool = False,
+) -> tuple[int, Literal["periodic", "anti_periodic"]]:
+    """Return maximal sector divisor and GetDP periodicity sign.
+
+    When ``for_moving_band=True``, enforces GetDP 4.0's MovingBand2D periodic
+    2-pole sector rule ``gcd(Q_s, p)`` (anti-periodic sectors apply to static /
+    frozen-rotor solves only).
+    """
+    if pole_pairs < 1 or num_slots < 3:
+        raise ValueError("pole_pairs >= 1 and num_slots >= 3 are required.")
+    if has_eccentricity:
+        return 1, "periodic"
+    sector_symmetry = (
+        math.gcd(num_slots, pole_pairs) if for_moving_band else math.gcd(num_slots, 2 * pole_pairs)
+    )
+    if not double_layer:
+        # Single-layer coils cannot split across sector boundaries without even slots/sector
+        while sector_symmetry > 1 and (num_slots // sector_symmetry) % 2 != 0:
+            found = False
+            for d in range(sector_symmetry - 1, 0, -1):
+                if sector_symmetry % d == 0 and (num_slots // d) % 2 == 0:
+                    sector_symmetry = d
+                    found = True
+                    break
+            if not found:
+                sector_symmetry = 1
+    if for_moving_band:
+        return sector_symmetry, "periodic"
+    poles_in_sector = (2 * pole_pairs) // sector_symmetry
+    bc_type: Literal["periodic", "anti_periodic"] = (
+        "anti_periodic" if poles_in_sector % 2 == 1 else "periodic"
+    )
+    return sector_symmetry, bc_type
+
+
+def check_d_axis_alignment(
+    psi_d_noload_wb: float,
+    psi_q_noload_wb: float,
+    max_err_elec_deg: float = 0.25,
+) -> list[str]:
+    """Verify I=0 open-circuit d-axis alignment (psi_d > 0, |psi_q| -> 0)."""
+    errors: list[str] = []
+    if psi_d_noload_wb <= 0.0:
+        errors.append(
+            f"No-load d-axis flux psi_d={psi_d_noload_wb:.6e} Wb must be > 0 (check rotor pole / phase A alignment)."
+        )
+    if psi_d_noload_wb == 0.0 and psi_q_noload_wb == 0.0:
+        errors.append("No-load flux linkage magnitude is zero.")
+        return errors
+    angle_err_deg = abs(math.degrees(math.atan2(psi_q_noload_wb, psi_d_noload_wb)))
+    if angle_err_deg >= max_err_elec_deg:
+        errors.append(
+            f"No-load d-axis phase offset {angle_err_deg:.4f} deg_e >= {max_err_elec_deg:.4f} deg_e."
+        )
+    return errors
+
+
+def compute_stepping_plan(
+    pole_pairs: int,
+    num_slots: int,
+    num_phases: int,
+    sliding_band_nodes_full_circle: int,
+    axial_skew_steps: int = 1,
+    total_skew_angle_mech_deg: float = 0.0,
+) -> SteppingPlan:
+    """Compute MovingBand2D-aligned angular stepping and symmetric skew slice offsets."""
+    if pole_pairs < 1 or num_slots < 3 or num_phases not in (3, 6):
+        raise ValueError("Invalid pole_pairs, num_slots, or num_phases.")
+    if sliding_band_nodes_full_circle < 12:
+        raise ValueError("sliding_band_nodes_full_circle must be >= 12.")
+    if axial_skew_steps < 1:
+        raise ValueError("axial_skew_steps must be >= 1.")
+    if axial_skew_steps == 1 and total_skew_angle_mech_deg != 0.0:
+        raise ValueError("total_skew_angle_mech_deg must be 0.0 when axial_skew_steps == 1.")
+    if axial_skew_steps > 1 and total_skew_angle_mech_deg <= 0.0:
+        raise ValueError("total_skew_angle_mech_deg must be > 0 when axial_skew_steps > 1.")
+
+    node_pitch_deg = 360.0 / sliding_band_nodes_full_circle
+    max_step_mech_deg = min((360.0 / num_slots) / 12.0, 2.0 / pole_pairs)
+    k_max = max(1, math.floor(max_step_mech_deg / node_pitch_deg))
+
+    lut_span_elec = 30.0 if num_phases == 6 else 60.0
+    fft_span_elec = 360.0
+    nodes_per_elec = sliding_band_nodes_full_circle / pole_pairs
+    nodes_per_lut = nodes_per_elec * (lut_span_elec / 360.0)
+    if abs(nodes_per_lut - round(nodes_per_lut)) < 1e-9:
+        n_lut_int = max(1, int(round(nodes_per_lut)))
+        k_node = next((k for k in range(min(k_max, n_lut_int), 0, -1) if n_lut_int % k == 0), 1)
+    elif abs(nodes_per_elec - round(nodes_per_elec)) < 1e-9:
+        n_elec_int = max(1, int(round(nodes_per_elec)))
+        k_node = next((k for k in range(min(k_max, n_elec_int), 0, -1) if n_elec_int % k == 0), 1)
+    else:
+        k_node = k_max
+
+    delta_mech = k_node * node_pitch_deg
+    delta_elec = delta_mech * pole_pairs
+
+    lut_steps = max(1, round((lut_span_elec / pole_pairs) / delta_mech))
+    fft_steps = max(1, round((fft_span_elec / pole_pairs) / delta_mech))
+
+    if axial_skew_steps == 1:
+        offsets = (0.0,)
+    else:
+        offsets = tuple(
+            ((i + 0.5) / axial_skew_steps - 0.5) * total_skew_angle_mech_deg
+            for i in range(axial_skew_steps)
+        )
+
+    return SteppingPlan(
+        delta_theta_mech_deg=delta_mech,
+        delta_theta_elec_deg=delta_elec,
+        steps_per_slot_pitch=(360.0 / num_slots) / delta_mech,
+        torque_lut_span_elec_deg=lut_span_elec,
+        torque_lut_steps=lut_steps,
+        full_fft_span_elec_deg=fft_span_elec,
+        full_fft_steps=fft_steps,
+        skew_slice_offsets_mech_deg=offsets,
+    )
+
+
+def arkkio_torque_nm(
+    stack_length_m: float,
+    r_in_m: float,
+    r_out_m: float,
+    elem_r_m: Sequence[float],
+    elem_br_t: Sequence[float],
+    elem_bt_t: Sequence[float],
+    elem_area_m2: Sequence[float],
+    sector_symmetry: int = 1,
+) -> float:
+    """Compute Arkkio volume-averaged air-gap electromagnetic torque in N*m."""
+    if stack_length_m <= 0.0 or r_out_m <= r_in_m or sector_symmetry < 1:
+        raise ValueError("Invalid stack_length_m, radial annulus bounds, or sector_symmetry.")
+    n = len(elem_r_m)
+    if not (n == len(elem_br_t) == len(elem_bt_t) == len(elem_area_m2)) or n == 0:
+        raise ValueError("Element arrays must be non-empty and of equal length.")
+
+    integral_sum = sum(
+        r * br * bt * area
+        for r, br, bt, area in zip(elem_r_m, elem_br_t, elem_bt_t, elem_area_m2)
+    )
+    return (stack_length_m * sector_symmetry / (MU_0 * (r_out_m - r_in_m))) * integral_sum
+
+
+def check_torque_consistency(
+    t_arkkio_nm: float,
+    t_park_nm: float,
+    rated_torque_nm: float,
+    max_rel_pct: float = 1.0,
+) -> list[str]:
+    """Assert Arkkio air-gap torque agrees with Park flux-linkage torque within max_rel_pct."""
+    if rated_torque_nm <= 0.0:
+        raise ValueError("rated_torque_nm must be > 0.")
+    denom = max(abs(t_park_nm), abs(t_arkkio_nm), 1e-4 * rated_torque_nm)
+    rel_pct = abs(t_arkkio_nm - t_park_nm) / denom * 100.0
+    if rel_pct >= max_rel_pct:
+        return [
+            f"Torque mismatch |T_Arkkio ({t_arkkio_nm:.3f}) - T_Park ({t_park_nm:.3f})| = {rel_pct:.3f}% >= {max_rel_pct:.2f}%."
+        ]
+    return []
+
+
+def evaluate_demag_margin(
+    h_opposing_patch_a_m: float,
+    h_knee_tmax_a_m: float,
+    min_margin_pct: float = 5.0,
+) -> tuple[float, bool]:
+    """Return (% margin vs H_k/H_D5 at T_max, requires_nonlinear_recoil_check)."""
+    if h_knee_tmax_a_m <= 0.0 or h_opposing_patch_a_m < 0.0:
+        raise ValueError("h_knee_tmax_a_m must be > 0 and h_opposing_patch_a_m >= 0.")
+    margin_pct = (h_knee_tmax_a_m - h_opposing_patch_a_m) / h_knee_tmax_a_m * 100.0
+    return margin_pct, margin_pct < min_margin_pct
+
+
+def classical_eddy_coeff_kc(
+    lamination_thickness_m: float,
+    resistivity_ohm_m: float,
+    density_kg_m3: float,
+) -> float:
+    """Compute physical Bertotti classical eddy coefficient kc = pi^2 * d^2 / (6 * rho * gamma)."""
+    if lamination_thickness_m <= 0.0 or resistivity_ohm_m <= 0.0 or density_kg_m3 <= 0.0:
+        raise ValueError("lamination_thickness_m, resistivity_ohm_m, and density_kg_m3 must be > 0.")
+    return (math.pi**2 * lamination_thickness_m**2) / (6.0 * resistivity_ohm_m * density_kg_m3)
+
+
+def check_core_loss_freq_extrapolation(
+    max_analysis_freq_hz: float,
+    max_datasheet_freq_hz: float,
+) -> list[str]:
+    """Flag when fundamental or harmonic frequencies exceed validated datasheet test bounds."""
+    if max_analysis_freq_hz > max_datasheet_freq_hz:
+        return [
+            f"Analysis frequency {max_analysis_freq_hz:.1f} Hz exceeds datasheet max {max_datasheet_freq_hz:.1f} Hz; anchor kc physically and flag extrapolation."
+        ]
+    return []
+
+
+def _lamination_skin_attenuation(
+    frequency_hz: float,
+    lamination_thickness_m: float,
+    resistivity_ohm_m: float,
+    mu_r_effective: float,
+) -> float:
+    """Return classical eddy skin-effect attenuation factor F_skin(gamma) <= 1.0."""
+    if frequency_hz <= 0.0:
+        return 1.0
+    delta = skin_depth_m(resistivity_ohm_m, frequency_hz, mu_r=mu_r_effective)
+    gamma = lamination_thickness_m / delta
+    if gamma < 1e-3:
+        return 1.0
+    if gamma > 40.0:
+        return 3.0 / gamma
+    return (3.0 / gamma) * ((math.sinh(gamma) - math.sin(gamma)) / (math.cosh(gamma) - math.cos(gamma)))
+
+
+def _harmonic_ellipse_axes(
+    bx: float | complex,
+    by: float | complex,
+    phase_diff: float | None,
+) -> tuple[float, float]:
+    """Return rotationally invariant polarization ellipse semi-axes (B_maj, B_min)."""
+    if isinstance(bx, complex) or isinstance(by, complex):
+        bx_c = complex(bx)
+        by_c = complex(by)
+        bxa, bya = abs(bx_c), abs(by_c)
+        delta = cmath.phase(bx_c) - cmath.phase(by_c)
+    else:
+        bxa, bya = abs(float(bx)), abs(float(by))
+        delta = math.pi / 2.0 if phase_diff is None else float(phase_diff)
+    s = bxa**2 + bya**2
+    d_sq = (bxa**2 - bya**2) ** 2 + 4.0 * (bxa**2) * (bya**2) * (math.cos(delta) ** 2)
+    d = math.sqrt(max(0.0, d_sq))
+    b_maj = math.sqrt(max(0.0, 0.5 * (s + d)))
+    b_min = math.sqrt(max(0.0, 0.5 * (s - d)))
+    return b_maj, b_min
+
+
+def orthogonal_bertotti_loss_w_kg(
+    frequencies_hz: Sequence[float],
+    bx_peak_t: Sequence[float | complex],
+    by_peak_t: Sequence[float | complex],
+    k_h: float,
+    k_c: float,
+    k_e: float,
+    alpha: float = 2.0,
+    build_factor: float = 1.0,
+    rotational_factor: float = 1.0,
+    lamination_thickness_m: float | None = None,
+    resistivity_ohm_m: float | None = None,
+    mu_r_effective: float = 1000.0,
+    use_ellipticity_weighting: bool = False,
+    b_sat_t: float = 2.15,
+    rotational_max_factor: float = 1.8,
+    dc_bias_b_t: float = 0.0,
+    phase_diff_rad: Sequence[float] | None = None,
+    stator_compressive_stress_pa: float = 0.0,
+    stress_sensitivity_per_mpa: float = 0.0,
+) -> float:
+    """Evaluate rotationally invariant 2-component harmonic Bertotti core loss in W/kg."""
+    n = len(frequencies_hz)
+    if not (n == len(bx_peak_t) == len(by_peak_t)) or n == 0:
+        raise ValueError("Frequency and orthogonal B-component sequences must match and be non-empty.")
+    if phase_diff_rad is not None and len(phase_diff_rad) != n:
+        raise ValueError("phase_diff_rad length must match frequencies_hz.")
+    if (
+        build_factor < 1.0
+        or rotational_factor < 1.0
+        or rotational_max_factor < 1.0
+        or b_sat_t <= 0.0
+        or stress_sensitivity_per_mpa < 0.0
+    ):
+        raise ValueError("build_factor/rotational factors must be >= 1.0, b_sat_t > 0, stress sensitivity >= 0.")
+
+    dc_bias_mult = 1.0 + 0.65 * (abs(dc_bias_b_t) ** 1.5)
+    stress_mult = 1.0 + stress_sensitivity_per_mpa * (max(0.0, stator_compressive_stress_pa) / 1.0e6)
+    apply_skin = lamination_thickness_m is not None and resistivity_ohm_m is not None
+
+    total = 0.0
+    for idx, (f, bx, by) in enumerate(zip(frequencies_hz, bx_peak_t, by_peak_t)):
+        if f < 0.0:
+            raise ValueError("Frequencies must be >= 0.")
+        delta_phi = None if phase_diff_rad is None else phase_diff_rad[idx]
+        b_maj, b_min = _harmonic_ellipse_axes(bx, by, delta_phi)
+
+        f_skin = (
+            _lamination_skin_attenuation(f, lamination_thickness_m, resistivity_ohm_m, mu_r_effective)  # type: ignore[arg-type]
+            if apply_skin
+            else 1.0
+        )
+
+        if use_ellipticity_weighting:
+            # Zhu-Ramsden / Fiorillo rotational hysteresis: peaks near ~1.6-1.8x mid-flux, smooth roll-off near B_sat
+            r_ell = b_min / max(b_maj, 1e-12)
+            sat_atten = max(0.0, 1.0 - (b_maj / b_sat_t) ** 4)
+            p_h = (
+                k_h
+                * f
+                * (b_maj**alpha)
+                * ((1.0 - r_ell) + r_ell * rotational_max_factor * sat_atten)
+                * dc_bias_mult
+                * stress_mult
+            )
+        else:
+            p_h = k_h * f * (b_maj**alpha + b_min**alpha) * rotational_factor * dc_bias_mult * stress_mult
+
+        p_c = k_c * (f**2) * (b_maj**2 + b_min**2) * f_skin
+        p_e = k_e * (f**1.5) * (b_maj**1.5 + b_min**1.5) * (math.sqrt(f_skin) if apply_skin else 1.0)
+        total += p_h + p_c + p_e
+    return total * build_factor
+
+
+def pwm_eddy_audit_plan(
+    f_sw_hz: float,
+    conducting_thickness_m: float,
+    resistivity_ohm_m: float,
+    mu_r: float = 1.0,
+) -> dict[str, object]:
+    """Determine if frozen-rotor time-harmonic a-v eddy solve is required at f_sw & 2*f_sw."""
+    if f_sw_hz <= 0.0 or conducting_thickness_m <= 0.0:
+        raise ValueError("f_sw_hz and conducting_thickness_m must be > 0.")
+    delta = skin_depth_m(resistivity_ohm_m, f_sw_hz, mu_r=mu_r)
+    return {
+        "audit_frequencies_hz": [f_sw_hz, 2.0 * f_sw_hz],
+        "skin_depth_at_fsw_m": delta,
+        "requires_reaction_field_eddy_solve": conducting_thickness_m >= 0.5 * delta,
+    }
+
+
+def delta_circulating_current_arms(
+    e3_rms_v: float,
+    r_phase_ohm: float,
+    l0_h: float,
+    f_e_hz: float,
+) -> tuple[float, float]:
+    """Return (I0_rms [A], total 3rd-harmonic circulating copper loss [W]) for delta windings."""
+    if e3_rms_v < 0.0 or r_phase_ohm <= 0.0 or l0_h < 0.0 or f_e_hz < 0.0:
+        raise ValueError("Invalid negative impedance/EMF input or non-positive resistance.")
+    z0 = math.hypot(r_phase_ohm, 3.0 * 2.0 * math.pi * f_e_hz * l0_h)
+    i0_rms = e3_rms_v / z0
+    p_circ_w = 3.0 * (i0_rms**2) * r_phase_ohm
+    return i0_rms, p_circ_w
+
+
+def axial_magnet_eddy_3d_factor(
+    axial_segment_length_m: float,
+    circumf_segment_width_m: float,
+) -> float:
+    """Return 2D-to-3D finite-length magnet eddy resistance reduction factor in (0, 1)."""
+    if axial_segment_length_m <= 0.0 or circumf_segment_width_m <= 0.0:
+        raise ValueError("axial_segment_length_m and circumf_segment_width_m must be > 0.")
+    l2 = axial_segment_length_m**2
+    w2 = circumf_segment_width_m**2
+    return l2 / (l2 + w2)
+
+
+def axial_magnet_eddy_3d_audit(
+    axial_segment_length_m: float,
+    circumf_segment_width_m: float,
+    magnet_thickness_m: float,
+    resistivity_ohm_m: float,
+    frequency_hz: float,
+    mu_r: float = 1.05,
+) -> tuple[float, bool, str | None]:
+    """Return (3D factor, is_reaction_limited, warning) guarding anomalous segmentation."""
+    factor = axial_magnet_eddy_3d_factor(axial_segment_length_m, circumf_segment_width_m)
+    if magnet_thickness_m <= 0.0:
+        raise ValueError("magnet_thickness_m must be > 0.")
+    delta = skin_depth_m(resistivity_ohm_m, frequency_hz, mu_r=mu_r)
+    reaction_limited = magnet_thickness_m >= 0.5 * delta
+    warn: str | None = None
+    if reaction_limited:
+        warn = (
+            f"Magnet thickness {magnet_thickness_m*1e3:.2f} mm >= 0.5*delta ({0.5*delta*1e3:.2f} mm) at "
+            f"{frequency_hz:.0f} Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses "
+            "due to suppressed reaction shielding; verify with 3D a-v FEA."
+        )
+    return factor, reaction_limited, warn
+
+
+def check_bh_saturation_extrapolation(
+    h_vals_a_m: Sequence[float],
+    b_vals_t: Sequence[float],
+    h_max_fea_a_m: float,
+) -> tuple[list[str], tuple[float, float]]:
+    """Validate B-H monotonicity, guard against >H_max extrapolation, and return vacuum-slope extension."""
+    if len(h_vals_a_m) < 2 or len(h_vals_a_m) != len(b_vals_t):
+        raise ValueError("h_vals_a_m and b_vals_t must match and have >= 2 points.")
+    for (h1, b1), (h2, b2) in zip(zip(h_vals_a_m, b_vals_t), zip(h_vals_a_m[1:], b_vals_t[1:])):
+        if h2 <= h1 or b2 <= b1:
+            raise ValueError("B-H curve must be strictly increasing in both H and B.")
+    mu_end = (b_vals_t[-1] - b_vals_t[-2]) / (h_vals_a_m[-1] - h_vals_a_m[-2])
+    if mu_end < 0.99 * MU_0:
+        raise ValueError(f"Terminal differential permeability {mu_end:.3e} < mu_0.")
+
+    warnings: list[str] = []
+    # Check concavity (non-increasing differential permeability) in the upper saturation tail (> 85% B_max)
+    b_tail_thresh = 0.85 * float(b_vals_t[-1])
+    mu_prev: float | None = None
+    for (h1, b1), (h2, b2) in zip(zip(h_vals_a_m, b_vals_t), zip(h_vals_a_m[1:], b_vals_t[1:])):
+        mu_seg = (b2 - b1) / (h2 - h1)
+        if b1 >= b_tail_thresh:
+            if mu_prev is not None and mu_seg > 1.15 * mu_prev:
+                warnings.append(
+                    f"Non-concave B-H differential permeability increase in saturation tail near B={b1:.3f} T "
+                    f"({mu_seg:.2e} > 1.15*{mu_prev:.2e}); may degrade Newton tangent convergence."
+                )
+            mu_prev = mu_seg
+    h_last = float(h_vals_a_m[-1])
+    b_last = float(b_vals_t[-1])
+    if h_max_fea_a_m > h_last:
+        warnings.append(
+            f"FEA field H={h_max_fea_a_m:.0f} A/m exceeds B-H table ceiling {h_last:.0f} A/m; "
+            "extending smoothly with asymptotic dB/dH = mu_0."
+        )
+        b_ext = b_last + MU_0 * (h_max_fea_a_m - h_last)
+        return warnings, (float(h_max_fea_a_m), b_ext)
+    return warnings, (h_last, b_last)
+
+
+def fit_bertotti_coefficients(
+    frequencies_hz: Sequence[float],
+    b_peak_t: Sequence[float],
+    loss_w_kg: Sequence[float],
+    lamination_thickness_m: float,
+    resistivity_ohm_m: float,
+    density_kg_m3: float,
+    alpha: float = 2.0,
+    use_relative_weighting: bool = True,
+    apply_skin_attenuation: bool = False,
+    mu_r_effective: float = 1000.0,
+    fit_alpha: bool = False,
+    b_range_t: tuple[float, float] | None = None,
+    f_range_hz: tuple[float, float] | None = None,
+) -> BertottiFitResult:
+    """Fit non-negative (kh, ke) from measured core-loss CSV with physically anchored kc.
+
+    Supports optional operating-band range filtering via `b_range_t` and `f_range_hz`
+    so high-frequency / low-flux tails do not distort traction operating-band accuracy.
+    """
+    n = len(frequencies_hz)
+    n_params = 3 if fit_alpha else 2
+    if n < n_params or not (n == len(b_peak_t) == len(loss_w_kg)):
+        raise ValueError(
+            f"Need >= {n_params} matching (frequency, b_peak, loss) points for fit_alpha={fit_alpha}."
+        )
+
+    kc = classical_eddy_coeff_kc(lamination_thickness_m, resistivity_ohm_m, density_kg_m3)
+    f_arr = np.asarray(frequencies_hz, dtype=float)
+    b_arr = np.asarray(b_peak_t, dtype=float)
+    p_arr = np.asarray(loss_w_kg, dtype=float)
+
+    mask = np.ones(n, dtype=bool)
+    if b_range_t is not None:
+        mask &= (b_arr >= b_range_t[0] - 1e-12) & (b_arr <= b_range_t[1] + 1e-12)
+    if f_range_hz is not None:
+        mask &= (f_arr >= f_range_hz[0] - 1e-12) & (f_arr <= f_range_hz[1] + 1e-12)
+    f_arr, b_arr, p_arr = f_arr[mask], b_arr[mask], p_arr[mask]
+    if len(f_arr) < n_params:
+        raise ValueError(
+            f"Range filter b_range_t={b_range_t}, f_range_hz={f_range_hz} left {len(f_arr)} < {n_params} points."
+        )
+
+    if apply_skin_attenuation:
+        f_skin_arr = np.array(
+            [
+                _lamination_skin_attenuation(float(f), lamination_thickness_m, resistivity_ohm_m, mu_r_effective)
+                for f in f_arr
+            ],
+            dtype=float,
+        )
+    else:
+        f_skin_arr = np.ones_like(f_arr)
+
+    p_cl = kc * (f_arr**2) * (b_arr**2) * f_skin_arr
+    y = np.maximum(0.0, p_arr - p_cl)
+    weights = 1.0 / np.maximum(p_arr, 1e-6)
+
+    def _solve_for_alpha(a_val: float) -> tuple[np.ndarray, np.ndarray, float]:
+        a_mat = np.column_stack(
+            [f_arr * (b_arr**a_val), (f_arr**1.5) * (b_arr**1.5) * np.sqrt(f_skin_arr)]
+        )
+        if use_relative_weighting:
+            x_s, _ = nnls(a_mat * weights[:, None], y * weights)
+            p_p = p_cl + a_mat @ x_s
+            obj = float(np.mean(((p_p - p_arr) * weights) ** 2))
+        else:
+            x_s, _ = nnls(a_mat, y)
+            p_p = p_cl + a_mat @ x_s
+            obj = float(np.mean((p_p - p_arr) ** 2))
+        return x_s, p_p, obj
+
+    alpha_opt = alpha
+    if fit_alpha:
+        opt = minimize_scalar(lambda a: _solve_for_alpha(float(a))[2], bounds=(1.5, 2.2), method="bounded")
+        alpha_opt = float(opt.x)
+
+    x_sol, p_pred, _ = _solve_for_alpha(alpha_opt)
+    k_h, k_e = float(x_sol[0]), float(x_sol[1])
+    err = p_pred - p_arr
+    rmse = float(np.sqrt(np.mean(err**2)))
+    max_rel = float(np.max(np.abs(err) / np.maximum(p_arr, 1e-6)) * 100.0)
+    return BertottiFitResult(
+        k_h=k_h,
+        k_c=kc,
+        k_e=k_e,
+        alpha=alpha_opt,
+        rmse_w_kg=rmse,
+        max_rel_err_pct=max_rel,
+        f_range_hz=(float(np.min(f_arr)), float(np.max(f_arr))),
+        b_range_t=(float(np.min(b_arr)), float(np.max(b_arr))),
+        n_points=int(len(f_arr)),
+        n_params=n_params,
+    )
+
+
+def evaluate_bertotti_fit_quality(
+    fit: BertottiFitResult,
+    *,
+    max_rel_err_threshold_pct: float = BERTOTTI_MAX_REL_ERR_THRESHOLD_PCT,
+    warn_rel_err_pct: float = BERTOTTI_WARN_REL_ERR_PCT,
+    min_residual_dof: int = BERTOTTI_MIN_RESIDUAL_DOF,
+) -> BertottiFitQualityCheck:
+    """Gate 6 Bertotti fit-quality check (DEC-029/DEC-030: <=15% error, >=2 residual DOF)."""
+    residual_dof = int(fit.n_points - fit.n_params)
+    if residual_dof < min_residual_dof:
+        note = (
+            f"INSUFFICIENT_DATA: residual_dof={residual_dof} (n={fit.n_points}, p={fit.n_params}) < "
+            f"min_residual_dof={min_residual_dof} over f={fit.f_range_hz[0]:.0f}..{fit.f_range_hz[1]:.0f} Hz, "
+            f"B={fit.b_range_t[0]:.2f}..{fit.b_range_t[1]:.2f} T."
+        )
+        return BertottiFitQualityCheck(
+            status="INSUFFICIENT_DATA",
+            passed=False,
+            warning=False,
+            max_rel_err_pct=fit.max_rel_err_pct,
+            threshold_pct=max_rel_err_threshold_pct,
+            warn_threshold_pct=warn_rel_err_pct,
+            f_range_hz=fit.f_range_hz,
+            b_range_t=fit.b_range_t,
+            n_points=fit.n_points,
+            n_params=fit.n_params,
+            residual_dof=residual_dof,
+            min_residual_dof=min_residual_dof,
+            note=note,
+        )
+
+    passed = fit.max_rel_err_pct <= max_rel_err_threshold_pct
+    warning = (fit.max_rel_err_pct > warn_rel_err_pct) and passed
+    if not passed:
+        status: Literal["PASS", "WARN", "FAIL", "INSUFFICIENT_DATA"] = "FAIL"
+        note = (
+            f"FAIL: max_rel_err={fit.max_rel_err_pct:.1f}% > {max_rel_err_threshold_pct:.1f}% over "
+            f"f={fit.f_range_hz[0]:.0f}..{fit.f_range_hz[1]:.0f} Hz, B={fit.b_range_t[0]:.2f}..{fit.b_range_t[1]:.2f} T "
+            f"(n={fit.n_points}, dof={residual_dof}). Restrict B/f range, filter heat_treatment, or use piecewise bands."
+        )
+    elif warning:
+        status = "WARN"
+        note = (
+            f"WARN: max_rel_err={fit.max_rel_err_pct:.1f}% (between {warn_rel_err_pct:.1f}% and "
+            f"{max_rel_err_threshold_pct:.1f}%) over f={fit.f_range_hz[0]:.0f}..{fit.f_range_hz[1]:.0f} Hz, "
+            f"B={fit.b_range_t[0]:.2f}..{fit.b_range_t[1]:.2f} T (n={fit.n_points}, dof={residual_dof})."
+        )
+    else:
+        status = "PASS"
+        note = (
+            f"PASS: max_rel_err={fit.max_rel_err_pct:.1f}% <= {warn_rel_err_pct:.1f}% over "
+            f"f={fit.f_range_hz[0]:.0f}..{fit.f_range_hz[1]:.0f} Hz, B={fit.b_range_t[0]:.2f}..{fit.b_range_t[1]:.2f} T "
+            f"(n={fit.n_points}, dof={residual_dof})."
+        )
+    return BertottiFitQualityCheck(
+        status=status,
+        passed=passed,
+        warning=warning,
+        max_rel_err_pct=fit.max_rel_err_pct,
+        threshold_pct=max_rel_err_threshold_pct,
+        warn_threshold_pct=warn_rel_err_pct,
+        f_range_hz=fit.f_range_hz,
+        b_range_t=fit.b_range_t,
+        n_points=fit.n_points,
+        n_params=fit.n_params,
+        residual_dof=residual_dof,
+        min_residual_dof=min_residual_dof,
+        note=note,
+    )
+
+
+def fit_bertotti_piecewise_by_frequency(
+    frequencies_hz: Sequence[float],
+    b_peak_t: Sequence[float],
+    loss_w_kg: Sequence[float],
+    lamination_thickness_m: float,
+    resistivity_ohm_m: float,
+    density_kg_m3: float,
+    freq_bands_hz: Sequence[tuple[float, float]],
+    *,
+    b_range_t: tuple[float, float] | None = None,
+    use_relative_weighting: bool = True,
+    apply_skin_attenuation: bool = True,
+    fit_alpha: bool = True,
+) -> dict[tuple[float, float], BertottiFitResult]:
+    """Fit separate Bertotti coefficient sets across piecewise frequency bands."""
+    results: dict[tuple[float, float], BertottiFitResult] = {}
+    for band in freq_bands_hz:
+        results[band] = fit_bertotti_coefficients(
+            frequencies_hz=frequencies_hz,
+            b_peak_t=b_peak_t,
+            loss_w_kg=loss_w_kg,
+            lamination_thickness_m=lamination_thickness_m,
+            resistivity_ohm_m=resistivity_ohm_m,
+            density_kg_m3=density_kg_m3,
+            use_relative_weighting=use_relative_weighting,
+            apply_skin_attenuation=apply_skin_attenuation,
+            fit_alpha=fit_alpha,
+            b_range_t=b_range_t,
+            f_range_hz=band,
+        )
+    return results
+
+
+def evaluate_cross_field_demag_margin(
+    h_parallel_opposing_a_m: float,
+    h_perp_a_m: float,
+    h_knee_tmax_a_m: float,
+    min_margin_pct: float = 5.0,
+    cross_field_sensitivity: float = 0.25,
+    magnet_family: Literal["generic", "smco", "ndfeb"] = "generic",
+) -> tuple[float, float, bool]:
+    """Evaluate demagnetization margin with material-aware cross-field H_perp derating."""
+    if h_knee_tmax_a_m <= 0.0 or h_parallel_opposing_a_m < 0.0 or cross_field_sensitivity < 0.0:
+        raise ValueError("Invalid H_knee, H_parallel, or cross_field_sensitivity.")
+    if magnet_family == "ndfeb":
+        # Polycrystalline sintered NdFeB c-axis dispersion / Kronmuller angular knockdown
+        h_eff = h_parallel_opposing_a_m + 0.35 * abs(h_perp_a_m)
+    elif magnet_family == "smco":
+        # Pinning-controlled Kondorsky: parallel field governs; mild conservative H_perp term
+        h_eff = h_parallel_opposing_a_m + 0.10 * abs(h_perp_a_m)
+    elif magnet_family == "generic":
+        h_eff = h_parallel_opposing_a_m + cross_field_sensitivity * abs(h_perp_a_m)
+    else:
+        raise ValueError(f"Unsupported magnet_family: {magnet_family!r}")
+    margin_pct = (h_knee_tmax_a_m - h_eff) / h_knee_tmax_a_m * 100.0
+    return h_eff, margin_pct, margin_pct < min_margin_pct
+
+
+def maxwell_stress_ump_force_n(
+    stack_length_m: float,
+    r_in_m: float,
+    r_out_m: float,
+    elem_theta_rad: Sequence[float],
+    elem_br_t: Sequence[float],
+    elem_bt_t: Sequence[float],
+    elem_area_m2: Sequence[float],
+) -> tuple[float, float, float]:
+    """Compute volume-averaged Maxwell Stress Tensor UMP (F_x, F_y, |F|) in N on full gap."""
+    if stack_length_m <= 0.0 or r_out_m <= r_in_m:
+        raise ValueError("stack_length_m > 0 and r_out_m > r_in_m required.")
+    n = len(elem_theta_rad)
+    if not (n == len(elem_br_t) == len(elem_bt_t) == len(elem_area_m2)) or n == 0:
+        raise ValueError("Element arrays must be non-empty and of equal length.")
+
+    fx_sum = 0.0
+    fy_sum = 0.0
+    for th, br, bt, area in zip(elem_theta_rad, elem_br_t, elem_bt_t, elem_area_m2):
+        pr = (br**2 - bt**2) / (2.0 * MU_0)
+        pt = (br * bt) / MU_0
+        c_th = math.cos(th)
+        s_th = math.sin(th)
+        fx_sum += (pr * c_th - pt * s_th) * area
+        fy_sum += (pr * s_th + pt * c_th) * area
+
+    scale = stack_length_m / (r_out_m - r_in_m)
+    fx = scale * fx_sum
+    fy = scale * fy_sum
+    return fx, fy, math.hypot(fx, fy)
+
+
+def analytical_eccentricity_ump_n(
+    airgap_diameter_m: float,
+    stack_length_m: float,
+    b_gap_pk_t: float,
+    g_mag_m: float,
+    eccentricity_m: float,
+    magnet_thickness_m: float = 0.0,
+    magnet_recoil_mu_r: float = 1.05,
+    g_mech_m: float | None = None,
+) -> float:
+    """Analytical radial unbalanced magnetic pull (N) under static air-gap eccentricity."""
+    if airgap_diameter_m <= 0.0 or stack_length_m <= 0.0 or g_mag_m <= 0.0:
+        raise ValueError("airgap_diameter_m, stack_length_m, and g_mag_m must be > 0.")
+    if magnet_thickness_m < 0.0 or magnet_recoil_mu_r < 1.0:
+        raise ValueError("magnet_thickness_m >= 0 and magnet_recoil_mu_r >= 1.0 required.")
+    if g_mech_m is not None:
+        if g_mech_m <= 0.0:
+            raise ValueError("g_mech_m must be > 0 when provided.")
+        if not (0.0 <= eccentricity_m < g_mech_m):
+            raise ValueError("eccentricity_m must satisfy 0 <= e < g_mech_m (mechanical interference).")
+    elif not (0.0 <= eccentricity_m < g_mag_m):
+        raise ValueError("eccentricity_m must satisfy 0 <= e < g_mag_m.")
+    if eccentricity_m == 0.0 or b_gap_pk_t == 0.0:
+        return 0.0
+    g_eff = g_mag_m + magnet_thickness_m / magnet_recoil_mu_r
+    eps = eccentricity_m / g_eff
+    return (math.pi * airgap_diameter_m * stack_length_m * (b_gap_pk_t**2) / (4.0 * MU_0)) * (
+        eps / ((1.0 - eps**2) ** 1.5)
+    )
+
+
+def estimate_skew_axial_thrust_n(
+    torque_nm: float,
+    airgap_diameter_m: float,
+    stack_length_m: float,
+    total_skew_angle_mech_deg: float,
+) -> float:
+    """Estimate axial electromagnetic thrust force (N) from rotor/stator skew angle."""
+    if airgap_diameter_m <= 0.0 or stack_length_m <= 0.0 or total_skew_angle_mech_deg < 0.0:
+        raise ValueError("airgap_diameter_m > 0, stack_length_m > 0, and skew >= 0 required.")
+    if total_skew_angle_mech_deg == 0.0:
+        return 0.0
+    tan_gamma = (0.5 * airgap_diameter_m * math.radians(total_skew_angle_mech_deg)) / stack_length_m
+    return (2.0 * abs(torque_nm) / airgap_diameter_m) * tan_gamma
+
+
+def load_demag_curve_csv(csv_path: str | Path, temp_c: float) -> tuple[np.ndarray, np.ndarray]:
+    """Load & temperature-interpolate 2nd-quadrant J(H_opp) from validated *_demag.csv within table bounds."""
+    path = Path(csv_path)
+    with path.open("r", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise ValueError(f"Empty demag CSV: {path}")
+    by_temp: dict[float, list[tuple[float, float]]] = {}
+    for r in rows:
+        t_v = float(r["temp_c"])
+        h_opp = max(0.0, -float(r["h_a_m"]))
+        j_v = float(r["j_t"])
+        by_temp.setdefault(t_v, []).append((h_opp, j_v))
+    temps_sorted = sorted(by_temp.keys())
+    if temp_c < temps_sorted[0] or temp_c > temps_sorted[-1]:
+        raise ValueError(
+            f"Requested demag temp {temp_c} C outside tabulated bounds [{temps_sorted[0]}, {temps_sorted[-1]}] C in {path.name}."
+        )
+
+    def _sorted_arrays(t_key: float) -> tuple[np.ndarray, np.ndarray]:
+        pts = sorted(by_temp[t_key], key=lambda x: x[0])
+        hs = np.array([p[0] for p in pts], dtype=float)
+        js = np.array([p[1] for p in pts], dtype=float)
+        return hs, js
+
+    for t_key in temps_sorted:
+        if math.isclose(temp_c, t_key, abs_tol=1e-9):
+            return _sorted_arrays(t_key)
+
+    idx_hi = next(i for i, tv in enumerate(temps_sorted) if tv > temp_c)
+    t_lo, t_hi = temps_sorted[idx_hi - 1], temps_sorted[idx_hi]
+    w = (temp_c - t_lo) / (t_hi - t_lo)
+    h_lo, j_lo = _sorted_arrays(t_lo)
+    h_hi, j_hi = _sorted_arrays(t_hi)
+    # Interpolate along normalized field u = H / H_max(T) so H_knee(T) & H_cJ(T) shift smoothly
+    h_max_lo = max(float(h_lo[-1]), 1.0)
+    h_max_hi = max(float(h_hi[-1]), 1.0)
+    u_lo = h_lo / h_max_lo
+    u_hi = h_hi / h_max_hi
+    u_common = np.unique(np.concatenate([u_lo, u_hi]))
+    h_common = u_common * ((1.0 - w) * h_max_lo + w * h_max_hi)
+    j_interp = (1.0 - w) * np.interp(u_common, u_lo, j_lo) + w * np.interp(u_common, u_hi, j_hi)
+    return h_common, j_interp
+
+
+def project_magnet_local_field(
+    bx_t: float,
+    by_t: float,
+    mag_angle_rad: float,
+    br_t: float,
+    recoil_mu_r: float = 1.05,
+) -> tuple[float, float, float, float]:
+    """Project global FEA (Bx, By) onto local magnetization frame -> (B_par, B_perp, H_opp, H_perp)."""
+    if br_t <= 0.0 or recoil_mu_r < 1.0:
+        raise ValueError("br_t must be > 0 and recoil_mu_r >= 1.0.")
+    c = math.cos(mag_angle_rad)
+    s = math.sin(mag_angle_rad)
+    b_par = bx_t * c + by_t * s
+    b_perp = -bx_t * s + by_t * c
+    denom = MU_0 * recoil_mu_r
+    h_opp = (br_t - b_par) / denom
+    h_perp = b_perp / denom
+    return b_par, b_perp, h_opp, h_perp
+
+
+def evaluate_irreversible_recoil_drop(
+    elem_h_opposing_a_m: Sequence[float],
+    elem_area_m2: Sequence[float],
+    br_tmax_t: float,
+    h_knee_tmax_a_m: float,
+    h_cj_tmax_a_m: float,
+    recoil_mu_r: float = 1.05,
+    max_flux_drop_pct: float = 1.0,
+    knee_drop_fraction: float = 0.05,
+    allow_polarity_reversal: bool = True,
+    demag_csv_path: str | Path | None = None,
+    temp_c: float | None = None,
+) -> IrreversibleRecoilAudit:
+    """Evaluate area-weighted permanent open-circuit flux drop (%) across magnet elements."""
+    if len(elem_h_opposing_a_m) == 0 or len(elem_h_opposing_a_m) != len(elem_area_m2):
+        raise ValueError("Element arrays must be non-empty and equal length.")
+    if br_tmax_t <= 0.0 or h_knee_tmax_a_m <= 0.0 or h_cj_tmax_a_m < h_knee_tmax_a_m:
+        raise ValueError("Invalid Br, H_knee, or H_cJ parameters.")
+    if recoil_mu_r < 1.0 or not (0.0 <= knee_drop_fraction < 1.0):
+        raise ValueError("recoil_mu_r >= 1.0 and 0 <= knee_drop_fraction < 1 required.")
+
+    demag_table: tuple[np.ndarray, np.ndarray] | None = None
+    if demag_csv_path is not None:
+        if temp_c is None:
+            raise ValueError("temp_c must be provided when demag_csv_path is set.")
+        demag_table = load_demag_curve_csv(demag_csv_path, temp_c)
+
+    area_tot = 0.0
+    area_demag = 0.0
+    loss_weighted = 0.0
+    worst_loss = 0.0
+    span = max(h_cj_tmax_a_m - h_knee_tmax_a_m, 1.0)
+    max_frac = 2.0 if allow_polarity_reversal else 1.0
+    loss_grid: np.ndarray | None = None
+    if demag_table is not None:
+        h_grid, j_grid = demag_table
+        raw_loss = np.clip(
+            (br_tmax_t - (j_grid + MU_0 * (recoil_mu_r - 1.0) * h_grid)) / br_tmax_t,
+            0.0,
+            max_frac,
+        )
+        loss_grid = np.maximum.accumulate(raw_loss)
+
+    # When demag_csv_path is given, evaluate monotonic recoil loss from J(H);
+    # otherwise use piecewise-linear J(H) drop starting at IEC H_D5 knee_drop_fraction.
+    for h_opp, area in zip(elem_h_opposing_a_m, elem_area_m2):
+        if area <= 0.0:
+            raise ValueError("Element areas must be > 0.")
+        area_tot += area
+        if h_opp > h_knee_tmax_a_m:
+            area_demag += area
+            if demag_table is not None and loss_grid is not None:
+                h_grid, j_grid = demag_table
+                if h_opp <= float(h_grid[-1]):
+                    loss_frac = float(np.interp(h_opp, h_grid, loss_grid))
+                else:
+                    if float(j_grid[-1]) > 0.25 * br_tmax_t:
+                        raise ValueError(
+                            f"Opposing field {h_opp:.0f} A/m exceeds truncated demag CSV upper bound "
+                            f"{float(h_grid[-1]):.0f} A/m (J_end={float(j_grid[-1]):.3f} T)."
+                        )
+                    loss_end = float(loss_grid[-1])
+                    if allow_polarity_reversal:
+                        loss_frac = min(max_frac, max(loss_end, 1.0 + (h_opp - float(h_grid[-1])) / span))
+                    else:
+                        loss_frac = min(1.0, max(loss_end, 1.0))
+            else:
+                frac_above = (h_opp - h_knee_tmax_a_m) / span
+                loss_frac = min(max_frac, knee_drop_fraction + (1.0 - knee_drop_fraction) * frac_above)
+            loss_weighted += loss_frac * area
+            worst_loss = max(worst_loss, loss_frac * 100.0)
+
+    drop_pct = (loss_weighted / area_tot) * 100.0
+    return IrreversibleRecoilAudit(
+        open_circuit_flux_drop_pct=drop_pct,
+        demagnetized_area_fraction=area_demag / area_tot,
+        worst_element_br_loss_pct=worst_loss,
+        passed=drop_pct < max_flux_drop_pct,
+    )
+
+
+def evaluate_skewed_slice_demag(
+    slice_h_opposing_a_m: Sequence[float],
+    h_knee_tmax_a_m: float,
+    min_margin_pct: float = 5.0,
+) -> tuple[int, float, bool]:
+    """Return (worst_slice_idx, min_margin_pct_achieved, requires_recoil) across axial slices."""
+    if not slice_h_opposing_a_m:
+        raise ValueError("slice_h_opposing_a_m must be non-empty.")
+    worst_idx = 0
+    worst_margin = float("inf")
+    any_recoil = False
+    for idx, h_opp in enumerate(slice_h_opposing_a_m):
+        margin, need_recoil = evaluate_demag_margin(h_opp, h_knee_tmax_a_m, min_margin_pct=min_margin_pct)
+        if margin < worst_margin:
+            worst_margin = margin
+            worst_idx = idx
+        if need_recoil:
+            any_recoil = True
+    return worst_idx, worst_margin, any_recoil
+
+
+def estimate_pwm_carrier_core_loss_w_kg(
+    v_dc_v: float,
+    f_sw_hz: float,
+    m_i_svpwm: float,
+    l_diff_h: float,
+    turns_series: int,
+    core_area_m2: float,
+    k_c: float,
+    lamination_thickness_m: float,
+    resistivity_ohm_m: float,
+    mu_r_effective: float = 200.0,
+    build_factor: float = 1.0,
+    magnetizing_inductance_fraction: float = 0.70,
+    k_e: float = 0.0,
+    flux_path_multiplier: float = 1.0,
+    l_leakage_h: float = 0.0,
+) -> float:
+    """Estimate high-frequency SVPWM carrier minor-loop core loss in W/kg."""
+    if (
+        v_dc_v <= 0.0
+        or f_sw_hz <= 0.0
+        or l_diff_h <= 0.0
+        or turns_series < 1
+        or core_area_m2 <= 0.0
+        or k_c <= 0.0
+        or not (0.0 < magnetizing_inductance_fraction <= 1.0)
+        or k_e < 0.0
+        or flux_path_multiplier <= 0.0
+        or l_leakage_h < 0.0
+        or l_leakage_h >= l_diff_h
+    ):
+        raise ValueError("Invalid PWM carrier core-loss input parameters.")
+    # With m_i = V_ll_pk / V_dc (<= 1.155 in SVPWM linear range), SVPWM zero-vector dwell scales ripple volt-seconds
+    sv_shape = max(0.15, m_i_svpwm * (1.0 - 0.5 * math.sqrt(3.0) * min(m_i_svpwm, 2.0 / math.sqrt(3.0))))
+    mag_frac = ((l_diff_h - l_leakage_h) / l_diff_h) if l_leakage_h > 0.0 else magnetizing_inductance_fraction
+    di_pp = (v_dc_v * sv_shape) / (4.0 * f_sw_hz * l_diff_h)
+    delta_psi = mag_frac * l_diff_h * di_pp
+    b_rip_pk = (0.5 * delta_psi) / (turns_series * core_area_m2 * flux_path_multiplier)
+    # Evaluate classical eddy + excess loss at f_sw and 2*f_sw (70/30 carrier energy split) with skin attenuation
+    f1 = f_sw_hz
+    f2 = 2.0 * f_sw_hz
+    s1 = _lamination_skin_attenuation(f1, lamination_thickness_m, resistivity_ohm_m, mu_r_effective)
+    s2 = _lamination_skin_attenuation(f2, lamination_thickness_m, resistivity_ohm_m, mu_r_effective)
+    b1 = 0.84 * b_rip_pk
+    b2 = 0.55 * b_rip_pk
+    p1 = k_c * (f1**2) * (b1**2) * s1 + k_e * (f1**1.5) * (b1**1.5) * math.sqrt(s1)
+    p2 = k_c * (f2**2) * (b2**2) * s2 + k_e * (f2**1.5) * (b2**1.5) * math.sqrt(s2)
+    return (p1 + p2) * build_factor
+
+
+def check_flux_map_reciprocity(
+    id_grid_a: Sequence[float],
+    iq_grid_a: Sequence[float],
+    psi_d_grid_wb: Sequence[Sequence[float]],
+    psi_q_grid_wb: Sequence[Sequence[float]],
+    max_rel_err_pct: float = 5.0,
+) -> FluxMapReciprocityAudit:
+    """Verify differential inductances & Maxwell reciprocity (dpsi_d/di_q == dpsi_q/di_d) on LUT."""
+    id_arr = np.asarray(id_grid_a, dtype=float)
+    iq_arr = np.asarray(iq_grid_a, dtype=float)
+    pd = np.asarray(psi_d_grid_wb, dtype=float)
+    pq = np.asarray(psi_q_grid_wb, dtype=float)
+    if id_arr.ndim != 1 or iq_arr.ndim != 1 or len(id_arr) < 2 or len(iq_arr) < 2:
+        raise ValueError("id_grid_a and iq_grid_a must be 1D arrays with >= 2 points.")
+    if pd.shape != (len(id_arr), len(iq_arr)) or pq.shape != (len(id_arr), len(iq_arr)):
+        raise ValueError("psi_d_grid_wb and psi_q_grid_wb shapes must match (len(id), len(iq)).")
+    if np.any(np.diff(id_arr) <= 0.0) or np.any(np.diff(iq_arr) <= 0.0):
+        raise ValueError("id_grid_a and iq_grid_a must be strictly increasing.")
+
+    edge_ord = 2 if (len(id_arr) >= 3 and len(iq_arr) >= 3) else 1
+    l_dd, l_dq = np.gradient(pd, id_arr, iq_arr, edge_order=edge_ord)
+    l_qd, l_qq = np.gradient(pq, id_arr, iq_arr, edge_order=edge_ord)
+    scale = float(max(np.max(np.abs(l_dd)), np.max(np.abs(l_qq)), 1e-9))
+    max_rel_pct = float(np.max(np.abs(l_dq - l_qd)) / scale * 100.0)
+    l_dd_min = float(np.min(l_dd))
+    l_qq_min = float(np.min(l_qq))
+    passed = (l_dd_min > 0.0) and (l_qq_min > 0.0) and (max_rel_pct <= max_rel_err_pct)
+    return FluxMapReciprocityAudit(
+        l_dd_min_h=l_dd_min,
+        l_qq_min_h=l_qq_min,
+        max_reciprocity_rel_err_pct=max_rel_pct,
+        passed=passed,
+    )
+
+
+def solve_lut_mtpa_fw_trajectory(
+    id_grid_a: Sequence[float],
+    iq_grid_a: Sequence[float],
+    psi_d_grid_wb: Sequence[Sequence[float]],
+    psi_q_grid_wb: Sequence[Sequence[float]],
+    speed_rpm: float,
+    target_torque_nm: float,
+    v_ph_avail_pk_v: float,
+    i_max_pk_a: float,
+    r_phase_ohm: float,
+    pole_pairs: int,
+    num_phases: Literal[3, 6] = 3,
+    n_grid_search: int = 81,
+) -> LutTrajectoryPoint:
+    """Solve minimum-current MTPA / field-weakening / MTPV point on a cross-saturated flux-map LUT."""
+    if speed_rpm <= 0.0 or v_ph_avail_pk_v <= 0.0 or i_max_pk_a <= 0.0 or r_phase_ohm <= 0.0 or pole_pairs < 1:
+        raise ValueError("Invalid operating speed, voltage, current, resistance, or pole_pairs.")
+    if num_phases not in (3, 6):
+        raise ValueError("num_phases must be 3 or 6.")
+
+    id_arr = np.asarray(id_grid_a, dtype=float)
+    iq_arr = np.asarray(iq_grid_a, dtype=float)
+    pd_grid = np.asarray(psi_d_grid_wb, dtype=float)
+    pq_grid = np.asarray(psi_q_grid_wb, dtype=float)
+    interp_pd = RegularGridInterpolator((id_arr, iq_arr), pd_grid, method="linear", bounds_error=True)
+    interp_pq = RegularGridInterpolator((id_arr, iq_arr), pq_grid, method="linear", bounds_error=True)
+
+    omega_e = pole_pairs * speed_rpm * 2.0 * math.pi / 60.0
+    torque_k = 0.5 * num_phases * pole_pairs
+
+    is_one_quadrant_zero = float(iq_arr[0]) >= -1e-9 and math.isclose(float(iq_arr[0]), 0.0, abs_tol=1e-9)
+    if target_torque_nm < 0.0 and float(iq_arr[0]) > 1e-9:
+        raise ValueError("Negative target_torque_nm requires iq_grid_a starting at 0.0 or negative i_q values.")
+
+    id_lo = max(float(id_arr[0]), -i_max_pk_a)
+    id_hi = min(float(id_arr[-1]), 0.0 if float(id_arr[-1]) >= 0.0 else float(id_arr[-1]))
+    if target_torque_nm >= 0.0:
+        iq_lo = max(float(iq_arr[0]), 0.0)
+        iq_hi = min(float(iq_arr[-1]), i_max_pk_a)
+    elif is_one_quadrant_zero:
+        iq_lo = max(-float(iq_arr[-1]), -i_max_pk_a)
+        iq_hi = 0.0
+    else:
+        iq_lo = max(float(iq_arr[0]), -i_max_pk_a)
+        iq_hi = min(float(iq_arr[-1]), 0.0)
+
+    def _eval_and_select(
+        id_vec: np.ndarray,
+        iq_vec: np.ndarray,
+    ) -> tuple[int, float, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, Literal["MTPA", "FW", "MTPV", "CURRENT_LIMITED"], bool]:
+        dd, qq = np.meshgrid(id_vec, iq_vec, indexing="ij")
+        if is_one_quadrant_zero and target_torque_nm < 0.0:
+            pts = np.column_stack([dd.ravel(), -qq.ravel()])
+            pd_v = interp_pd(pts).reshape(dd.shape)
+            pq_v = -interp_pq(pts).reshape(dd.shape)
+        else:
+            pts = np.column_stack([dd.ravel(), qq.ravel()])
+            pd_v = interp_pd(pts).reshape(dd.shape)
+            pq_v = interp_pq(pts).reshape(dd.shape)
+        i_m = np.hypot(dd, qq)
+        t_v = torque_k * (pd_v * qq - pq_v * dd)
+        vd_v = r_phase_ohm * dd - omega_e * pq_v
+        vq_v = r_phase_ohm * qq + omega_e * pd_v
+        v_r = np.hypot(vd_v, vq_v)
+
+        valid_mask = (i_m <= i_max_pk_a + 1e-9) & (v_r <= v_ph_avail_pk_v + 1e-9)
+        if target_torque_nm >= 0.0:
+            hit_mask = valid_mask & (t_v >= target_torque_nm - 1e-9)
+        else:
+            hit_mask = valid_mask & (t_v <= target_torque_nm + 1e-9)
+
+        if np.any(hit_mask):
+            idx_f = int(np.argmin(np.where(hit_mask, i_m, np.inf)))
+            reg: Literal["MTPA", "FW", "MTPV", "CURRENT_LIMITED"] = (
+                "FW" if float(v_r.ravel()[idx_f]) >= 0.90 * v_ph_avail_pk_v else "MTPA"
+            )
+            feas = True
+        elif np.any(valid_mask):
+            score = np.where(valid_mask, t_v if target_torque_nm >= 0.0 else -t_v, -np.inf)
+            idx_f = int(np.argmax(score))
+            reg = "MTPV" if float(i_m.ravel()[idx_f]) < 0.98 * i_max_pk_a else "CURRENT_LIMITED"
+            feas = False
+        else:
+            idx_f = int(np.argmin(v_r))
+            reg = "CURRENT_LIMITED"
+            feas = False
+        return (
+            idx_f,
+            float(dd.ravel()[idx_f]),
+            float(qq.ravel()[idx_f]),
+            pd_v,
+            pq_v,
+            t_v,
+            v_r,
+            dd,
+            qq,
+            reg,
+            feas,
+        )
+
+    id_cand = np.linspace(id_lo, id_hi, n_grid_search)
+    iq_cand = np.linspace(iq_lo, iq_hi, n_grid_search)
+    _, c_id, c_iq, _, _, _, _, _, _, _, _ = _eval_and_select(id_cand, iq_cand)
+
+    step_d = 3.0 * (id_hi - id_lo) / max(n_grid_search - 1, 1)
+    step_q = 3.0 * (iq_hi - iq_lo) / max(n_grid_search - 1, 1)
+    id_ref = np.linspace(max(id_lo, c_id - step_d), min(id_hi, c_id + step_d), 41)
+    iq_ref = np.linspace(max(iq_lo, c_iq - step_q), min(iq_hi, c_iq + step_q), 41)
+    idx_flat, best_i_d, best_i_q, pd_vals, pq_vals, t_vals, v_reqs, _, _, regime, feasible = _eval_and_select(
+        id_ref, iq_ref
+    )
+
+    return LutTrajectoryPoint(
+        i_d_pk_a=best_i_d,
+        i_q_pk_a=best_i_q,
+        psi_d_wb=float(pd_vals.ravel()[idx_flat]),
+        psi_q_wb=float(pq_vals.ravel()[idx_flat]),
+        torque_achieved_nm=float(t_vals.ravel()[idx_flat]),
+        v_ph_req_pk_v=float(v_reqs.ravel()[idx_flat]),
+        regime=regime,
+        feasible=feasible,
+    )
+
+
+def plan_multi_temp_flux_maps(
+    br_20c_t: float,
+    temp_coef_br_pct_per_k: float,
+    t_cold_c: float,
+    t_nom_c: float,
+    t_hot_c: float,
+    re_solve_threshold_pct: float = 5.0,
+) -> MultiTempLutPlan:
+    """Plan cold/nominal/hot flux-map LUT extraction across Br(T) thermal swing."""
+    if not (t_cold_c < t_nom_c < t_hot_c):
+        raise ValueError("Temperatures must satisfy t_cold_c < t_nom_c < t_hot_c.")
+    temps = (t_cold_c, t_nom_c, t_hot_c)
+    brs = tuple(br_20c_t * (1.0 + (temp_coef_br_pct_per_k / 100.0) * (t - 20.0)) for t in temps)
+    if min(brs) <= 0.0:
+        raise ValueError("Computed Br(T) must remain positive.")
+    span_pct = (max(brs) - min(brs)) / brs[1] * 100.0
+    return MultiTempLutPlan(
+        temps_c=temps,
+        br_by_temp_t=brs,
+        max_rel_br_span_pct=span_pct,
+        requires_multi_temp_fea_resolve=span_pct > re_solve_threshold_pct,
+    )

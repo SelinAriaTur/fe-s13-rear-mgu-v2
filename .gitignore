@@ -1,0 +1,42 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Python / Virtual Environments / Caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Editor / IDE / Local Tool State
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/
+
+# Temporary / Scratch / Logs
+*.tmp
+*.log
+
+# FEA Solver Scratch / Intermediate Outputs (keep final STEP/DXF deliverables trackable)
+*.msh
+*.pre
+*.res
+*.pos
+
+# Third-Party Supplier Datasheets & Technical Regulations (stay local on disk; never commit)
+docs/references/**/*.pdf
+
+# Local Confidential / Personal Context Staging
+confidential/
+context/

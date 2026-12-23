@@ -1,0 +1,13 @@
+heat_treatment,thickness_m,b_peak_t,frequency_hz,loss_w_kg
+magnetically_optimized,0.00035,1.5,50,3.0
+magnetically_optimized,0.00035,1.5,400,42.0
+magnetically_optimized,0.00035,1.5,1000,174.0
+magnetically_optimized,0.00035,2.0,50,5.0
+magnetically_optimized,0.00035,2.0,400,78.0
+magnetically_optimized,0.00035,2.0,1000,365.0
+mechanically_optimized,0.00035,1.5,50,4.5
+mechanically_optimized,0.00035,1.5,400,53.0
+mechanically_optimized,0.00035,1.5,1000,199.0
+mechanically_optimized,0.00035,2.0,50,7.7
+mechanically_optimized,0.00035,2.0,400,93.0
+mechanically_optimized,0.00035,2.0,1000,394.0

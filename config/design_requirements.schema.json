@@ -1,0 +1,519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.em-design-workflow/schemas/design_requirements.schema.json",
+  "title": "Radial-Flux PM Electric Machine Design Requirements Contract (SI Units, v2.3)",
+  "description": "Frozen machine-readable specification for radial-flux permanent magnet machines exported at Gate 3. All numeric values MUST be in raw SI units (m, kg, s, A, T, Pa, K/degC, W, Hz, Ohm*m).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_metadata",
+    "machine_topology",
+    "regulatory_envelope",
+    "duty_cycle_and_objectives",
+    "electrical_operating_limits",
+    "stator_steel",
+    "rotor_core_and_shaft",
+    "permanent_magnet",
+    "rotor_sleeve",
+    "winding_and_cooling",
+    "demagnetization_fault_cases",
+    "open_parameters_for_sweep"
+  ],
+  "properties": {
+    "project_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_name", "version", "schema_version", "status", "timestamp_utc"],
+      "properties": {
+        "project_name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "schema_version": { "type": "string", "const": "2.3" },
+        "status": { "type": "string", "enum": ["EXAMPLE", "DRAFT", "FROZEN_BASE", "DESIGN_FREEZE"] },
+        "timestamp_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "library_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional pointer to upstream EM-Design-Workflow commit SHA and library_lock.json path.",
+      "properties": {
+        "upstream_repo": { "type": "string", "minLength": 1 },
+        "upstream_commit_sha": { "type": "string", "minLength": 1 },
+        "library_lock_file": { "type": "string", "minLength": 1 }
+      }
+    },
+    "machine_topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Strictly radial-flux permanent magnet machine architecture.",
+      "required": ["flux_direction", "rotor_type", "winding_type"],
+      "properties": {
+        "flux_direction": {
+          "type": "string",
+          "enum": ["radial_inner_rotor", "radial_outer_rotor"]
+        },
+        "rotor_type": {
+          "type": "string",
+          "enum": ["spm_halbach", "spm_radial", "ipm_v", "ipm_delta", "ipm_flat"]
+        },
+        "winding_type": {
+          "type": "string",
+          "enum": ["distributed", "fractional_slot_concentrated"]
+        },
+        "axial_skew_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of discrete axial rotor step-skew slices (1 = unskewed; typical 3-5 for stepped skew)."
+        },
+        "total_skew_angle_mech_deg": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total mechanical step-skew span across rotor slices in degrees (0.0 when axial_skew_steps == 1)."
+        }
+      }
+    },
+    "regulatory_envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_outer_diameter_m",
+        "stator_housing_radial_thickness_m",
+        "max_axial_length_m",
+        "max_active_mass_kg",
+        "base_speed_rpm",
+        "max_operating_speed_rpm",
+        "overspeed_factor",
+        "t_ambient_min_c",
+        "min_steel_lamination_thickness_m",
+        "mechanical_airgap_min_m",
+        "banned_materials"
+      ],
+      "properties": {
+        "max_outer_diameter_m": { "type": "number", "exclusiveMinimum": 0 },
+        "stator_housing_radial_thickness_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Radial allowance for cooling jacket / housing wall separating package OD from active core OD."
+        },
+        "max_axial_length_m": { "type": "number", "exclusiveMinimum": 0 },
+        "max_active_mass_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "base_speed_rpm": { "type": "number", "exclusiveMinimum": 0 },
+        "max_operating_speed_rpm": { "type": "number", "exclusiveMinimum": 0 },
+        "overspeed_factor": { "type": "number", "minimum": 1.0 },
+        "t_ambient_min_c": {
+          "type": "number",
+          "description": "Minimum cold-soak temperature in degC for sleeve lift-off and cold UCG back-EMF checks."
+        },
+        "t_ambient_max_c": {
+          "type": ["number", "null"],
+          "description": "Optional maximum hot exterior ambient air temperature in degC surrounding the housing (e.g., 85-105 degC in traction e-axle bays); when omitted/null, LPTN exterior ambient convection falls back to coolant_inlet_temp_c."
+        },
+        "min_steel_lamination_thickness_m": { "type": "number", "exclusiveMinimum": 0 },
+        "mechanical_airgap_min_m": { "type": "number", "exclusiveMinimum": 0 },
+        "non_active_axial_allowance_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Axial allowance for end-bells, bearings, seals, position sensor, and balancing rings."
+        },
+        "operating_altitude_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Maximum operating altitude in meters for Paschen-law PDIV derating."
+        },
+        "banned_materials": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "duty_cycle_and_objectives": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "continuous_active_power_w",
+        "peak_regen_power_w",
+        "peak_pulse_duration_s",
+        "operating_points",
+        "mass_equivalence_kg_per_kw_loss",
+        "housing_mass_overhead_ratio"
+      ],
+      "properties": {
+        "continuous_active_power_w": { "type": "number", "exclusiveMinimum": 0 },
+        "peak_regen_power_w": { "type": "number", "exclusiveMinimum": 0 },
+        "peak_pulse_duration_s": { "type": "number", "exclusiveMinimum": 0 },
+        "operating_points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["point_id", "speed_rpm", "torque_nm", "weight", "mode"],
+            "properties": {
+              "point_id": { "type": "string", "minLength": 1 },
+              "speed_rpm": { "type": "number", "exclusiveMinimum": 0 },
+              "torque_nm": { "type": "number" },
+              "weight": { "type": "number", "exclusiveMinimum": 0 },
+              "mode": { "type": "string", "enum": ["drive", "regen"] }
+            }
+          }
+        },
+        "mass_equivalence_kg_per_kw_loss": { "type": "number", "minimum": 0 },
+        "housing_mass_overhead_ratio": { "type": "number", "minimum": 0 }
+      }
+    },
+    "electrical_operating_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v_dc_bus_nominal_v",
+        "v_dc_bus_max_v",
+        "v_dc_bus_min_v",
+        "i_phase_max_arms",
+        "i_phase_cont_arms",
+        "f_switching_pwm_hz",
+        "inverter_modulation_index_max",
+        "min_pwm_to_fund_ratio",
+        "ucg_safe_state",
+        "pdiv_min_v_pk",
+        "peak_active_power_w",
+        "num_phases",
+        "winding_set_shift_deg"
+      ],
+      "properties": {
+        "v_dc_bus_nominal_v": { "type": "number", "exclusiveMinimum": 0 },
+        "v_dc_bus_max_v": { "type": "number", "exclusiveMinimum": 0 },
+        "v_dc_bus_min_v": { "type": "number", "exclusiveMinimum": 0 },
+        "i_phase_max_arms": { "type": "number", "exclusiveMinimum": 0 },
+        "i_phase_cont_arms": { "type": "number", "exclusiveMinimum": 0 },
+        "f_switching_pwm_hz": { "type": "number", "exclusiveMinimum": 0 },
+        "inverter_modulation_index_max": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1.103,
+          "description": "SVPWM-normalized modulation index: V_ph_pk = m_i * V_dc / sqrt(3), V_ll_pk = m_i * V_dc (linear SVPWM max = 1.0, six-step ceiling = 2*sqrt(3)/pi ~ 1.1027)."
+        },
+        "min_pwm_to_fund_ratio": { "type": "number", "minimum": 6.0 },
+        "ucg_safe_state": { "type": "string", "enum": ["active_short_circuit", "active_open_circuit"] },
+        "pdiv_min_v_pk": { "type": "number", "exclusiveMinimum": 0 },
+        "peak_active_power_w": { "type": "number", "exclusiveMinimum": 0 },
+        "num_phases": { "type": "integer", "enum": [3, 6] },
+        "winding_set_shift_deg": { "type": "number", "minimum": 0 },
+        "max_voltage_overshoot_factor": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 2.5,
+          "description": "SiC PWM cable-reflection voltage overshoot multiplier on v_dc_bus_max_v for IEC 60034-18-41 PDIV checks (typical 1.4-2.0)."
+        },
+        "min_power_factor_rated": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "description": "Optional minimum electrical power factor floor at rated continuous operating point."
+        },
+        "inverter_loss_model": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "Optional simplified SiC/IGBT loss parameters for combined MGU + MCU efficiency optimization.",
+          "required": ["r_ds_on_ohm", "e_sw_total_j_at_ref", "v_ref_v", "i_ref_a"],
+          "properties": {
+            "r_ds_on_ohm": { "type": "number", "exclusiveMinimum": 0 },
+            "e_sw_total_j_at_ref": { "type": "number", "minimum": 0 },
+            "v_ref_v": { "type": "number", "exclusiveMinimum": 0 },
+            "i_ref_a": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "stator_steel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grade_name",
+        "lamination_thickness_m",
+        "stacking_factor_kst",
+        "mass_density_kg_m3",
+        "b_saturation_knee_t",
+        "reference_core_loss",
+        "core_loss_build_factor"
+      ],
+      "properties": {
+        "catalog_id": { "type": ["string", "null"] },
+        "grade_name": { "type": "string", "minLength": 1 },
+        "lamination_thickness_m": { "type": "number", "exclusiveMinimum": 0 },
+        "stacking_factor_kst": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.0 },
+        "mass_density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "electrical_resistivity_ohm_m": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Electrical resistivity of lamination steel in Ohm*m for physical classical eddy coefficient kc anchoring."
+        },
+        "b_saturation_knee_t": { "type": "number", "exclusiveMinimum": 0 },
+        "reference_core_loss": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["b_peak_t", "frequency_hz", "loss_w_kg"],
+          "properties": {
+            "b_peak_t": { "type": "number", "exclusiveMinimum": 0 },
+            "frequency_hz": { "type": "number", "exclusiveMinimum": 0 },
+            "loss_w_kg": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "core_loss_build_factor": { "type": "number", "minimum": 1.0 }
+      }
+    },
+    "rotor_core_and_shaft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "core_material_name",
+        "is_magnetic",
+        "mass_density_kg_m3",
+        "yield_strength_pa",
+        "youngs_modulus_pa",
+        "cte_per_k",
+        "shaft_material_name",
+        "shaft_youngs_modulus_pa",
+        "shaft_yield_strength_pa",
+        "shaft_inner_diameter_m",
+        "shaft_outer_diameter_min_m"
+      ],
+      "properties": {
+        "catalog_id": { "type": ["string", "null"] },
+        "core_material_name": { "type": "string", "minLength": 1 },
+        "is_magnetic": { "type": "boolean" },
+        "mass_density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "yield_strength_pa": { "type": "number", "exclusiveMinimum": 0 },
+        "youngs_modulus_pa": { "type": "number", "exclusiveMinimum": 0 },
+        "cte_per_k": { "type": "number" },
+        "shaft_material_name": { "type": "string", "minLength": 1 },
+        "shaft_youngs_modulus_pa": { "type": "number", "exclusiveMinimum": 0 },
+        "shaft_yield_strength_pa": { "type": "number", "exclusiveMinimum": 0 },
+        "shaft_inner_diameter_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Hollow cooling-bore ID in meters (0.0 for solid shaft)."
+        },
+        "shaft_outer_diameter_min_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Minimum shaft OD in meters for torsional shear and N_cr1 critical-speed checks."
+        },
+        "bearing_span_m": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Center-to-center axial span between rotor bearings in meters."
+        },
+        "bearing_radial_stiffness_n_m": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Effective radial stiffness per bearing in N/m for bearing-compliant N_cr1."
+        },
+        "housing_material_name": { "type": ["string", "null"], "minLength": 1 },
+        "housing_cte_per_k": { "type": ["number", "null"] },
+        "housing_yield_strength_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "shaft_ultimate_strength_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "shaft_mass_density_kg_m3": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Explicit shaft material density in kg/m^3 for BOM mass rollup (eliminates alloy-name lookup)."
+        },
+        "overhang_length_m": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Rotor cantilever overhang axial moment arm in meters (when mounted cantilevered)."
+        },
+        "bearing_min_l10h_hours": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Minimum required bearing ISO 281 L10h fatigue life in hours for Gate 7 sign-off."
+        },
+        "sc_mech_safety_factor_min": {
+          "type": ["number", "null"],
+          "minimum": 1.0,
+          "description": "Minimum required mechanical safety factor under peak short-circuit torque T_sc_pk for Gate 7 sign-off."
+        }
+      }
+    },
+    "permanent_magnet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grade_name",
+        "mass_density_kg_m3",
+        "remanence_br_20c_t",
+        "coercivity_hcj_20c_a_m",
+        "t_magnet_max_c",
+        "remanence_br_tmax_t",
+        "coercivity_hcj_tmax_a_m",
+        "temp_coef_br_pct_per_k",
+        "temp_coef_hcj_pct_per_k",
+        "electrical_resistivity_ohm_m",
+        "max_continuous_temp_c"
+      ],
+      "properties": {
+        "catalog_id": { "type": ["string", "null"] },
+        "grade_name": { "type": "string", "minLength": 1 },
+        "mass_density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "remanence_br_20c_t": { "type": "number", "exclusiveMinimum": 0 },
+        "coercivity_hcj_20c_a_m": { "type": "number", "exclusiveMinimum": 0 },
+        "t_magnet_max_c": { "type": "number" },
+        "remanence_br_tmax_t": { "type": "number", "exclusiveMinimum": 0 },
+        "coercivity_hcj_tmax_a_m": { "type": "number", "exclusiveMinimum": 0 },
+        "knee_field_hk_tmax_a_m": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Demagnetization knee field H_k / IEC H_D5 magnitude in A/m at t_magnet_max_c (must be <= HcJ at T_max)."
+        },
+        "recoil_permeability_mu_r": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 1.3,
+          "description": "Relative linear recoil permeability mu_r for FEA permanent magnet modeling (typically 1.03-1.08)."
+        },
+        "temp_coef_br_pct_per_k": { "type": "number" },
+        "temp_coef_hcj_pct_per_k": { "type": "number" },
+        "electrical_resistivity_ohm_m": { "type": "number", "exclusiveMinimum": 0 },
+        "max_continuous_temp_c": { "type": "number" },
+        "axial_segment_length_m": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "youngs_modulus_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "cte_parallel_per_k": { "type": ["number", "null"] },
+        "cte_perp_per_k": { "type": ["number", "null"] },
+        "compressive_strength_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "flexural_strength_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+      }
+    },
+    "rotor_sleeve": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "Required ONLY when flux_direction == 'radial_inner_rotor' and rotor_type starts with 'spm_'; null for ipm_* and radial_outer_rotor.",
+      "required": [
+        "material_type",
+        "mass_density_kg_m3",
+        "allowable_hoop_stress_pa",
+        "youngs_modulus_hoop_pa",
+        "cte_hoop_per_k",
+        "max_operating_temp_c",
+        "safety_factor_min",
+        "radial_thickness_m"
+      ],
+      "properties": {
+        "catalog_id": { "type": ["string", "null"] },
+        "material_type": { "type": "string", "minLength": 1 },
+        "mass_density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "allowable_hoop_stress_pa": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Composite laminate / finished sleeve allowable hoop stress in Pa (NEVER raw bare fiber tensile strength)."
+        },
+        "youngs_modulus_hoop_pa": { "type": "number", "exclusiveMinimum": 0 },
+        "cte_hoop_per_k": { "type": "number" },
+        "max_operating_temp_c": { "type": "number" },
+        "safety_factor_min": { "type": "number", "minimum": 1.2 },
+        "radial_thickness_m": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "youngs_modulus_radial_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "cte_radial_per_k": { "type": ["number", "null"] },
+        "allowable_radial_tensile_stress_pa": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "electrical_resistivity_hoop_ohm_m": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "cure_temp_c": {
+          "type": ["number", "null"],
+          "description": "Composite sleeve cure temperature in degC for residual interlaminar stress evaluation."
+        }
+      }
+    },
+    "winding_and_cooling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conductor_type",
+        "winding_connection",
+        "parallel_paths_max",
+        "strand_or_bar_height_m",
+        "slot_liner_thickness_m",
+        "phase_separator_thickness_m",
+        "wedge_height_m",
+        "packing_efficiency_max",
+        "end_winding_overhang_est_m",
+        "cooling_method",
+        "coolant_type",
+        "coolant_inlet_temp_c",
+        "insulation_temp_class_c",
+        "max_winding_hotspot_c",
+        "max_current_density_a_m2"
+      ],
+      "properties": {
+        "conductor_type": { "type": "string", "enum": ["compacted_litz", "hairpin", "stranded"] },
+        "winding_connection": { "type": "string", "enum": ["star_isolated", "star_grounded", "delta"] },
+        "parallel_paths_max": { "type": ["integer", "null"], "minimum": 1 },
+        "strand_or_bar_height_m": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "slot_liner_thickness_m": { "type": "number", "minimum": 0 },
+        "phase_separator_thickness_m": { "type": "number", "minimum": 0 },
+        "wedge_height_m": { "type": "number", "minimum": 0 },
+        "packing_efficiency_max": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.0 },
+        "end_winding_overhang_est_m": { "type": "number", "minimum": 0 },
+        "cooling_method": { "type": "string", "minLength": 1 },
+        "coolant_type": { "type": "string", "minLength": 1 },
+        "coolant_inlet_temp_c": { "type": "number" },
+        "insulation_temp_class_c": { "type": "number", "exclusiveMinimum": 0 },
+        "max_winding_hotspot_c": { "type": "number", "exclusiveMinimum": 0 },
+        "max_current_density_a_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Continuous bare-copper RMS current density ceiling J_cu,cont in A/m^2."
+        },
+        "max_peak_current_density_a_m2": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Optional peak transient bare-copper RMS current density ceiling in A/m^2 (must be >= max_current_density_a_m2 when set)."
+        },
+        "in_slot_cooling_area_fraction": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.5,
+          "description": "Fraction of usable slot window reserved for direct in-slot cooling channels (0.0 for jacket/end-winding cooling)."
+        },
+        "stator_bore_sleeve_thickness_m": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.005,
+          "description": "Non-magnetic stator-bore oil containment sleeve thickness in meters (0.0 when air gap is unsealed)."
+        },
+        "coolant_flow_rate_m3_s": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "coolant_specific_heat_j_kgk": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "coolant_density_kg_m3": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "max_bearing_temp_c": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "max_adhesive_tg_c": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "coolant_max_bulk_temp_c": { "type": ["number", "null"] },
+        "coolant_max_wall_film_temp_c": { "type": ["number", "null"] },
+        "coils_per_slot_layers": {
+          "type": ["integer", "null"],
+          "enum": [1, 2, null],
+          "description": "Number of distinct coil sides per slot (1 = single-layer, 2 = double-layer)."
+        }
+      }
+    },
+    "demagnetization_fault_cases": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_id", "current_source", "i_d_pk_a", "i_q_pk_a", "rotor_temp_c", "stator_temp_c"],
+        "properties": {
+          "case_id": { "type": "string", "minLength": 1 },
+          "current_source": { "type": "string", "enum": ["fixed_vector", "solve_transient_ode"] },
+          "i_d_pk_a": {
+            "type": ["number", "null"],
+            "description": "Amplitude-invariant Park d-axis peak phase current in A: sqrt(i_d_pk^2 + i_q_pk^2) = sqrt(2) * I_phase_rms."
+          },
+          "i_q_pk_a": {
+            "type": ["number", "null"],
+            "description": "Amplitude-invariant Park q-axis peak phase current in A: T_e = (m/2) * p * (psi_d * i_q_pk - psi_q * i_d_pk)."
+          },
+          "rotor_temp_c": { "type": "number" },
+          "stator_temp_c": { "type": "number" }
+        }
+      }
+    },
+    "open_parameters_for_sweep": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

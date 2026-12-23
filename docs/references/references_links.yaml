@@ -1,0 +1,388 @@
+# Downstream reference PDF provenance manifest for this project.
+#
+# Third-party PDFs under docs/references/ stay local on disk (gitignored via
+# `docs/references/**/*.pdf`), while folders (.gitkeep), assumption specs, and
+# this YAML manifest are Git-tracked. Update this file whenever a PDF is added,
+# replaced, or moved (including to docs/references/rejected/).
+#
+# Entry template:
+# - path: docs/references/regulations/<Issuer>_<Standard-ID>_<Edition>.pdf
+#   title: <Document title or product name>
+#   issuer: <Issuing body or supplier name>   # `supplier` is also accepted
+#   url: https://<official-domain>/...        # or null if licensed / on request
+#   access: public_direct                     # public_direct | public_page | registration | on_request | licensed | proprietary | unknown
+#   retrieved_on: "YYYY-MM-DD"                # file mtime date (or fetch date), or null if not yet downloaded
+#   revision: null                            # edition / revision / provenance note (or null)
+#   sha256: <64-char lowercase hex sha256>    # or null if not yet downloaded
+
+- path: docs/references/datasheets/AKSteel_17-4PH_Bulletin.pdf
+  title: ARMCO 17-4 PH Stainless Steel Product Data Bulletin
+  issuer: AK Steel (Cleveland-Cliffs)
+  url: https://www.aksteel.nl/files/downloads/clf_datasheet_armco_17-4_ph_pdb_euro_102022_89.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 76f2f2bf15daf3f4c9a3d8a3b3d2037d338e0d0b51edfe87d6fae2ddc8e8be1f
+- path: docs/references/datasheets/Aperam_AFK-502R_CoFe.pdf
+  title: IMPHY AFK 502R
+  issuer: Aperam Alloys Imphy
+  url: https://www.aperam.com/sites/default/files/documents/IMPHY%20AFK%20502R%20APRIL%202025%20EN%201.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 01c164aee8cc1aa1b1ad9c782883b4468614209453c0493b1d97fde4dcce2741
+- path: docs/references/datasheets/Arnold_N42EH_NdFeB.pdf
+  title: N42EH Sintered NdFeB
+  issuer: Arnold Magnetic Technologies
+  url: https://www.arnoldmagnetics.com/wp-content/uploads/2017/11/N42EH-151021.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: a93b5a6479f88095d65d826980237e8a7fff75e3de608705ea8041773f863071
+- path: docs/references/datasheets/Arnold_NdFeB-Standard-Grades.pdf
+  title: Sintered NdFeB Standard Grades Catalog (Rev. 151021)
+  issuer: Arnold Magnetic Technologies
+  url: https://www.arnoldmagnetics.com/wp-content/uploads/2017/10/Catalog-151021.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 9e4ca93492b7bb43b175dcdf681d7c541f952ed1667eaec86cdd20aeef47c202
+- path: docs/references/datasheets/Arnold_RECOMA-35E_Sm2Co17.pdf
+  title: RECOMA 35E (Sm2Co17)
+  issuer: Arnold Magnetic Technologies
+  url: https://www.arnoldmagnetics.com/wp-content/uploads/2017/10/Recoma-35E-160205-final.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: a9c5fcdba5574d1e8bb7fab656fb14fe278e1a75f2eda9f7d75e716b44456151
+- path: docs/references/datasheets/Castrol_ON-Immersion-DC15_TDS.pdf
+  title: Castrol ON Immersion Cooling Fluid DC 15
+  issuer: Castrol
+  url: https://www.castrol.com/content/dam/castrol/country-sites-new/en_gb/united-kingdom/home/documents/products/castrol-on-immersion-cooling-fluid-dc-15-product-data.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 03868b7b04d8c05ced1f33441c1f6df863e4690b8848973fc4400c9005b145f9
+- path: docs/references/datasheets/Clariant_Antifrogen-N_TDS.pdf
+  title: Antifrogen N
+  issuer: Clariant
+  url: https://www.clariant.com/en/products/antifrogen-n-1
+  access: registration
+  retrieved_on: '2026-12-16'
+  revision: TDS download on clariant.com requires login (/Login/is4login)
+  sha256: 76d08fa45cbdae3b5d1f667144c81ac2539cfc6ffc26b5620ee0328a5bcd873f
+- path: docs/references/datasheets/Dow_DOWTHERM-SR1_Engineering-Guide.pdf
+  title: DOWTHERM SR-1 Engineering & Operating Guide (Form No. 180-1190-0901)
+  issuer: Dow Chemical
+  url: https://www.dow.com/en-us/pdp.dowtherm-sr-1-heat-transfer-fluid-no-dye.44065z.html
+  access: public_page
+  retrieved_on: '2026-12-16'
+  revision: 2001 Engineering & Operating Guide not directly linked as a static PDF
+    on dow.com
+  sha256: f7be13de1ac3ea10fa2b9375bb01f89eb18cbfc5fc2c2f58a12d0cbff8137f13
+- path: docs/references/datasheets/DuPont_Kapton-CR_TDS.pdf
+  title: Kapton CR (Corona-Resistant Polyimide)
+  issuer: DuPont (now Qnity Electronics)
+  url: https://www.qnityelectronics.com/products/kapton-crc-polyimide-film
+  access: public_page
+  retrieved_on: '2026-12-16'
+  revision: Online successor Kapton 100CRC TDS differs from local 1996 DuPont Kapton
+    CR PDF; Catalog properties and digitized CSVs (if any) follow the local revision.
+  sha256: ea914ab208c0ff660b16e2f1f5ddab579306dd6101889e7d371d2c910f7c2a63
+- path: docs/references/datasheets/DuPont_Nomex-410_TDS.pdf
+  title: Nomex Type 410
+  issuer: DuPont (now Arclin)
+  url: https://www.arclin.com/products/400-series-nomex-410/
+  access: public_page
+  retrieved_on: '2026-12-16'
+  revision: dupont.com redirects to arclin.com; no direct supplier PDF for the 2003
+    TDS verified
+  sha256: 86904da6bc49c6b50f12ef948de62ddb7ca651282b1adebeb87ef7252d1536b4
+- path: docs/references/datasheets/EEC_Sm2Co17_Datasheet.pdf
+  title: Temperature-Compensated SmCo (EEC 2:17-TC22 / TC16)
+  issuer: Electron Energy Corporation (EEC)
+  url: https://www.electronenergy.com/hubfs/Electronenergy_December2018/Docs/EEC-SmCo-TC-Material-Sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 83e7560f8424d99832356f04fbf51c51c3b62f83b342ce70a058769185c018cb
+- path: docs/references/datasheets/ELANTAS_Elan-tron-4539_TDS.pdf
+  title: Elan-tron MC 4539 / W 4539 (Epoxylite EIP 4539)
+  issuer: ELANTAS
+  url: https://www.elantas.com/en-eu/solutions/product-groups/materials-for-low-voltage/
+  access: on_request
+  retrieved_on: '2026-12-16'
+  revision: TDS requested via ELANTAS product portal
+  sha256: 420f56684db3fd164dd68187169187c1a7ca509a5354b3e8a45fa455d5840f0c
+- path: docs/references/datasheets/ELANTAS_Epoxylite-4260_TDS.pdf
+  title: Elan-tron MC 4260 / W 4260 (Epoxylite EIP 4260)
+  issuer: ELANTAS
+  url: https://www.elantas.com/en-eu/solutions/product-groups/materials-for-low-voltage/
+  access: on_request
+  retrieved_on: '2026-12-16'
+  revision: TDS requested via ELANTAS product portal
+  sha256: 02d11ed70238e304604632ce925ed0ef43dd7a359bcbe698b85b73d572b7a3e3
+- path: docs/references/datasheets/Elektrisola_HF-Litz-Wire-Catalog.pdf
+  title: High-Frequency Litz Wire Catalog
+  issuer: Elektrisola
+  url: https://www.elektrisola.com/Download/LitzWire_eng.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: b3cbf123597fea803d5d7b8fef38e4f5fafe30786e8c31337cc65e94f92c34ed
+- path: docs/references/datasheets/Elektrisola_Profiled-Litz-Wire-Types.pdf
+  title: Profiled & Compacted Litz Wire Types
+  issuer: Elektrisola
+  url: https://www.elektrisola.com/Attachments/LitzWire%20Info/Litz%20Wire%20Types.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 3b5270e282c73f1094d8759d71e85ec983e4c9f6a08f94b3ff2befc681526dbe
+- path: docs/references/datasheets/Essex_HVWW_PEEK-Winding-Wire_TDS.pdf
+  title: HVWW (PAI + Extruded PEEK Winding Wire)
+  issuer: Essex Solutions
+  url: https://assets.essexsolutions.com/6a1f0ec370761ad8ed6c1986/6a6a17638a5572db02ffeac0_essex-solutions-hvww-datasheet-en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Linked from https://www.essexsolutions.com/products/high-voltage-winding-wire-hvww
+  sha256: 47e7edbf8aac2f10bb8f958500800af490107e5c147e6114e88c0da6441e02d3
+- path: docs/references/datasheets/Henkel_Loctite-EA-9497_TDS.pdf
+  title: LOCTITE EA 9497 (Hysol 9497)
+  issuer: Henkel
+  url: https://datasheets.tdx.henkel.com/LOCTITE-EA-9497-en_GL.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Online English/French TDS revisions on datasheets.tdx.henkel.com supersede
+    local Oct 2014 French PDF; Catalog properties and digitized CSVs (if any) follow
+    the local revision.
+  sha256: cb95425ae4da48024ab192b8bf398da13d04b130056cde1c034d1601e085e19b
+- path: docs/references/datasheets/Hexcel_HexTow-IM7_CFRP.pdf
+  title: HexTow IM7 (5000 / 6K & 12K)
+  issuer: Hexcel
+  url: https://www.hexcel.com/products/carbon-fiber/#datasheets
+  access: public_page
+  retrieved_on: '2026-12-16'
+  revision: Local file is a 3rd-party LookPolymers summary sheet, not Hexcel's official
+    PDF
+  sha256: e8f9f6d59dcccf47f5a8c64ba77b93aa75fd3cac3374d86180c0bafbdecf2c15
+- path: docs/references/datasheets/Huntsman_Araldite-2014-2_TDS.pdf
+  title: Araldite 2014-2
+  issuer: Huntsman Advanced Materials
+  url: https://products.huntsman.com/products/araldite-2014-2-a-b
+  access: registration
+  retrieved_on: '2026-12-16'
+  revision: TDS requires portal lookup/registration on products.huntsman.com
+  sha256: b122a16803345bd6d54cbf3c4993f8fd208c53f6c80a220dfe4c6856bb70e631
+- path: docs/references/datasheets/Infineon_FF2MR12KM1H_1200V-CoolSiC-HalfBridge.pdf
+  title: FF2MR12KM1H (1200 V 420 A CoolSiC Half-Bridge)
+  issuer: Infineon Technologies
+  url: https://www.infineon.com/assets/row/public/documents/24/49/infineon-ff2mr12km1h-datasheet-en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 3f41a0222a42f377a5cc05f7664ddf8099573b9eab864d070755458694ef9e7f
+- path: docs/references/datasheets/Infineon_FS03MR12A6MA1B_1200V-HybridPACK-CoolSiC.pdf
+  title: FS03MR12A6MA1B (1200 V 400 A HybridPACK Drive CoolSiC)
+  issuer: Infineon Technologies
+  url: https://www.infineon.com/assets/row/public/documents/10/49/infineon-fs03mr12a6ma1b-datasheet-en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 3f071cc69e2bdd8c358c5dec31a4fda8f6e17e7a763dc5b1ee522e826c10a611
+- path: docs/references/datasheets/JFE_Electrical-Steel-Sheets_Catalog.pdf
+  title: Electrical Steel Sheets Catalog (Cat.No.F1E-001)
+  issuer: JFE Steel
+  url: https://www.jfe-steel.co.jp/en/products/electrical/catalog/f1e-001.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 1ce54be7994395e1ea33b3934294277b49c08afa08daa2b7aca1b21a01b8db2b
+- path: docs/references/datasheets/JFE_Super-Core_JNEX-JNHF_Catalog.pdf
+  title: Super Core Catalog (Cat.No.F1E-002)
+  issuer: JFE Steel
+  url: https://www.jfe-steel.co.jp/en/products/electrical/catalog/f1e-002.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: a1c02b5911c007a3f2ee49bbf319659da8e8a2c168abb1ac867b265bec6dea7a
+- path: docs/references/datasheets/JFE_Super-Core_Magnetic-Curves.pdf
+  title: Super Core Magnetic Property Curves (Cat.No.F2E-001)
+  issuer: JFE Steel
+  url: https://www.jfe-steel.co.jp/en/products/electrical/catalog/f2e-001.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 90609786fd8ee73d055e0ba24f198a98993b29bb35789ea6834557c76725f6bf
+- path: docs/references/datasheets/Pack_RUPALIT-Safety-Profile_Datasheet.pdf
+  title: RUPALIT Safety / RUPALIT Safety Profile
+  issuer: Rudolf Pack GmbH & Co. KG (Pack LitzWire)
+  url: https://www.packlitzwire.com/fileadmin/user_upload/PDFs/Produktdatenblaetter_EN/PACK_LitzWire_Product_Datasheet_RUPALIT__Safety_a_Safety-Profile-high-frequency_litz_wire_e_26_05_05.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 5b4831efb1956481ca16fcda787f955c3d5fb386c99ea85b4198b6e6949e5f9e
+- path: docs/references/datasheets/SKF_Hybrid-Bearings_Catalog.pdf
+  title: Hybrid Bearings (Ch. 21 extract, SKF Rolling Bearings Catalog)
+  issuer: SKF
+  url: https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Online PDF is the full 23 MB Rolling Bearings Catalog; local file is the
+    9-page Ch. 21 extract; Catalog properties and digitized CSVs (if any) follow the
+    local revision.
+  sha256: 3ab1c8db4bffc3bc79bb145f47f0c60a637df6d8de5993208f331f8ec3e90999
+- path: docs/references/datasheets/Sandmeyer_17-4PH_Stainless_TDS.pdf
+  title: Alloy 17-4PH (UNS S17400 / Type 630)
+  issuer: Sandmeyer Steel
+  url: https://www.sandmeyersteel.com/wp-content/uploads/17-4PH-Spec-Sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 3f6cd24352281d8da67cbc36d052ed05a893bda2e59067728d56dc9856b4a020
+- path: docs/references/datasheets/Shell_MIDEL-7131_TDS.pdf
+  title: Shell MIDEL 7131 (v 2.0)
+  issuer: Shell / MIDEL
+  url: https://www.shell-livedocs.com/data/published/en-AU/14e3d9a6-dfca-466f-9cd5-2598b72fbd61.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Published on shell-livedocs.com (Viva Energy Australia / Shell licensee)
+  sha256: 6f7132668ed6833528a6fd3da2b53c3cf581b7c4f06b888200a375ec7dd25007
+- path: docs/references/datasheets/Smiths_Aluminium-6061_TDS.pdf
+  title: 6061-T6 Aluminium Alloy
+  issuer: Smiths Metal Centres
+  url: https://www.smithmetal.com/pdf/aluminium/6xxx/6061.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 4ad0f68ef6ec9db81d261b04da5a59199157f684d06388930fc3c390c11cd0a0
+- path: docs/references/datasheets/Smiths_Aluminium-7075_TDS.pdf
+  title: 7075 Aluminium Alloy
+  issuer: Smiths Metal Centres
+  url: https://www.smithmetal.com/pdf/aluminium/7xxx/7075.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 24a21536a9165093db8f52a5fcf32ab483b5ecb72928c78aab2dd8d8e47c27fa
+- path: docs/references/datasheets/SpecialMetals_Inconel-718_TDS.pdf
+  title: Alloy 718 (Inconel 718 / UNS N07718, Bulletin 1718USe)
+  issuer: Rolled Alloys (Special Metals / Rolled Alloys)
+  url: https://www.rolledalloys.com/wp-content/uploads/2022/07/718_ams-5663-nickel-data-sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Local PDF is Rolled Alloys Bulletin 1718USe
+  sha256: 55b80fd99e4b27d19369cb5768ecc6fcdcb24d8df8df33749f805d6e016f7c90
+- path: docs/references/datasheets/TataSteel_Hi-Lite-NO10-1270N_010mm.pdf
+  title: Hi-Lite NO10-1270N (0.10 mm)
+  issuer: Tata Steel / Surahammars Bruk (Hi-Lite)
+  url: https://www.tatasteeluk.com/sites/default/files/pimcore_doc/tata-steel-hi-lite-electrical-steel-no10-1270n-datasheet-en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Google-indexed public PDF; automated curl received HTTP 403 WAF so online
+    hash unverified (also see https://hi-lite.se/hi-lite-techs/)
+  sha256: 7194dc777f2daddb47bd785bb97480b6d440d60b5ba36152549803bd58e2895e
+- path: docs/references/datasheets/TataSteel_Hi-Lite-NO20-1350N_020mm.pdf
+  title: Hi-Lite NO20-1350N (0.20 mm)
+  issuer: Tata Steel / Surahammars Bruk (Hi-Lite)
+  url: https://www.tatasteeluk.com/sites/default/files/pimcore_doc/tata-steel-hi-lite-electrical-steel-no20-1350n-datasheet-en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: Google-indexed public PDF; automated curl received HTTP 403 WAF so online
+    hash unverified (also see https://hi-lite.se/hi-lite-techs/)
+  sha256: 0578bc13d9a96551ebf322fe3389a7baa222388cfb8cbec2daf9a97d0d0d7473
+- path: docs/references/datasheets/Thyssenkrupp_powercore-NO_Catalog.pdf
+  title: powercore Non-Oriented Electrical Steel Product Range
+  issuer: thyssenkrupp Steel
+  url: https://www.thyssenkrupp-steel.com/media/content_1/publikationen/lieferprogramme/thyssenkrupp_product-range_no-electrical-steel_powercore_steel_en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 1900b9e9224d3116f452499d6e0df96816061fb4fef6d6b01a6cfef7707ad653
+- path: docs/references/datasheets/Thyssenkrupp_powercore-Traction-020-130Y320.pdf
+  title: powercore traction 020-130Y320
+  issuer: thyssenkrupp Steel
+  url: https://www.thyssenkrupp-steel.com/media/content_1/publikationen/produktinformationen/powercore_no/thyssenkrupp_powercore_020-130y320_product_information_steel_en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 109e7dd56097cf6223cc95f35959dccde7a022920d6d746ce14357b2c9eb26ef
+- path: docs/references/datasheets/Toray_TORAYCA-T1000G_CFRP.pdf
+  title: TORAYCA T1000G
+  issuer: Toray Composite Materials America
+  url: https://www.toraycma.com/wp-content/uploads/T1000G-Data-Sheet_02.16.2024.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: US EAR export-control notice printed on datasheet
+  sha256: 808a8a27de3af6bf05c7088106ee27d17cf989d36f07ac0671e618161fe28214
+- path: docs/references/datasheets/Toray_TORAYCA-T1100G_CFRP.pdf
+  title: TORAYCA T1100G
+  issuer: Toray Composite Materials America
+  url: https://www.toraycma.com/wp-content/uploads/T1100G-Data-Sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: US EAR export-control notice printed on datasheet
+  sha256: 7b722010af70d1deed9bf6fb19f198b5f1151ff7f50c2a87439a84bf6c32dee9
+- path: docs/references/datasheets/VAC_VACODUR-49.pdf
+  title: VACODUR 49
+  issuer: Vacuumschmelze (VAC)
+  url: https://vacuumschmelze.com/03_Documents/Brochures/Datasheet%20VACODUR%2049.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: ac58df2fe197d2278d6a33292a25c2f2bb7868b8ef8dd22f7dbccced44ead4d9
+- path: docs/references/datasheets/VAC_VACODYM-VACOMAX_Brochure.pdf
+  title: VACODYM & VACOMAX Permanent Magnets Brochure
+  issuer: Vacuumschmelze (VAC)
+  url: https://vacuumschmelze.com/03_Documents/Brochures/Product%20Information%20VACODYM-VACOMAX%20en.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 9f999afe1a89fc1dd285047b358944a15297e30218e285524db92f3846f390d2
+- path: docs/references/datasheets/VAC_VACOFLUX-48.pdf
+  title: VACOFLUX 48
+  issuer: Vacuumschmelze (VAC)
+  url: https://vacuumschmelze.com/03_Documents/Brochures/Datasheet%20VACOFLUX%2048.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 1dee8a812bc8a3cc5516fdf1e8e404b322eebfd82bc11b8746ab9c39afd38f62
+- path: docs/references/datasheets/VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf
+  title: Soft Magnetic Cobalt-Iron Alloys (VACOFLUX / VACODUR)
+  issuer: Vacuumschmelze (VAC)
+  url: https://vacuumschmelze.com/03_Documents/Brochures/Product%20Information%20Cobalt-Iron%20Alloys.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 054bba59abfa6b458fa5c79145283707cf0022cf67561830d8ee0aef6c794927
+- path: docs/references/datasheets/VonRoll_Motor-Insulating-Systems_Brochure.pdf
+  title: Motor & Generator Insulating Systems Overview
+  issuer: Von Roll (acquired by ELANTAS)
+  url: null
+  access: unknown
+  retrieved_on: null
+  revision: vonroll.com redirects to elantas.com; legacy 16-page brochure not found
+    on supplier domain
+  sha256: 28d9e8fabf6fd4e7da88b3d48b3e1b09ac43261beb2dd928b0d005650e8c9eb0
+- path: docs/references/datasheets/Wolfspeed_CAB320M17XM3_1700V-SiC-Module.pdf
+  title: CAB320M17XM3 (1700 V 320 A XM3 SiC Module)
+  issuer: Wolfspeed
+  url: https://assets.wolfspeed.com/uploads/2023/02/Wolfspeed_CAB320M17XM3_Data_Sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: ab019d27a9a9d6b3d719c4f6c4fe4f82471bdd8f128a5d7a632009d1333dd0a3
+- path: docs/references/datasheets/Wolfspeed_CAB450M12XM3_1200V-SiC-Module.pdf
+  title: CAB450M12XM3 (1200 V 450 A XM3 SiC Module)
+  issuer: Wolfspeed
+  url: https://assets.wolfspeed.com/uploads/2024/01/Wolfspeed_CAB450M12XM3_data_sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: f0ab578ee09a92f9a1cc4ceab1163d7c28354200b25f818bdc112d8c3086cec1
+- path: docs/references/datasheets/Wolfspeed_CLB650M17HM3_1700V-SiC-Module.pdf
+  title: CLB650M17HM3 (1700 V 650 A HM3 SiC Module)
+  issuer: Wolfspeed
+  url: https://assets.wolfspeed.com/uploads/2025/05/Wolfspeed_CLB650M17HM3_data_sheet.pdf
+  access: public_direct
+  retrieved_on: '2026-12-16'
+  revision: null
+  sha256: 60252416a35c0cf3c92dc3dd16f64cfff898c9908f17d8aeea926267bee4420c

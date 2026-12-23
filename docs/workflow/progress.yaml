@@ -1,0 +1,3 @@
+# Recorded prompt completions for scripts/status.py (do not overwrite on --refresh-workflow).
+# Managed via: python3 scripts/status.py --complete <prompt_id> [--output <path>]
+[]

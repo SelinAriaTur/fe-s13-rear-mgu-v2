@@ -1,0 +1,253 @@
+{
+  "project_metadata": {
+    "project_name": "FE_S13_Rear_MGU_v2",
+    "version": "1.0.0",
+    "schema_version": "2.3",
+    "status": "EXAMPLE",
+    "timestamp_utc": "2026-12-11T12:00:00Z"
+  },
+  "library_provenance": {
+    "upstream_repo": "EM-Design-Workflow",
+    "upstream_commit_sha": "4716233ffe2e5a12589a76589e8c1ea45ed35dd3",
+    "library_lock_file": "library_lock.json"
+  },
+  "machine_topology": {
+    "flux_direction": "radial_inner_rotor",
+    "rotor_type": "spm_halbach",
+    "winding_type": "distributed",
+    "axial_skew_steps": 1,
+    "total_skew_angle_mech_deg": 0.0
+  },
+  "regulatory_envelope": {
+    "max_outer_diameter_m": 0.21,
+    "stator_housing_radial_thickness_m": 0.01,
+    "max_axial_length_m": 0.38,
+    "max_active_mass_kg": 18.0,
+    "base_speed_rpm": 7000.0,
+    "max_operating_speed_rpm": 20000.0,
+    "overspeed_factor": 1.2,
+    "t_ambient_min_c": -20.0,
+    "min_steel_lamination_thickness_m": 5e-05,
+    "mechanical_airgap_min_m": 0.001,
+    "non_active_axial_allowance_m": 0.045,
+    "operating_altitude_m": 1500.0,
+    "banned_materials": [
+      "beryllium"
+    ]
+  },
+  "duty_cycle_and_objectives": {
+    "continuous_active_power_w": 180000.0,
+    "peak_regen_power_w": 350000.0,
+    "peak_pulse_duration_s": 10.0,
+    "operating_points": [
+      {
+        "point_id": "OP1_LAUNCH",
+        "speed_rpm": 7000.0,
+        "torque_nm": 470.0,
+        "weight": 0.35,
+        "mode": "drive"
+      },
+      {
+        "point_id": "OP2_CRUISE",
+        "speed_rpm": 16000.0,
+        "torque_nm": 150.0,
+        "weight": 0.45,
+        "mode": "drive"
+      },
+      {
+        "point_id": "OP3_REGEN",
+        "speed_rpm": 14000.0,
+        "torque_nm": -235.0,
+        "weight": 0.2,
+        "mode": "regen"
+      }
+    ],
+    "mass_equivalence_kg_per_kw_loss": 0.6,
+    "housing_mass_overhead_ratio": 0.45
+  },
+  "electrical_operating_limits": {
+    "v_dc_bus_nominal_v": 800.0,
+    "v_dc_bus_max_v": 1000.0,
+    "v_dc_bus_min_v": 650.0,
+    "i_phase_max_arms": 650.0,
+    "i_phase_cont_arms": 350.0,
+    "f_switching_pwm_hz": 24000.0,
+    "inverter_modulation_index_max": 0.95,
+    "min_pwm_to_fund_ratio": 12.0,
+    "ucg_safe_state": "active_short_circuit",
+    "pdiv_min_v_pk": 2500.0,
+    "peak_active_power_w": 350000.0,
+    "num_phases": 3,
+    "winding_set_shift_deg": 0.0,
+    "max_voltage_overshoot_factor": 1.6,
+    "min_power_factor_rated": 0.85,
+    "inverter_loss_model": null
+  },
+  "stator_steel": {
+    "catalog_id": "vac_vacodur_49",
+    "grade_name": "VACODUR 49",
+    "lamination_thickness_m": 0.00015,
+    "stacking_factor_kst": 0.92,
+    "mass_density_kg_m3": 8120.0,
+    "electrical_resistivity_ohm_m": 4.2e-07,
+    "b_saturation_knee_t": 2.15,
+    "reference_core_loss": {
+      "b_peak_t": 1.5,
+      "frequency_hz": 1000.0,
+      "loss_w_kg": 55.0
+    },
+    "core_loss_build_factor": 1.25
+  },
+  "rotor_core_and_shaft": {
+    "catalog_id": null,
+    "core_material_name": "Ti-6Al-4V Hub",
+    "is_magnetic": false,
+    "mass_density_kg_m3": 4430.0,
+    "yield_strength_pa": 880000000.0,
+    "youngs_modulus_pa": 114000000000.0,
+    "cte_per_k": 8.6e-06,
+    "shaft_material_name": "300M Steel",
+    "shaft_mass_density_kg_m3": 7850.0,
+    "shaft_youngs_modulus_pa": 205000000000.0,
+    "shaft_yield_strength_pa": 1500000000.0,
+    "shaft_inner_diameter_m": 0.014,
+    "shaft_outer_diameter_min_m": 0.032,
+    "bearing_span_m": 0.22,
+    "bearing_radial_stiffness_n_m": 200000000.0,
+    "housing_material_name": "Al 7075-T6",
+    "housing_cte_per_k": 2.3e-05,
+    "housing_yield_strength_pa": 480000000.0,
+    "bearing_min_l10h_hours": 1000.0,
+    "sc_mech_safety_factor_min": 1.1
+  },
+  "permanent_magnet": {
+    "catalog_id": "arnold_recoma_35e",
+    "grade_name": "RECOMA 35E",
+    "mass_density_kg_m3": 8300.0,
+    "remanence_br_20c_t": 1.19,
+    "coercivity_hcj_20c_a_m": 1800000.0,
+    "t_magnet_max_c": 220.0,
+    "remanence_br_tmax_t": 1.11,
+    "coercivity_hcj_tmax_a_m": 990000.0,
+    "knee_field_hk_tmax_a_m": 820000.0,
+    "recoil_permeability_mu_r": 1.05,
+    "temp_coef_br_pct_per_k": -0.035,
+    "temp_coef_hcj_pct_per_k": -0.25,
+    "electrical_resistivity_ohm_m": 9e-07,
+    "max_continuous_temp_c": 300.0,
+    "axial_segment_length_m": 0.004,
+    "youngs_modulus_pa": 140000000000.0,
+    "cte_parallel_per_k": 1.1e-05,
+    "cte_perp_per_k": 1.3e-05,
+    "compressive_strength_pa": 800000000.0,
+    "flexural_strength_pa": 120000000.0
+  },
+  "rotor_sleeve": {
+    "catalog_id": "toray_t1000g",
+    "material_type": "Torayca T1000G/BMI Laminate",
+    "mass_density_kg_m3": 1580.0,
+    "allowable_hoop_stress_pa": 2100000000.0,
+    "youngs_modulus_hoop_pa": 160000000000.0,
+    "cte_hoop_per_k": -2e-07,
+    "max_operating_temp_c": 240.0,
+    "safety_factor_min": 1.5,
+    "radial_thickness_m": null,
+    "youngs_modulus_radial_pa": 9500000000.0,
+    "cte_radial_per_k": 3.2e-05,
+    "allowable_radial_tensile_stress_pa": 45000000.0
+  },
+  "winding_and_cooling": {
+    "conductor_type": "compacted_litz",
+    "winding_connection": "star_isolated",
+    "parallel_paths_max": 2,
+    "strand_or_bar_height_m": 0.00015,
+    "slot_liner_thickness_m": 0.00025,
+    "phase_separator_thickness_m": 0.00025,
+    "wedge_height_m": 0.001,
+    "packing_efficiency_max": 0.72,
+    "end_winding_overhang_est_m": 0.03,
+    "cooling_method": "direct_in_slot_oil",
+    "coolant_type": "dielectric_ester_oil",
+    "coolant_inlet_temp_c": 65.0,
+    "stator_bore_sleeve_thickness_m": 0.0004,
+    "insulation_temp_class_c": 220.0,
+    "max_winding_hotspot_c": 200.0,
+    "max_current_density_a_m2": 27500000.0,
+    "max_peak_current_density_a_m2": 38000000.0,
+    "in_slot_cooling_area_fraction": 0.08,
+    "coolant_flow_rate_m3_s": 0.00025,
+    "coolant_specific_heat_j_kgk": 1950.0,
+    "coolant_density_kg_m3": 920.0,
+    "max_bearing_temp_c": 150.0,
+    "max_adhesive_tg_c": 250.0
+  },
+  "demagnetization_fault_cases": [
+    {
+      "case_id": "CASE-01",
+      "current_source": "fixed_vector",
+      "i_d_pk_a": -280.0,
+      "i_q_pk_a": 875.0,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    },
+    {
+      "case_id": "CASE-02",
+      "current_source": "fixed_vector",
+      "i_d_pk_a": -350.0,
+      "i_q_pk_a": -850.0,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    },
+    {
+      "case_id": "CASE-03",
+      "current_source": "fixed_vector",
+      "i_d_pk_a": -915.0,
+      "i_q_pk_a": 0.0,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    },
+    {
+      "case_id": "CASE-04",
+      "current_source": "solve_transient_ode",
+      "i_d_pk_a": null,
+      "i_q_pk_a": null,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    },
+    {
+      "case_id": "CASE-04_COLD",
+      "current_source": "solve_transient_ode",
+      "i_d_pk_a": null,
+      "i_q_pk_a": null,
+      "rotor_temp_c": -20.0,
+      "stator_temp_c": -20.0
+    },
+    {
+      "case_id": "CASE-05",
+      "current_source": "solve_transient_ode",
+      "i_d_pk_a": null,
+      "i_q_pk_a": null,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    },
+    {
+      "case_id": "CASE-05_COLD",
+      "current_source": "solve_transient_ode",
+      "i_d_pk_a": null,
+      "i_q_pk_a": null,
+      "rotor_temp_c": -20.0,
+      "stator_temp_c": -20.0
+    },
+    {
+      "case_id": "CASE-06",
+      "current_source": "fixed_vector",
+      "i_d_pk_a": -700.0,
+      "i_q_pk_a": 590.0,
+      "rotor_temp_c": 220.0,
+      "stator_temp_c": 180.0
+    }
+  ],
+  "open_parameters_for_sweep": [
+    "rotor_sleeve.radial_thickness_m"
+  ]
+}
