@@ -13,7 +13,7 @@ from typing import Sequence
 
 import numpy as np
 
-from src.fea.em_analysis import check_bh_saturation_extrapolation
+from src.fea.em_analysis import check_bh_material_law, check_bh_saturation_extrapolation
 from src.materials.helpers import MU_0, bh_steel_to_gross
 
 
@@ -29,6 +29,10 @@ class FeaSmokeResult:
     mesh_time_s: float
     solve_time_s: float
     passed: bool
+    table_probe_max_rel_err_pct: float = 0.0
+    material_law_max_rel_err_pct: float = 0.0
+    max_b_iron_t: float = 0.0
+    material_law_passed: bool = False
 
 
 @dataclass(frozen=True)
@@ -120,12 +124,151 @@ def _add_circle_ring_geo(
     return pts, arcs
 
 
+def _run_getdp_nu_table_probe(
+    work_dir: Path,
+    b2_nu: Sequence[tuple[float, float]],
+    probe_b_vals: Sequence[float] | None = None,
+    use_list_alt: bool = True,
+) -> float:
+    """Evaluate GetDP InterpolationLinear reluctivity at probe B values vs numpy.interp."""
+    import gmsh
+
+    if len(b2_nu) < 2:
+        raise ValueError("b2_nu table must contain at least 2 points.")
+
+    b2_arr = np.asarray([pair[0] for pair in b2_nu], dtype=float)
+    nu_arr = np.asarray([pair[1] for pair in b2_nu], dtype=float)
+    if probe_b_vals is None:
+        # Sample midpoints across the entire B^2 table (linear, knee, and above-knee).
+        b_max = math.sqrt(float(b2_arr[-1]))
+        candidates = [0.5, 1.2, 1.8, 2.0, 2.2]
+        midpoints = [
+            math.sqrt(0.5 * (float(b2_arr[i]) + float(b2_arr[i + 1])))
+            for i in range(len(b2_arr) - 1)
+        ]
+        probe_b_vals = sorted(
+            {round(v, 6) for v in (*midpoints, *(c for c in candidates if c < b_max))}
+        )
+
+    probe_dir = Path(work_dir) / ("nu_probe_alt" if use_list_alt else "nu_probe_concat")
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    msh_path = probe_dir / "probe.msh"
+    pro_path = probe_dir / "probe.pro"
+
+    gmsh.initialize()
+    gmsh.option.setNumber("General.Terminal", 0)
+    try:
+        gmsh.model.add("nu_table_probe")
+        p1 = gmsh.model.geo.addPoint(0.0, 0.0, 0.0, 2.0)
+        p2 = gmsh.model.geo.addPoint(1.0, 0.0, 0.0, 2.0)
+        p3 = gmsh.model.geo.addPoint(0.0, 1.0, 0.0, 2.0)
+        l1 = gmsh.model.geo.addLine(p1, p2)
+        l2 = gmsh.model.geo.addLine(p2, p3)
+        l3 = gmsh.model.geo.addLine(p3, p1)
+        s1 = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop([l1, l2, l3])])
+        gmsh.model.geo.synchronize()
+        gmsh.model.addPhysicalGroup(2, [s1], tag=1, name="Probe")
+        gmsh.option.setNumber("Mesh.MshFileVersion", 2.2)
+        gmsh.model.mesh.generate(2)
+        gmsh.write(str(msh_path))
+    finally:
+        gmsh.finalize()
+
+    b2_list_str = ", ".join(f"{b2:.10e}" for b2, _ in b2_nu)
+    nu_list_str = ", ".join(f"{nu:.10e}" for _, nu in b2_nu)
+    if use_list_alt:
+        table_block = (
+            f"  BH_B2 = List[{{{b2_list_str}}}];\n"
+            f"  BH_Nu = List[{{{nu_list_str}}}];\n"
+            "  BH_B2Nu = ListAlt[BH_B2(), BH_Nu()];\n"
+            "  nu_iron[] = InterpolationLinear[SquNorm[$1]]{BH_B2Nu()};\n"
+        )
+    else:
+        table_block = (
+            f"  BH_B2 = List[{{{b2_list_str}}}];\n"
+            f"  BH_Nu = List[{{{nu_list_str}}}];\n"
+            "  nu_iron[] = InterpolationLinear[SquNorm[$1]]{BH_B2(), BH_Nu()};\n"
+        )
+
+    pp_terms = "\n".join(
+        f"      {{ Name nu_{i}; Value {{ Integral {{ [ nu_iron[Vector[{b:.10e}, 0., 0.]] * 2. ]; "
+        "In Probe; Jacobian Vol; Integration Int_P; } } }"
+        for i, b in enumerate(probe_b_vals)
+    )
+    po_lines = "\n".join(
+        f'      Print[ nu_{i}[Probe], OnGlobal, Format SimpleTable, File "nu_{i}.txt" ];'
+        for i in range(len(probe_b_vals))
+    )
+
+    pro_text = f"""
+Group {{ Probe = Region[1]; }}
+Function {{
+{table_block}}}
+Jacobian {{ {{ Name Vol; Case {{ {{ Region All; Jacobian Sur; }} }} }} }}
+Integration {{ {{ Name Int_P; Case {{ {{ Type Gauss; Case {{ {{ GeoElement Triangle; NumberOfPoints 1; }} }} }} }} }} }}
+FunctionSpace {{
+  {{ Name FS; Type Form0;
+    BasisFunction {{ {{ Name sn; NameOfCoef vn; Function BF_Node; Support Probe; Entity NodesOf[All]; }} }}
+  }}
+}}
+Formulation {{
+  {{ Name Dummy; Type FemEquation;
+    Quantity {{ {{ Name v; Type Local; NameOfSpace FS; }} }}
+    Equation {{ Galerkin {{ [ Dof{{v}}, {{v}} ]; In Probe; Jacobian Vol; Integration Int_P; }} }}
+  }}
+}}
+Resolution {{
+  {{ Name ProbeRes; System {{ {{ Name S; NameOfFormulation Dummy; }} }} Operation {{ Generate[S]; }} }}
+}}
+PostProcessing {{
+  {{ Name ProbePP; NameOfFormulation Dummy;
+    Quantity {{
+{pp_terms}
+    }}
+  }}
+}}
+PostOperation {{
+  {{ Name ProbePO; NameOfPostProcessing ProbePP;
+    Operation {{
+{po_lines}
+    }}
+  }}
+}}
+"""
+    pro_path.write_text(pro_text, encoding="utf-8")
+
+    proc = subprocess.run(
+        ["getdp", str(pro_path), "-msh", str(msh_path), "-solve", "ProbeRes", "-pos", "ProbePO", "-v", "2"],
+        cwd=probe_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"GetDP nu_iron probe failed (rc={proc.returncode}): {proc.stdout}\n{proc.stderr}")
+
+    max_err_pct = 0.0
+    for i, b_val in enumerate(probe_b_vals):
+        got = float((probe_dir / f"nu_{i}.txt").read_text(encoding="utf-8").strip().split()[-1])
+        b2_val = b_val * b_val
+        exp = float(np.interp(b2_val, b2_arr, nu_arr))
+        if b2_val < float(b2_arr[0]):
+            slope = float((nu_arr[1] - nu_arr[0]) / (b2_arr[1] - b2_arr[0]))
+            exp = float(nu_arr[0] + slope * (b2_val - b2_arr[0]))
+        elif b2_val > float(b2_arr[-1]):
+            slope = float((nu_arr[-1] - nu_arr[-2]) / (b2_arr[-1] - b2_arr[-2]))
+            exp = float(nu_arr[-1] + slope * (b2_val - b2_arr[-1]))
+        rel_err = abs(got - exp) / max(abs(exp), 1e-12) * 100.0
+        max_err_pct = max(max_err_pct, rel_err)
+    return max_err_pct
+
+
 def run_gmsh_getdp_smoke_test(
     work_dir: Path,
     bh_csv_path: Path | None = None,
     k_st: float = 0.92,
     n_steps: int = 3,
-    j_source_a_m2: float = 2.5e6,
+    j_source_a_m2: float = 2.0e7,
 ) -> FeaSmokeResult:
     """Run synthetic 2D Gmsh + GetDP nonlinear B_gross(H) + MovingBand2D smoke test."""
     try:
@@ -241,8 +384,9 @@ Group {{
 Function {{
   BH_B2 = List[{{{b2_list_str}}}];
   BH_Nu = List[{{{nu_list_str}}}];
-  nu_iron[] = InterpolationLinear[SquNorm[$1]]{{BH_B2(), BH_Nu()}};
-  dnudb2_iron[] = dInterpolationLinear[SquNorm[$1]]{{BH_B2(), BH_Nu()}};
+  BH_B2Nu = ListAlt[BH_B2(), BH_Nu()];
+  nu_iron[] = InterpolationLinear[SquNorm[$1]]{{BH_B2Nu()}};
+  dnudb2_iron[] = dInterpolationLinear[SquNorm[$1]]{{BH_B2Nu()}};
   h_iron[] = nu_iron[$1] * $1;
   dhdb_iron[] = TensorDiag[1., 1., 1.] * nu_iron[$1] + 2. * dnudb2_iron[$1] * SquDyadicProduct[$1];
 
@@ -305,21 +449,52 @@ Resolution {{
     Operation {{
       InitMovingBand2D[MB];
       MeshMovingBand2D[MB];
-      IterativeLoop[25, 1e-7, 1.0] {{ GenerateJac[A]; SolveJac[A]; }}
+      IterativeLoop[35, 1e-7, 0.8] {{ GenerateJac[A]; SolveJac[A]; }}
       For k In {{1:{n_steps}}}
         ChangeOfCoordinates[NodesOf[Rotor_Moving], Rotate[XYZ[], 0, 0, {step_rad:.12f}]];
         MeshMovingBand2D[MB];
-        IterativeLoop[25, 1e-7, 1.0] {{ GenerateJac[A]; SolveJac[A]; }}
+        IterativeLoop[35, 1e-7, 0.8] {{ GenerateJac[A]; SolveJac[A]; }}
       EndFor
+    }}
+  }}
+}}
+
+PostProcessing {{
+  {{ Name Post_Mag; NameOfFormulation MagSta_nl;
+    Quantity {{
+      {{ Name b; Value {{ Local {{ [ {{d a}} ]; In Domain_Iron; Jacobian Vol; }} }} }}
+      {{ Name h; Value {{ Local {{ [ h_nl[{{d a}}] ]; In Domain_Iron; Jacobian Vol; }} }} }}
+    }}
+  }}
+}}
+
+PostOperation {{
+  {{ Name PO_Mag; NameOfPostProcessing Post_Mag;
+    Operation {{
+      Print[ b, OnElementsOf Domain_Iron, Format Table, File "b_iron.txt" ];
+      Print[ h, OnElementsOf Domain_Iron, Format Table, File "h_iron.txt" ];
     }}
   }}
 }}
 """
     pro_path.write_text(pro_text, encoding="utf-8")
 
+    probe_max_rel_err_pct = _run_getdp_nu_table_probe(work, b2_nu, use_list_alt=True)
+
     t1 = time.perf_counter()
     proc = subprocess.run(
-        ["getdp", str(pro_path), "-msh", str(msh_path), "-solve", "MagSta_nl", "-v", "3"],
+        [
+            "getdp",
+            str(pro_path),
+            "-msh",
+            str(msh_path),
+            "-solve",
+            "MagSta_nl",
+            "-pos",
+            "PO_Mag",
+            "-v",
+            "3",
+        ],
         cwd=work,
         capture_output=True,
         text=True,
@@ -341,11 +516,43 @@ Resolution {{
         niters = 1
         final_res = 1.0
 
+    b_file = work / "b_iron.txt"
+    h_file = work / "h_iron.txt"
+    if proc.returncode == 0 and b_file.is_file() and h_file.is_file():
+        b_rows = [
+            [float(tok) for tok in line.split()[-3:]]
+            for line in b_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        h_rows = [
+            [float(tok) for tok in line.split()[-3:]]
+            for line in h_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        b_mags = [math.hypot(r[0], r[1]) for r in b_rows]
+        h_mags = [math.hypot(r[0], r[1]) for r in h_rows]
+        mat_audit = check_bh_material_law(
+            b_mags,
+            h_mags,
+            [b2 for b2, _ in b2_nu],
+            [nu for _, nu in b2_nu],
+            max_rel_err_pct=1.0,
+            min_saturated_b_t=1.5,
+        )
+        mat_law_err_pct = mat_audit.max_rel_err_pct
+        max_b_iron_t = mat_audit.max_b_gross_t
+        mat_law_passed = (probe_max_rel_err_pct < 0.1) and mat_audit.passed
+    else:
+        mat_law_err_pct = float("inf")
+        max_b_iron_t = 0.0
+        mat_law_passed = False
+
     passed = (
         proc.returncode == 0
         and min_sicn >= 0.45
         and final_res < 1e-6
         and n_elems > 100
+        and mat_law_passed
     )
     return FeaSmokeResult(
         mesh_elements=n_elems,
@@ -356,6 +563,10 @@ Resolution {{
         mesh_time_s=mesh_time,
         solve_time_s=solve_time,
         passed=passed,
+        table_probe_max_rel_err_pct=probe_max_rel_err_pct,
+        material_law_max_rel_err_pct=mat_law_err_pct,
+        max_b_iron_t=max_b_iron_t,
+        material_law_passed=mat_law_passed,
     )
 
 

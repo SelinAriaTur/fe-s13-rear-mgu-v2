@@ -13,6 +13,7 @@ from src.fea.em_analysis import (
     arkkio_torque_nm,
     axial_magnet_eddy_3d_audit,
     axial_magnet_eddy_3d_factor,
+    check_bh_material_law,
     check_bh_saturation_extrapolation,
     check_core_loss_freq_extrapolation,
     check_d_axis_alignment,
@@ -528,3 +529,62 @@ def test_dec028_closure_em_fixes() -> None:
             v_ph_avail_pk_v=360.0, i_max_pk_a=300.0, r_phase_ohm=0.015, pole_pairs=4, num_phases=3,
         )
         assert traj_just_over.feasible is False
+
+
+def test_check_bh_material_law() -> None:
+    b2_table = [0.0, 1.0, 2.25, 4.0, 6.25, 9.0]
+    nu_table = [100.0, 100.0, 300.0, 2500.0, 80000.0, 300000.0]
+
+    # Exact linear interpolation in B^2 should pass tightly
+    b_vals = [0.0, 0.5, 1.25, 1.75, 2.25, 2.75]
+    h_exact = []
+    for b in b_vals:
+        b2 = b * b
+        # Piecewise linear interpolation in b2
+        nu_exp = nu_table[0]
+        for (x0, y0), (x1, y1) in zip(zip(b2_table, nu_table), zip(b2_table[1:], nu_table[1:])):
+            if x0 <= b2 <= x1:
+                t = (b2 - x0) / (x1 - x0)
+                nu_exp = y0 + t * (y1 - y0)
+                break
+        h_exact.append(nu_exp * b)
+
+    ok_audit = check_bh_material_law(
+        b_vals, h_exact, b2_table, nu_table, max_rel_err_pct=1.0, min_saturated_b_t=2.5
+    )
+    assert ok_audit.passed is True
+    assert ok_audit.n_checked == 5  # b=0.0 filtered by default b_min_t=1e-3
+    assert ok_audit.max_rel_err_pct < 1e-9
+    assert ok_audit.max_b_gross_t == pytest.approx(2.75)
+
+    # Wrong-layout reluctivity mismatch (~100x too small H above knee) must fail
+    h_wrong = [h if b < 1.5 else h * 0.01 for b, h in zip(b_vals, h_exact)]
+    bad_audit = check_bh_material_law(
+        b_vals, h_wrong, b2_table, nu_table, max_rel_err_pct=1.0, min_saturated_b_t=2.5
+    )
+    assert bad_audit.passed is False
+    assert bad_audit.max_rel_err_pct > 50.0
+    assert len(bad_audit.errors) == 1
+
+    # Saturation floor gate must fail if max |B_gross| < min_saturated_b_t
+    unsat_audit = check_bh_material_law(
+        b_vals[:3], h_exact[:3], b2_table, nu_table, max_rel_err_pct=1.0, min_saturated_b_t=2.0
+    )
+    assert unsat_audit.passed is False
+    assert any("saturation probe threshold" in err for err in unsat_audit.errors)
+
+    # Linear extrapolation above table ceiling matches GetDP InterpolationLinear
+    slope_hi = (nu_table[-1] - nu_table[-2]) / (b2_table[-1] - b2_table[-2])
+    b_over = 3.2
+    h_over_getdp = (nu_table[-1] + slope_hi * (b_over**2 - b2_table[-1])) * b_over
+    extrap_audit = check_bh_material_law(
+        [b_over], [h_over_getdp], b2_table, nu_table, max_rel_err_pct=1.0
+    )
+    assert extrap_audit.passed is True
+    assert extrap_audit.max_rel_err_pct < 1e-9
+
+    # Validation errors on mismatched lengths / non-increasing B^2
+    with pytest.raises(ValueError, match="matching lengths"):
+        check_bh_material_law([1.0], [100.0, 200.0], b2_table, nu_table)
+    with pytest.raises(ValueError, match="strictly increasing"):
+        check_bh_material_law([1.0], [100.0], [0.0, 1.0, 1.0], [10.0, 20.0, 30.0])

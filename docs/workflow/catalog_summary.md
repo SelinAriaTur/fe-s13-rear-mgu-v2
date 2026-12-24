@@ -1,4 +1,4 @@
-# Pinned Material Catalog Summary (upstream commit `96c1dae2a3c5ed86b45fd00183f57ff93f426d76`)
+# Pinned Material Catalog Summary (upstream commit `a76555aaf578058e34a37dc2de85cc1053d9dd67`)
 
 Local snapshot of covered entries from `EM-Design-Workflow/data/materials/catalog.yaml`. Prompt 2.1 reads this file as the already-covered set; refresh from upstream with `python3 scripts/lock_materials.py list`.
 
@@ -58,7 +58,7 @@ Local snapshot of covered entries from `EM-Design-Workflow/data/materials/catalo
 - `dow_dowtherm_sr1_50pct` — DOWTHERM SR-1 (50% vol. Inhibited Ethylene Glycol / Water) [CSV-ready: fluid_props_csv]
 - `shell_midel_7131` — Shell MIDEL 7131 (Synthetic Ester Dielectric Liquid) [PDF-only]
 
-## mechanical_and_ancillaries (7 total, 0 CSV-ready)
+## mechanical_and_ancillaries (8 total, 0 CSV-ready)
 - `aksteel_17_4ph` — ARMCO 17-4 PH Stainless Steel (UNS S17400) [PDF-only]
 - `henkel_loctite_ea9497` — LOCTITE EA 9497 (Hysol 9497 Thermally Conductive Epoxy) [PDF-only]
 - `huntsman_araldite_2014_2` — Araldite 2014-2 (High-Temp Epoxy Paste Adhesive) [PDF-only]
@@ -66,6 +66,7 @@ Local snapshot of covered entries from `EM-Design-Workflow/data/materials/catalo
 - `skf_hybrid_bearings` — Hybrid Deep Groove & Cylindrical Roller Bearings (Si3N4) [PDF-only]
 - `smiths_al_6061` — 6061-T6 Aluminium Alloy [PDF-only]
 - `smiths_al_7075` — 7075 Aluminium Alloy [PDF-only]
+- `ti_6al_4v` — Ti-6Al-4V Grade 5 Titanium Alloy [WANTED]
 
 ## power_electronics (5 total, 0 CSV-ready)
 - `infineon_ff2mr12km1h` — FF2MR12KM1H (1200 V 420 A 62 mm CoolSiC Half-Bridge) [PDF-only]

@@ -40,3 +40,15 @@
 - prompt_id: '5.3'
   completed_on: '2026-12-23'
   output: docs/gate5_audit.md
+- prompt_id: '6.1'
+  completed_on: '2026-12-23'
+  output: src/materials/curve_validator.py
+- prompt_id: '6.2'
+  completed_on: '2026-12-23'
+  output: src/fea/mesh_generator.py
+- prompt_id: 6.3a
+  completed_on: '2026-12-24'
+  output: docs/flux_map_lut.csv
+- prompt_id: 6.3b
+  completed_on: '2026-12-24'
+  output: docs/fea_demag_audit_summary.md

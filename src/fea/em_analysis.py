@@ -22,6 +22,18 @@ BERTOTTI_MIN_RESIDUAL_DOF: int = 2
 
 
 @dataclass(frozen=True)
+class MaterialLawAudit:
+    """Constitutive B_gross(H) material-law verification against solver-exported (B, H)."""
+
+    n_checked: int
+    max_b_gross_t: float
+    max_rel_err_pct: float
+    p99_rel_err_pct: float
+    passed: bool
+    errors: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class IrreversibleRecoilAudit:
     """Element-level 2nd-quadrant irreversible demagnetization recoil flux-drop audit."""
 
@@ -536,6 +548,82 @@ def check_bh_saturation_extrapolation(
         b_ext = b_last + MU_0 * (h_max_fea_a_m - h_last)
         return warnings, (float(h_max_fea_a_m), b_ext)
     return warnings, (h_last, b_last)
+
+
+def check_bh_material_law(
+    b_gross_t: Sequence[float],
+    h_solver_a_m: Sequence[float],
+    table_b2_t2: Sequence[float],
+    table_nu_m_h: Sequence[float],
+    max_rel_err_pct: float = 1.0,
+    b_min_t: float = 1e-3,
+    min_saturated_b_t: float | None = None,
+) -> MaterialLawAudit:
+    """Verify solver-exported iron (|B_gross|, |H|) pairs against the nu(B^2) lookup table."""
+    if len(b_gross_t) != len(h_solver_a_m):
+        raise ValueError("b_gross_t and h_solver_a_m must have matching lengths.")
+    if len(table_b2_t2) < 2 or len(table_b2_t2) != len(table_nu_m_h):
+        raise ValueError("table_b2_t2 and table_nu_m_h must match and have >= 2 points.")
+
+    table_b2_arr = np.asarray(table_b2_t2, dtype=float)
+    table_nu_arr = np.asarray(table_nu_m_h, dtype=float)
+    if np.any(np.diff(table_b2_arr) <= 0.0):
+        raise ValueError("table_b2_t2 must be strictly increasing.")
+
+    b_arr = np.asarray(b_gross_t, dtype=float)
+    h_arr = np.asarray(h_solver_a_m, dtype=float)
+    mask = b_arr >= b_min_t
+    if not np.any(mask):
+        return MaterialLawAudit(
+            n_checked=0,
+            max_b_gross_t=float(np.max(b_arr)) if b_arr.size else 0.0,
+            max_rel_err_pct=float("inf"),
+            p99_rel_err_pct=float("inf"),
+            passed=False,
+            errors=(f"No iron elements with |B_gross| >= {b_min_t:.3e} T to verify.",),
+        )
+
+    b_filt = b_arr[mask]
+    h_filt = h_arr[mask]
+    b2_filt = b_filt**2
+    # Match GetDP InterpolationLinear: piecewise linear in B^2, with linear extrapolation
+    # beyond the table endpoints rather than flat clamping.
+    nu_expected = np.interp(b2_filt, table_b2_arr, table_nu_arr)
+    lo = b2_filt < table_b2_arr[0]
+    if np.any(lo):
+        slope_lo = (table_nu_arr[1] - table_nu_arr[0]) / (table_b2_arr[1] - table_b2_arr[0])
+        nu_expected[lo] = table_nu_arr[0] + slope_lo * (b2_filt[lo] - table_b2_arr[0])
+    hi = b2_filt > table_b2_arr[-1]
+    if np.any(hi):
+        slope_hi = (table_nu_arr[-1] - table_nu_arr[-2]) / (table_b2_arr[-1] - table_b2_arr[-2])
+        nu_expected[hi] = table_nu_arr[-1] + slope_hi * (b2_filt[hi] - table_b2_arr[-1])
+    h_expected = nu_expected * b_filt
+    rel_err_pct = np.abs(h_filt - h_expected) / np.maximum(np.abs(h_expected), 1e-12) * 100.0
+
+    max_err = float(np.max(rel_err_pct))
+    p99_err = float(np.percentile(rel_err_pct, 99))
+    max_b = float(np.max(b_filt))
+
+    errors: list[str] = []
+    if max_err > max_rel_err_pct:
+        errors.append(
+            f"Solver (B, H) deviates from nu(B^2) table by max {max_err:.3f}% "
+            f"(p99 {p99_err:.3f}%) > {max_rel_err_pct:.3f}%."
+        )
+    if min_saturated_b_t is not None and max_b < min_saturated_b_t:
+        errors.append(
+            f"Peak iron |B_gross| = {max_b:.3f} T < required saturation probe threshold "
+            f"{min_saturated_b_t:.3f} T."
+        )
+
+    return MaterialLawAudit(
+        n_checked=int(b_filt.size),
+        max_b_gross_t=max_b,
+        max_rel_err_pct=max_err,
+        p99_rel_err_pct=p99_err,
+        passed=len(errors) == 0,
+        errors=tuple(errors),
+    )
 
 
 def fit_bertotti_coefficients(

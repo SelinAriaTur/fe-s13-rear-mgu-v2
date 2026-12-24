@@ -28,6 +28,13 @@ from src.postproc.design_report import (
     render_design_report_markdown,
     render_design_report_pdf,
 )
+from src.postproc.envelope_plots import (
+    TorquePowerSpeedCurve,
+    compute_analytical_torque_power_envelope,
+    compute_lut_torque_power_envelope,
+    dc_bus_voltage_sweep_from_config,
+    plot_torque_power_speed_curves,
+)
 from src.postproc.recommendations import (
     EngineeringRecommendation,
     RecommendationContext,
@@ -54,12 +61,17 @@ __all__ = [
     "MechanicalNvhSummary",
     "RecommendationContext",
     "ThermalSummary",
+    "TorquePowerSpeedCurve",
     "build_bom_and_mass_rollup",
     "collect_report_assumptions",
+    "compute_analytical_torque_power_envelope",
+    "compute_lut_torque_power_envelope",
+    "dc_bus_voltage_sweep_from_config",
     "evaluate_gate_7_readiness",
     "export_bom_csv",
     "export_design_deliverables_package",
     "generate_engineering_recommendations",
+    "plot_torque_power_speed_curves",
     "render_design_report_markdown",
     "render_design_report_pdf",
 ]

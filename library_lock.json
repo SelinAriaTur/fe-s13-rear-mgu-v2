@@ -1,12 +1,12 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "96c1dae2a3c5ed86b45fd00183f57ff93f426d76",
+  "upstream_commit_sha": "a76555aaf578058e34a37dc2de85cc1053d9dd67",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
   "created_utc": "2026-12-23T14:24:39Z",
-  "updated_utc": "2026-12-23T18:05:43Z",
+  "updated_utc": "2026-12-24T10:19:53Z",
   "project_name": "FE_S13_Rear_MGU_v2",
   "selected_materials": [
     "aksteel_17_4ph",
@@ -835,13 +835,13 @@
     },
     {
       "target_path": "docs/workflow/EM_Design_Workflow_Master.md",
-      "bytes": 100941,
-      "sha256": "0536bbe2ba0afc8eff003d3ba84fcd98892acc743975f519c536ae44a253d83d"
+      "bytes": 109371,
+      "sha256": "a00e2abbb88f29ad7c185699ceab723773a00891f44aed676f57d37cb0b0c640"
     },
     {
       "target_path": "docs/workflow/catalog_summary.md",
-      "bytes": 5289,
-      "sha256": "02ca1a167511bc9e590e8789958e7cd2b4c4f0fdaf11de37205fb3858a5e7221"
+      "bytes": 5349,
+      "sha256": "fd290d5a620381dc4b72426a150b73628b09e2a43bc8b5d4f7e4533596dbca3f"
     },
     {
       "target_path": "docs/workflow/progress.yaml",
@@ -855,13 +855,13 @@
     },
     {
       "target_path": "docs/workflow/prompts/1.2_compliance_matrix.md",
-      "bytes": 2698,
-      "sha256": "c23c223178772bb898d4d608bde823e96f1bda3035b0fbb379ee4ba837586554"
+      "bytes": 2833,
+      "sha256": "59ee28f3d63d456385205e7582b8c49fb91d9175b78ab7802fa045090a91d3ed"
     },
     {
       "target_path": "docs/workflow/prompts/1.3_baseline_v1.md",
-      "bytes": 3639,
-      "sha256": "1e331ea45d4a0653784c729184fd31127fbf45d6d5639f0f0362eee32d9eb955"
+      "bytes": 3906,
+      "sha256": "a1e6fad25db221f72a98c879083515edf4abbdf0f0af9dd05b4a710f775a2886"
     },
     {
       "target_path": "docs/workflow/prompts/2.1_material_discovery.md",
@@ -870,13 +870,13 @@
     },
     {
       "target_path": "docs/workflow/prompts/2.2_material_topology_brief.md",
-      "bytes": 4631,
-      "sha256": "4242130bd79c9992fecb8187acdffeeb94f5120051d62a3b07d48f206d103a43"
+      "bytes": 5353,
+      "sha256": "1f5416e6b4a56e6366d3b3d87bbc42af94d18d855a5fce16725227b655361805"
     },
     {
       "target_path": "docs/workflow/prompts/2.3_baseline_v2.md",
-      "bytes": 4658,
-      "sha256": "d1d03940a7da292152d383a09f59c6333729dbccd368574290cf056f7efe0451"
+      "bytes": 4881,
+      "sha256": "a17444ad40a81e25c5e54838b2bf99615a4b0b82f59d6915fb728e89d1f0bf5f"
     },
     {
       "target_path": "docs/workflow/prompts/3.1_fault_demag_matrix.md",
@@ -885,8 +885,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/3.2_design_requirements_json.md",
-      "bytes": 7362,
-      "sha256": "297af252e738f32df4cb392d006abe790e56ebd60c1f10201478a514035d1a6e"
+      "bytes": 8140,
+      "sha256": "3c5cf8bdd139f9c0ce11abf104336b6ae493f8fef2dd5136de908511756b1f0e"
     },
     {
       "target_path": "docs/workflow/prompts/4.1_env_audit_plan.md",
@@ -900,23 +900,23 @@
     },
     {
       "target_path": "docs/workflow/prompts/5.1_verify_config_loader.md",
-      "bytes": 1302,
-      "sha256": "a0a3e418489fec8ac2892c285d33509c462ae49e8cb166504c8129c089af7740"
+      "bytes": 1401,
+      "sha256": "a1ea608d9f8a914e75cd739d4e8127c74537958118268e9280f118134800e70f"
     },
     {
       "target_path": "docs/workflow/prompts/5.2_analytical_sizing.md",
-      "bytes": 7910,
-      "sha256": "9b12ae0bf49cfa3b3babecc7df817161771f8c7b1f3a39181cf511dc2f998027"
+      "bytes": 8700,
+      "sha256": "b8180069731beebd86d73592390cea11d9ff7a1323617395a7bcc94f9743aa4e"
     },
     {
       "target_path": "docs/workflow/prompts/5.2b_lptn_prescreening.md",
-      "bytes": 2524,
-      "sha256": "f901ee8d20d93422b9e131a50fd88599b8ac8fe5773b39e507166596c764b289"
+      "bytes": 2785,
+      "sha256": "d2ceddaeefdb6b900ba5925aaccbf35cad11e204b663397e04d06b74759d495c"
     },
     {
       "target_path": "docs/workflow/prompts/5.3_gate5_audit.md",
-      "bytes": 3176,
-      "sha256": "f6b50728726a2d6f467d07e8787e295f6b037d133b142dbd187b3b1c80db04fe"
+      "bytes": 3585,
+      "sha256": "6922f2b1c93d5d51ebb22df30d4d3c494c8427a52c6f5bdf8a59982e82ee8c3f"
     },
     {
       "target_path": "docs/workflow/prompts/6.1_material_curve_validation.md",
@@ -930,18 +930,18 @@
     },
     {
       "target_path": "docs/workflow/prompts/6.3a_noload_flux_map.md",
-      "bytes": 2357,
-      "sha256": "169cf59da8326674dc8b4585a4dbec82e6f52f1068367df5608c4b33806341c6"
+      "bytes": 3650,
+      "sha256": "ac5d26b507534a5cfee2380f7f3e1cd3a828854b03465893a52b3f673df7560e"
     },
     {
       "target_path": "docs/workflow/prompts/6.3b_sc_ode_fea_demag.md",
-      "bytes": 5892,
-      "sha256": "7d974db9c5ab5b0009083250739ea72f6be5226fd06bf8875bbe51017853a791"
+      "bytes": 6329,
+      "sha256": "6bbcad36f13a2c0b893fc945edb2b48e1ce742a094c85b867d264e7fbe6c8ce6"
     },
     {
       "target_path": "docs/workflow/prompts/7.1_pareto_efficiency_dfm.md",
-      "bytes": 2355,
-      "sha256": "3fff128a62501510f4c43dc1adc4f5169d8d9c3f584b2f71f3f32546b67e3c94"
+      "bytes": 2495,
+      "sha256": "35556e12947f83118e0f7d4031b2e9493efa6bf3955355e8d11d44a97009f616"
     },
     {
       "target_path": "docs/workflow/prompts/7.2_consolidate_skills.md",
@@ -961,7 +961,7 @@
     {
       "target_path": "docs/workflow/prompts/README.md",
       "bytes": 3899,
-      "sha256": "27da4a922b92aa70c484a93041ca23cef24ae98a0901115866f4f33f31ef1e0c"
+      "sha256": "4d5f4a9315dbc8aae7391640b144f1e9eefc494962729db32bf314cdbcc61bee"
     },
     {
       "target_path": "pyproject.toml",

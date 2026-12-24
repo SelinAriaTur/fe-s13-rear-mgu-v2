@@ -2,10 +2,12 @@
 
 from src.fea.em_analysis import (
     BertottiFitResult,
+    MaterialLawAudit,
     MultiTempLutPlan,
     SteppingPlan,
     arkkio_torque_nm,
     axial_magnet_eddy_3d_factor,
+    check_bh_material_law,
     check_bh_saturation_extrapolation,
     check_core_loss_freq_extrapolation,
     check_d_axis_alignment,
@@ -47,6 +49,7 @@ __all__ = [
     "BertottiFitResult",
     "FeaSmokeResult",
     "LineToLineScResult",
+    "MaterialLawAudit",
     "MeshGeometryInputs",
     "MeshSizingTargets",
     "MultiTempLutPlan",
@@ -56,6 +59,7 @@ __all__ = [
     "SteppingPlan",
     "arkkio_torque_nm",
     "axial_magnet_eddy_3d_factor",
+    "check_bh_material_law",
     "check_bh_saturation_extrapolation",
     "check_core_loss_freq_extrapolation",
     "check_d_axis_alignment",
