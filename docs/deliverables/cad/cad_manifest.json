@@ -1,0 +1,351 @@
+{
+  "project_name": "FE_S13_Rear_MGU_v2",
+  "topology": "radial_inner_rotor/spm_halbach",
+  "units": "mm",
+  "true_magnet_axial_segments": 75,
+  "exported_magnet_axial_segments": 8,
+  "analytical_volumes_m3": {
+    "stator_core_gross": 0.001505361,
+    "stator_core_steel_net": 0.001399986,
+    "rotor_core": 0.000230436,
+    "magnets": 0.000615674,
+    "rotor_sleeve": 0.000164698,
+    "shaft": 0.000450269,
+    "slot_total": 0.000816904,
+    "active_copper": 0.00041313,
+    "end_winding_copper": 0.000221713,
+    "slot_insulation_and_potting": 0.000545095,
+    "housing_envelope": 0.001354655
+  },
+  "cad_volumes_m3": {
+    "stator_core": 0.001505497,
+    "rotor_core": 0.000230436,
+    "rotor_shaft": 0.000450269,
+    "magnets": 0.00061536,
+    "rotor_sleeve": 0.000164698,
+    "winding_envelope": 0.000581705,
+    "housing_envelope": 0.001693318
+  },
+  "dxf_files": [
+    {
+      "filename": "stator_lamination_2d.dxf",
+      "relative_path": "dxf/stator_lamination_2d.dxf",
+      "format": "DXF_R2010",
+      "units": "mm",
+      "subsystem": "stator_lamination",
+      "entity_count": 772,
+      "solid_count": 0,
+      "volume_m3": null,
+      "bbox_min_mm": [
+        -102.3,
+        -102.3,
+        0.0
+      ],
+      "bbox_max_mm": [
+        102.3,
+        102.3,
+        0.0
+      ],
+      "layers": [
+        "ANNOTATIONS",
+        "CENTERLINES",
+        "STATOR_LAM",
+        "WINDING_SLOT"
+      ],
+      "bytes": 150634,
+      "sha256": "cbe073a5d8188fea098eee779dbef73a1d7471887b1b474daed26b3146e6c9d7"
+    },
+    {
+      "filename": "rotor_lamination_2d.dxf",
+      "relative_path": "dxf/rotor_lamination_2d.dxf",
+      "format": "DXF_R2010",
+      "units": "mm",
+      "subsystem": "rotor_core",
+      "entity_count": 7,
+      "solid_count": 0,
+      "volume_m3": null,
+      "bbox_min_mm": [
+        -65.725,
+        -65.725,
+        0.0
+      ],
+      "bbox_max_mm": [
+        65.725,
+        65.725,
+        0.0
+      ],
+      "layers": [
+        "ANNOTATIONS",
+        "CENTERLINES",
+        "ROTOR_CORE",
+        "SHAFT"
+      ],
+      "bytes": 17661,
+      "sha256": "c2bade4f23a99e2930566a1da1db2fdb38cd1fc6095ee7f204f7ba40eca764d6"
+    },
+    {
+      "filename": "magnet_segment_2d.dxf",
+      "relative_path": "dxf/magnet_segment_2d.dxf",
+      "format": "DXF_R2010",
+      "units": "mm",
+      "subsystem": "magnet_pole",
+      "entity_count": 13,
+      "solid_count": 0,
+      "volume_m3": null,
+      "bbox_min_mm": [
+        -65.725,
+        -65.725,
+        0.0
+      ],
+      "bbox_max_mm": [
+        65.725,
+        65.725,
+        0.0
+      ],
+      "layers": [
+        "ANNOTATIONS",
+        "CENTERLINES",
+        "MAGNETS"
+      ],
+      "bytes": 18948,
+      "sha256": "2ca294180fcc79326b2a669d3feaee50b428f41fdf830beb497bf049cbf98fd5"
+    },
+    {
+      "filename": "motor_cross_section_2d.dxf",
+      "relative_path": "dxf/motor_cross_section_2d.dxf",
+      "format": "DXF_R2010",
+      "units": "mm",
+      "subsystem": "assembly_2d",
+      "entity_count": 845,
+      "solid_count": 0,
+      "volume_m3": null,
+      "bbox_min_mm": [
+        -113.3,
+        -113.3,
+        0.0
+      ],
+      "bbox_max_mm": [
+        113.3,
+        113.3,
+        0.0
+      ],
+      "layers": [
+        "AIRGAP_REF",
+        "ANNOTATIONS",
+        "BORE_SLEEVE",
+        "CENTERLINES",
+        "HOUSING_ENV",
+        "MAGNETS",
+        "ROTOR_CORE",
+        "ROTOR_SLEEVE",
+        "SHAFT",
+        "STATOR_LAM",
+        "WINDING_SLOT"
+      ],
+      "bytes": 162247,
+      "sha256": "796f456fe5f19ed04526f1a44c947207f98c372c4c6b4975a9a5eee500d1c2c3"
+    }
+  ],
+  "step_files": [
+    {
+      "filename": "stator_core.step",
+      "relative_path": "step/stator_core.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "stator_core",
+      "entity_count": 1,
+      "solid_count": 1,
+      "volume_m3": 0.0015054970326827857,
+      "bbox_min_mm": [
+        -93.0,
+        -93.0,
+        -75.0
+      ],
+      "bbox_max_mm": [
+        93.0,
+        93.0,
+        75.0
+      ],
+      "layers": [
+        "stator_core"
+      ],
+      "bytes": 1529430,
+      "sha256": "99c33d914e306bf118c7a3f10f0053728ecb810f0043f3869b82cf30453469b2"
+    },
+    {
+      "filename": "rotor_core.step",
+      "relative_path": "step/rotor_core.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "rotor_core",
+      "entity_count": 1,
+      "solid_count": 1,
+      "volume_m3": 0.00023043582114081132,
+      "bbox_min_mm": [
+        -43.75,
+        -43.75,
+        -75.0
+      ],
+      "bbox_max_mm": [
+        43.75,
+        43.75,
+        75.0
+      ],
+      "layers": [
+        "rotor_core"
+      ],
+      "bytes": 9569,
+      "sha256": "fc300d712fb7b19d41b284e23d01d98c37212745ba8bd2eeb19e494e277b66b2"
+    },
+    {
+      "filename": "rotor_shaft.step",
+      "relative_path": "step/rotor_shaft.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "rotor_shaft",
+      "entity_count": 1,
+      "solid_count": 1,
+      "volume_m3": 0.0004502687670757572,
+      "bbox_min_mm": [
+        -24.0,
+        -24.0,
+        -157.5
+      ],
+      "bbox_max_mm": [
+        24.0,
+        24.0,
+        157.5
+      ],
+      "layers": [
+        "rotor_shaft"
+      ],
+      "bytes": 9657,
+      "sha256": "f8643521f3ac53b66785e5b27e420995c686faa276933c222f2b1a37515b1a6e"
+    },
+    {
+      "filename": "rotor_magnets.step",
+      "relative_path": "step/rotor_magnets.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "rotor_magnets",
+      "entity_count": 128,
+      "solid_count": 128,
+      "volume_m3": 0.0006153600602872595,
+      "bbox_min_mm": [
+        -56.75,
+        -56.75,
+        -75.0
+      ],
+      "bbox_max_mm": [
+        56.75,
+        56.75,
+        75.0
+      ],
+      "layers": [
+        "rotor_magnets"
+      ],
+      "bytes": 2533976,
+      "sha256": "e26566a2afe184030f3865e7702377310bf9c099a62833b56b739a047294654b"
+    },
+    {
+      "filename": "rotor_sleeve.step",
+      "relative_path": "step/rotor_sleeve.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "rotor_sleeve",
+      "entity_count": 1,
+      "solid_count": 1,
+      "volume_m3": 0.00016469799486444535,
+      "bbox_min_mm": [
+        -59.75,
+        -59.75,
+        -75.0
+      ],
+      "bbox_max_mm": [
+        59.75,
+        59.75,
+        75.0
+      ],
+      "layers": [
+        "rotor_sleeve"
+      ],
+      "bytes": 9667,
+      "sha256": "8c323fd9c7ec6d007ee4bb505ed98666f80bd3c87b19b909ae7dd5634b5b3fb4"
+    },
+    {
+      "filename": "winding_envelope.step",
+      "relative_path": "step/winding_envelope.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "winding_envelope",
+      "entity_count": 2,
+      "solid_count": 2,
+      "volume_m3": 0.0005817050769485792,
+      "bbox_min_mm": [
+        -81.871,
+        -81.871,
+        -110.0
+      ],
+      "bbox_max_mm": [
+        81.871,
+        81.871,
+        110.0
+      ],
+      "layers": [
+        "winding_envelope"
+      ],
+      "bytes": 21306,
+      "sha256": "72c04fe0d0c7a4040065396a70607cf30bdd8c3491a5d8c8eddd8eb4b8dc28ac"
+    },
+    {
+      "filename": "housing_envelope.step",
+      "relative_path": "step/housing_envelope.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "housing_envelope",
+      "entity_count": 1,
+      "solid_count": 1,
+      "volume_m3": 0.0016933184402848976,
+      "bbox_min_mm": [
+        -103.0,
+        -103.0,
+        -137.5
+      ],
+      "bbox_max_mm": [
+        103.0,
+        103.0,
+        137.5
+      ],
+      "layers": [
+        "housing_envelope"
+      ],
+      "bytes": 9668,
+      "sha256": "abe734852cb0aa6b9f1df3f81fad6be497062be15a3401833b3ba92eca8c86f1"
+    },
+    {
+      "filename": "motor_assembly.step",
+      "relative_path": "step/motor_assembly.step",
+      "format": "STEP_AP214",
+      "units": "mm",
+      "subsystem": "motor_assembly",
+      "entity_count": 135,
+      "solid_count": 135,
+      "volume_m3": 0.005241283193284536,
+      "bbox_min_mm": [
+        -103.0,
+        -103.0,
+        -157.5
+      ],
+      "bbox_max_mm": [
+        103.0,
+        103.0,
+        157.5
+      ],
+      "layers": [
+        "motor_assembly"
+      ],
+      "bytes": 4153131,
+      "sha256": "d5302c3490fe363b37dd2c1e47c0d2f63efc274e87850c3dcd7161be0dbe8e9a"
+    }
+  ]
+}

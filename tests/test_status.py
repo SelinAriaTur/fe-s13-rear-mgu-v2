@@ -537,3 +537,219 @@ def test_status_surfaces_feasibility_warning_without_holding_gate3(tmp_path: Pat
     assert any("feasibility.cooling_jcu:" in w for w in report["warnings"])
     assert report["gate_auto_passed"][3] is True
     assert "[WARN] design_requirements.json" in text
+
+
+def test_host_env_check_and_missing_core_package_holds_gate4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Host environment is populated in status checks; missing core package holds Gate 4."""
+    proj = _seed_project(tmp_path, "host_env")
+    rep_ok = st.collect_status(proj)
+    assert "host_env" in rep_ok["checks"]
+    assert rep_ok["checks"]["host_env"]["core_packages_ok"] is True
+
+    monkeypatch.setattr(
+        st,
+        "_check_host_environment",
+        lambda: {
+            "platform": "Darwin",
+            "machine": "arm64",
+            "python_version": "3.12.0",
+            "is_macos_arm64": True,
+            "core_packages_ok": False,
+            "missing_core_packages": ["pydantic"],
+            "missing_optional_packages": [],
+        },
+    )
+    for pid in ("1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2", "4.1", "4.2"):
+        st.record_prompt_completion(proj, pid)
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Draft — Stage 1)", "Baseline v2 (Stage 2 Locked)"
+        ),
+        encoding="utf-8",
+    )
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    _write_customized_frozen_config(proj)
+    monkeypatch.setattr(
+        st,
+        "_check_smoke_status",
+        lambda root, run_smoke=False: {
+            "has_gmsh": True,
+            "has_meshio": True,
+            "has_getdp": True,
+            "fea_tools_available": True,
+            "tools_assumed": False,
+            "smoke_test_present": True,
+            "status": "passed",
+        },
+    )
+    rep_miss = st.collect_status(proj)
+    assert rep_miss["gate_auto_passed"][4] is False
+    assert rep_miss["held_gate"] == 4
+    assert any("core Python package(s) missing" in b for b in rep_miss["blockers"])
+
+
+def test_locked_curve_coverage_flags_frequency_and_temperature_gaps(tmp_path: Path) -> None:
+    """Locked core-loss CSV below f_e,max and demag CSV missing temp extremes emit [FLAG]."""
+    import hashlib
+
+    proj = _seed_project(tmp_path, "curve_cov")
+    mat_dir = proj / "data" / "materials"
+    mat_dir.mkdir(parents=True, exist_ok=True)
+    loss_csv = mat_dir / "test_steel_core_loss.csv"
+    loss_csv.write_text(
+        "thickness_m,b_peak_t,frequency_hz,loss_w_kg\n0.0002,1.5,50,1.5\n0.0002,1.5,400,19.0\n",
+        encoding="utf-8",
+    )
+    bh_csv = mat_dir / "test_steel_bh.csv"
+    bh_csv.write_text("h_a_m,b_t\n0,0\n300,1.9\n", encoding="utf-8")
+    demag_csv = mat_dir / "test_mag_demag.csv"
+    demag_csv.write_text("temp_c,h_a_m,b_t,j_t\n20,0,1.1,1.1\n150,0,0.9,0.9\n", encoding="utf-8")
+
+    stage_out = proj / "docs" / "stage_outputs"
+    stage_out.mkdir(parents=True, exist_ok=True)
+    (stage_out / "feasibility_screen_gate2.md").write_text(
+        "# Gate 2\n\n## Pole-Pair & Core-Loss Frequency Coverage (`f_e,max`)\n"
+        "| Pole Pairs `p` | Poles `2p` | `f_e,max` (Hz) |\n"
+        "| :---: | :---: | :---: |\n"
+        "| 4 | 8 | 1200.0 |\n",
+        encoding="utf-8",
+    )
+
+    files_meta = [
+        {
+            "target_path": p.relative_to(proj).as_posix(),
+            "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+            "origin": "csv:test",
+        }
+        for p in (loss_csv, bh_csv, demag_csv)
+    ]
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": files_meta,
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    _write_customized_frozen_config(proj)
+
+    rep = st.collect_status(proj)
+    txt = st.format_status(rep)
+    assert "Flags requiring human confirmation:" in txt
+    assert any("test_steel_core_loss.csv" in f for f in rep["engineering_flags"])
+    assert any("test_mag_demag.csv" in f for f in rep["engineering_flags"])
+
+
+def test_deliverables_summary_cad_manifest_and_envelope_plot_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Gate 7 JSON PENDING saturation holds Gate 7 & emits [FLAG]; failed CAD holds Gate 7; missing PNG warns."""
+    proj = _seed_project(tmp_path, "deliv_checks")
+    monkeypatch.setattr(
+        st,
+        "_check_smoke_status",
+        lambda root, run_smoke=False: {
+            "has_gmsh": True,
+            "has_meshio": True,
+            "has_getdp": True,
+            "fea_tools_available": True,
+            "tools_assumed": False,
+            "smoke_test_present": True,
+            "status": "passed",
+        },
+    )
+    (proj / "docs" / "mission_brief.md").write_text(
+        "# Mission Brief\n- **Application & Duty Class:** EV axle\n", encoding="utf-8"
+    )
+    baseline = proj / "docs" / "Baseline_Requirements_Master.md"
+    baseline.write_text(
+        baseline.read_text(encoding="utf-8").replace(
+            "Baseline v1 (Draft — Stage 1)", "Baseline v3 (Design Freeze)"
+        ),
+        encoding="utf-8",
+    )
+    (proj / "library_lock.json").write_text(
+        json.dumps(
+            {
+                "upstream_repo": "EM-Design-Workflow",
+                "selected_materials": ["vac_vacodur_49"],
+                "selected_standards": [],
+                "files": [],
+                "link_only_pdfs": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    _write_customized_frozen_config(proj)
+    (proj / "docs" / "analytical_screening_results.md").write_text("# Sizing\n", encoding="utf-8")
+    (proj / "docs" / "flux_map_lut.csv").write_text("id,iq\n", encoding="utf-8")
+    (proj / "docs" / "fea_demag_audit_summary.md").write_text("# Demag\n", encoding="utf-8")
+    for pid, _ in st.PROMPT_ORDER:
+        st.record_prompt_completion(proj, pid)
+
+    deliv = proj / "docs" / "deliverables"
+    deliv.mkdir(parents=True, exist_ok=True)
+    summary_path = deliv / "design_package_summary.json"
+    summary_payload = {
+        "gate7_checklist": [
+            {
+                "gate_item": "Core Magnetic Saturation",
+                "criterion": "B <= knee",
+                "measured": "B_tooth=2.250 T > 2.150 T (confirm to proceed)",
+                "status": "PENDING",
+            }
+        ],
+        "em_summary": {
+            "stator_tooth_flux_density_t": 2.25,
+            "stator_yoke_flux_density_t": 1.80,
+            "saturation_exceedance_confirmed": False,
+        },
+        "requirements": {"stator_steel": {"b_saturation_knee_t": 2.15}},
+    }
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
+
+    rep_pending = st.collect_status(proj)
+    assert rep_pending["held_gate"] == 7
+    assert rep_pending["gate_auto_passed"][7] is False
+    assert any("magnetic saturation:" in f for f in rep_pending["engineering_flags"])
+    assert any("torque_power_speed_analytical.png missing" in w for w in rep_pending["warnings"])
+    assert any("torque_power_speed_fea.png missing" in w for w in rep_pending["warnings"])
+
+    summary_payload["gate7_checklist"][0]["status"] = "PASS"
+    summary_payload["em_summary"]["saturation_exceedance_confirmed"] = True
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
+    rep_pass = st.collect_status(proj)
+    assert rep_pass["gate_auto_passed"][7] is True
+    assert not any("magnetic saturation:" in f for f in rep_pass["engineering_flags"])
+
+    cad_dir = deliv / "cad"
+    cad_dir.mkdir(parents=True, exist_ok=True)
+    (cad_dir / "cad_manifest.json").write_text(
+        json.dumps({"step_roundtrip_passed": False, "dxf_check_passed": True}),
+        encoding="utf-8",
+    )
+    rep_cad_fail = st.collect_status(proj)
+    assert rep_cad_fail["held_gate"] == 7
+    assert rep_cad_fail["gate_auto_passed"][7] is False
+    assert any("CAD verification failed" in b for b in rep_cad_fail["blockers"])

@@ -1,4 +1,4 @@
-# Pinned Material Catalog Summary (upstream commit `a76555aaf578058e34a37dc2de85cc1053d9dd67`)
+# Pinned Material Catalog Summary (upstream commit `99635d1a8fd2e6fb4edba7779e5f92bace5c47bc`)
 
 Local snapshot of covered entries from `EM-Design-Workflow/data/materials/catalog.yaml`. Prompt 2.1 reads this file as the already-covered set; refresh from upstream with `python3 scripts/lock_materials.py list`.
 

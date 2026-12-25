@@ -549,6 +549,8 @@ def test_load_fluid_props_csv_smoke_on_locked_dowtherm() -> None:
     from src.thermal.lptn_prescreening import PROJECT_ROOT
 
     csv_path = PROJECT_ROOT / "data" / "materials" / "dow_dowtherm_sr1_50pct_fluid_props.csv"
+    if not csv_path.is_file():
+        pytest.skip("dow_dowtherm_sr1_50pct_fluid_props.csv not locked (project uses castrol_on_dc15)")
     fp = load_fluid_props_csv(csv_path, 60.0)
     assert fp.density_kg_m3 > 0.0
     assert fp.specific_heat_j_kgk > 0.0

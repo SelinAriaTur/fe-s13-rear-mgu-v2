@@ -52,3 +52,15 @@
 - prompt_id: 6.3b
   completed_on: '2026-12-24'
   output: docs/fea_demag_audit_summary.md
+- prompt_id: '7.1'
+  completed_on: '2026-12-24'
+  output: docs/efficiency_map_data.csv
+- prompt_id: '7.2'
+  completed_on: '2026-12-24'
+  output: .agents/skills/cad-and-deliverables-package/SKILL.md
+- prompt_id: '7.3'
+  completed_on: '2026-12-25'
+  output: docs/deliverables/design_report_v1.md
+- prompt_id: '7.4'
+  completed_on: '2026-12-25'
+  output: docs/gate7_audit.md

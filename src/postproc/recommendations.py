@@ -71,6 +71,11 @@ class RecommendationContext:
     mass_declaration_band_pct: float
     overhead_estimate_fraction_of_dry: float
 
+    # Optional Magnetic Saturation Exception Check
+    stator_tooth_flux_density_t: Optional[float] = None
+    stator_yoke_flux_density_t: Optional[float] = None
+    stator_b_saturation_knee_t: Optional[float] = None
+
 
 _PRIORITY_ORDER = {"P0_CRITICAL": 0, "P1_HIGH": 1, "P2_MEDIUM": 2}
 
@@ -147,6 +152,40 @@ def generate_engineering_recommendations(ctx: RecommendationContext) -> list[Eng
             ],
             "Mechanical Lead",
         )
+
+    # 1b. Magnetic Saturation Above Material Knee
+    if ctx.stator_b_saturation_knee_t is not None and ctx.stator_b_saturation_knee_t > 0.0:
+        b_knee = ctx.stator_b_saturation_knee_t
+        tooth_over = ctx.stator_tooth_flux_density_t is not None and ctx.stator_tooth_flux_density_t > b_knee
+        yoke_over = ctx.stator_yoke_flux_density_t is not None and ctx.stator_yoke_flux_density_t > b_knee
+        if tooth_over or yoke_over:
+            is_p0 = yoke_over or (
+                ctx.stator_tooth_flux_density_t is not None
+                and ctx.stator_tooth_flux_density_t > 1.05 * b_knee
+            )
+            tooth_str = (
+                f"{ctx.stator_tooth_flux_density_t:.3f} T"
+                if ctx.stator_tooth_flux_density_t is not None
+                else "N/A"
+            )
+            yoke_str = (
+                f"{ctx.stator_yoke_flux_density_t:.3f} T"
+                if ctx.stator_yoke_flux_density_t is not None
+                else "N/A"
+            )
+            _add(
+                "NEXT_ITERATION",
+                "P0_CRITICAL" if is_p0 else "P1_HIGH",
+                "Electromagnetics / Magnetic Saturation",
+                "Confirm or relieve stator core magnetic saturation above material knee",
+                f"B_tooth={tooth_str}, B_yoke={yoke_str}, b_saturation_knee_t={b_knee:.3f} T",
+                "Operating bulk tooth or yoke flux density exceeds the core alloy saturation knee, causing steep MMF/magnetizing current rise and nonlinear core-loss amplification.",
+                [
+                    "Confirm with the principal engineer whether to accept saturation above the material knee (set saturation_exceedance_confirmed=True on ElectromagneticSummary).",
+                    "Otherwise widen stator teeth / deepen yoke or upgrade to a higher-saturation electrical steel.",
+                ],
+                "EM Lead",
+            )
 
     # 2. Thermal & Cooling
     min_thermal_margin = min(ctx.winding_cont_margin_k, ctx.winding_pulse_margin_k, ctx.magnet_margin_k)

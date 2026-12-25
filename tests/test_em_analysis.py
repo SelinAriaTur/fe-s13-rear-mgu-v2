@@ -588,3 +588,216 @@ def test_check_bh_material_law() -> None:
         check_bh_material_law([1.0], [100.0, 200.0], b2_table, nu_table)
     with pytest.raises(ValueError, match="strictly increasing"):
         check_bh_material_law([1.0], [100.0], [0.0, 1.0, 1.0], [10.0, 20.0, 30.0])
+
+
+def _build_synthetic_ring_mesh(
+    r_in_m: float,
+    r_out_m: float,
+    n_theta: int,
+    n_radial: int,
+    inner_shift_x_m: float = 0.0,
+    inner_shift_y_m: float = 0.0,
+) -> tuple[list[list[tuple[float, float]]], list[list[float]], list[tuple[float, float]], list[float]]:
+    """Build structured triangular annulus mesh with optional shift applied linearly to inner boundary."""
+    dr = (r_out_m - r_in_m) / n_radial
+    dth = 2.0 * math.pi / n_theta
+
+    undef_r: list[list[float]] = []
+    def_xy: list[list[tuple[float, float]]] = []
+    for ir in range(n_radial + 1):
+        r = r_in_m + ir * dr
+        s = (r - r_in_m) / (r_out_m - r_in_m)
+        dx = (1.0 - s) * inner_shift_x_m
+        dy = (1.0 - s) * inner_shift_y_m
+        row_r: list[float] = []
+        row_xy: list[tuple[float, float]] = []
+        for it in range(n_theta):
+            th = it * dth
+            row_r.append(r)
+            row_xy.append((r * math.cos(th) + dx, r * math.sin(th) + dy))
+        undef_r.append(row_r)
+        def_xy.append(row_xy)
+
+    tri_verts: list[list[tuple[float, float]]] = []
+    tri_undef_r: list[list[float]] = []
+    tri_centroids: list[tuple[float, float]] = []
+    tri_areas: list[float] = []
+    for ir in range(n_radial):
+        for it in range(n_theta):
+            it_n = (it + 1) % n_theta
+            quad_xy = [
+                def_xy[ir][it],
+                def_xy[ir + 1][it],
+                def_xy[ir + 1][it_n],
+                def_xy[ir][it_n],
+            ]
+            quad_r = [
+                undef_r[ir][it],
+                undef_r[ir + 1][it],
+                undef_r[ir + 1][it_n],
+                undef_r[ir][it_n],
+            ]
+            for idx_a, idx_b, idx_c in ((0, 1, 2), (0, 2, 3)):
+                p0, p1, p2 = quad_xy[idx_a], quad_xy[idx_b], quad_xy[idx_c]
+                area = 0.5 * abs(
+                    (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1])
+                )
+                cx = (p0[0] + p1[0] + p2[0]) / 3.0
+                cy = (p0[1] + p1[1] + p2[1]) / 3.0
+                tri_verts.append([p0, p1, p2])
+                tri_undef_r.append([quad_r[idx_a], quad_r[idx_b], quad_r[idx_c]])
+                tri_centroids.append((cx, cy))
+                tri_areas.append(area)
+
+    return tri_verts, tri_undef_r, tri_centroids, tri_areas
+
+
+def test_maxwell_stress_eggshell_force_synthetic_ring() -> None:
+    from src.fea.em_analysis import (
+        eggshell_nodal_weights_from_radius,
+        maxwell_stress_eggshell_force_n,
+    )
+
+    r_in = 0.0600
+    r_out = 0.0606
+    length_m = 0.15
+    shift_m = 0.000125
+    n_theta = 360
+
+    # Case 1: Uniform 1 T field (Bx = 1.0, By = 0.0) -> force must be 0 on concentric & shifted rings.
+    for n_rad in (1, 2):
+        for dx in (0.0, shift_m):
+            verts, ur, cents, areas = _build_synthetic_ring_mesh(
+                r_in, r_out, n_theta, n_rad, inner_shift_x_m=dx
+            )
+            weights = eggshell_nodal_weights_from_radius(ur, r_rotor_side_m=r_in, r_stator_side_m=r_out)
+            bx = [1.0] * len(verts)
+            by = [0.0] * len(verts)
+            fx, fy, fmag = maxwell_stress_eggshell_force_n(length_m, verts, weights, bx, by)
+            assert abs(fx) < 1e-9
+            assert abs(fy) < 1e-9
+            assert fmag < 1e-9
+
+    # Demonstrate old uniform-ring helper fails badly (~ -2,367 N) on shifted 1-layer ring with uniform 1 T Bx.
+    verts_s, _, cents_s, areas_s = _build_synthetic_ring_mesh(
+        r_in, r_out, n_theta, 1, inner_shift_x_m=shift_m
+    )
+    thetas_s = [math.atan2(cy, cx) for cx, cy in cents_s]
+    brs_s = [math.cos(th) for th in thetas_s]
+    bts_s = [-math.sin(th) for th in thetas_s]
+    fx_old, _, _ = maxwell_stress_ump_force_n(length_m, r_in, r_out, thetas_s, brs_s, bts_s, areas_s)
+    assert fx_old < -2000.0
+
+    # Case 2: 1,000 A wire (+z) at rotor center (dx, 0) in uniform By = 0.5 T field -> Fx = -I * B * L = -75 N.
+    current_a = 1000.0
+    b_ext_y = 0.5
+    for n_rad in (1, 2):
+        for dx in (0.0, shift_m):
+            verts, ur, cents, _ = _build_synthetic_ring_mesh(
+                r_in, r_out, n_theta, n_rad, inner_shift_x_m=dx
+            )
+            weights = eggshell_nodal_weights_from_radius(ur, r_rotor_side_m=r_in, r_stator_side_m=r_out)
+            bx_w: list[float] = []
+            by_w: list[float] = []
+            for cx, cy in cents:
+                rx, ry = cx - dx, cy
+                r2 = rx * rx + ry * ry
+                coeff = MU_0 * current_a / (2.0 * math.pi * r2)
+                bx_w.append(-coeff * ry)
+                by_w.append(b_ext_y + coeff * rx)
+            fx, fy, _ = maxwell_stress_eggshell_force_n(length_m, verts, weights, bx_w, by_w)
+            assert fx == pytest.approx(-75.0, rel=1e-2)
+            assert abs(fy) < 1e-2
+
+            # Outer-rotor weight convention flips sign to +75 N.
+            if n_rad == 1 and dx == shift_m:
+                w_outer = eggshell_nodal_weights_from_radius(
+                    ur, r_rotor_side_m=r_out, r_stator_side_m=r_in
+                )
+                fx_out, fy_out, _ = maxwell_stress_eggshell_force_n(length_m, verts, w_outer, bx_w, by_w)
+                assert fx_out == pytest.approx(75.0, rel=1e-2)
+                assert abs(fy_out) < 1e-2
+
+    # Case 3: Sign flip on reversed shift and pull towards the narrowed gap (+x shift -> +x pull).
+    g_nom = r_out - r_in
+    b0 = 0.8 * g_nom
+    forces_x: dict[float, float] = {}
+    for dx in (shift_m, -shift_m):
+        verts, ur, cents, _ = _build_synthetic_ring_mesh(
+            r_in, r_out, n_theta, 2, inner_shift_x_m=dx
+        )
+        weights = eggshell_nodal_weights_from_radius(ur, r_rotor_side_m=r_in, r_stator_side_m=r_out)
+        bx_d: list[float] = []
+        by_d: list[float] = []
+        for cx, cy in cents:
+            th = math.atan2(cy, cx)
+            g_loc = g_nom - dx * math.cos(th)
+            br = b0 / g_loc
+            bx_d.append(br * math.cos(th))
+            by_d.append(br * math.sin(th))
+        fx, fy, _ = maxwell_stress_eggshell_force_n(length_m, verts, weights, bx_d, by_d)
+        # Single-orientation quad diagonal split leaves a tiny (~0.015 N) y-residual on large Fx
+        assert abs(fy) < 1e-3 * abs(fx)
+        forces_x[dx] = fx
+    assert forces_x[shift_m] > 0.0
+    assert forces_x[-shift_m] == pytest.approx(-forces_x[shift_m], rel=1e-3)
+
+
+def test_check_magnetic_saturation_limits() -> None:
+    """Bulk tooth/yoke B_steel checks flag knee and table-ceiling exceedances for human confirmation."""
+    from src.fea.em_analysis import check_magnetic_saturation_limits
+
+    ok = check_magnetic_saturation_limits(
+        b_tooth_t=2.05,
+        b_yoke_t=1.75,
+        b_saturation_knee_t=2.15,
+        b_rotor_yoke_t=1.60,
+        b_table_max_t=2.35,
+    )
+    assert ok.exceeds_knee is False
+    assert ok.exceeds_table_max is False
+    assert ok.requires_human_confirmation is False
+    assert ok.flags == ()
+    assert ok.tooth_ratio_to_knee == pytest.approx(2.05 / 2.15)
+    assert ok.yoke_ratio_to_knee == pytest.approx(1.75 / 2.15)
+
+    tooth_over = check_magnetic_saturation_limits(
+        b_tooth_t=2.24,
+        b_yoke_t=1.80,
+        b_saturation_knee_t=2.15,
+    )
+    assert tooth_over.exceeds_knee is True
+    assert tooth_over.exceeds_table_max is False
+    assert tooth_over.requires_human_confirmation is True
+    assert any("Stator tooth" in f and "2.150 T" in f for f in tooth_over.flags)
+
+    yoke_over = check_magnetic_saturation_limits(
+        b_tooth_t=2.00,
+        b_yoke_t=2.20,
+        b_saturation_knee_t=2.15,
+    )
+    assert yoke_over.exceeds_knee is True
+    assert yoke_over.requires_human_confirmation is True
+    assert any("Stator yoke" in f for f in yoke_over.flags)
+
+    rotor_and_table_over = check_magnetic_saturation_limits(
+        b_tooth_t=2.40,
+        b_yoke_t=1.90,
+        b_rotor_yoke_t=2.22,
+        b_saturation_knee_t=2.15,
+        b_table_max_t=2.35,
+    )
+    assert rotor_and_table_over.exceeds_knee is True
+    assert rotor_and_table_over.exceeds_table_max is True
+    assert rotor_and_table_over.requires_human_confirmation is True
+    assert any("Rotor yoke" in f for f in rotor_and_table_over.flags)
+    assert any("table ceiling" in f for f in rotor_and_table_over.flags)
+
+    with pytest.raises(ValueError, match="b_tooth_t"):
+        check_magnetic_saturation_limits(0.0, 1.5, 2.15)
+    with pytest.raises(ValueError, match="b_saturation_knee_t"):
+        check_magnetic_saturation_limits(1.8, 1.5, -2.0)
+    with pytest.raises(ValueError, match="b_rotor_yoke_t"):
+        check_magnetic_saturation_limits(1.8, 1.5, 2.15, b_rotor_yoke_t=0.0)
+    with pytest.raises(ValueError, match="b_table_max_t"):
+        check_magnetic_saturation_limits(1.8, 1.5, 2.15, b_table_max_t=-1.0)

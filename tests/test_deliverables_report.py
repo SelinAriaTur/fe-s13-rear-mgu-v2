@@ -894,3 +894,145 @@ def test_gate7_flags_unverified_or_failed_transient_torsional_crossings(tmp_path
         joined_pdf = b"\n".join(extracted_chunks)
         assert b"Torsional transient=N/A." in joined_pdf
         assert b"Torsional transient=PENDING" not in joined_pdf
+
+
+def test_compliance_not_verified_status_and_gate7_counts(tmp_path: Path) -> None:
+    import base64
+    import zlib
+
+    from src.postproc.design_report import (
+        render_design_report_markdown,
+        render_design_report_pdf,
+        summarize_compliance_statuses,
+    )
+
+    base = _synthetic_package(fault_fail=False)
+    row_pass = ComplianceCheckItem(
+        constraint_id="REG-01",
+        parameter="Active mass",
+        required_limit="<= 25 kg",
+        achieved_value="16.4 kg",
+        status="PASS",
+        citation="test_spec.pdf §1.1",
+    )
+    row_nv = ComplianceCheckItem(
+        constraint_id="REG-02",
+        parameter="Cost cap",
+        required_limit="<= 10,000 EUR",
+        achieved_value="No BOM pricing evidence",
+        status="NOT_VERIFIED",
+        citation="test_spec.pdf §1.2",
+    )
+    row_fail = ComplianceCheckItem(
+        constraint_id="REG-03",
+        parameter="Peak power",
+        required_limit="<= 350 kW DC",
+        achieved_value="360 kW DC",
+        status="FAIL",
+        citation="test_spec.pdf §1.3",
+    )
+    row_waiver = ComplianceCheckItem(
+        constraint_id="REG-04",
+        parameter="Lamination floor",
+        required_limit=">= 0.20 mm",
+        achieved_value="0.15 mm",
+        status="WAIVER_REQ",
+        citation="test_spec.pdf §1.4",
+    )
+
+    def _reg_item(pkg_mod: DesignDeliverablePackage):
+        return next(it for it in evaluate_gate_7_readiness(pkg_mod) if "Regulatory" in it.gate_item)
+
+    # 1. Only NOT_VERIFIED non-PASS rows -> PENDING (never PASS), all 4 counts reported.
+    pkg_nv = base.model_copy(update={"compliance_matrix": [row_pass, row_nv]})
+    counts_nv = summarize_compliance_statuses(pkg_nv.compliance_matrix)
+    assert counts_nv == {"PASS": 1, "FAIL": 0, "WAIVER_REQ": 0, "NOT_VERIFIED": 1, "total": 2}
+    reg_nv = _reg_item(pkg_nv)
+    assert reg_nv.status == "PENDING"
+    assert "1 PASS" in reg_nv.measured
+    assert "0 FAIL" in reg_nv.measured
+    assert "0 WAIVER_REQ" in reg_nv.measured
+    assert "1 NOT_VERIFIED" in reg_nv.measured
+
+    # Exported Gate 7 status must be HOLD_OPEN_ISSUES when any row is NOT_VERIFIED.
+    res_nv = export_design_deliverables_package(pkg_nv, tmp_path / "nv", generate_cad=False, generate_pdf=False)
+    assert res_nv.gate7_status == "HOLD_OPEN_ISSUES"
+
+    # 2. FAIL or WAIVER_REQ alongside NOT_VERIFIED -> FAIL.
+    reg_fail = _reg_item(base.model_copy(update={"compliance_matrix": [row_pass, row_nv, row_fail]}))
+    assert reg_fail.status == "FAIL"
+    assert "1 FAIL" in reg_fail.measured and "1 NOT_VERIFIED" in reg_fail.measured
+
+    reg_waiver = _reg_item(base.model_copy(update={"compliance_matrix": [row_pass, row_nv, row_waiver]}))
+    assert reg_waiver.status == "FAIL"
+    assert "1 WAIVER_REQ" in reg_waiver.measured and "1 NOT_VERIFIED" in reg_waiver.measured
+
+    # 3. OD envelope overflow alongside NOT_VERIFIED -> FAIL.
+    pkg_od_bad = pkg_nv.model_copy(
+        update={"geometry": pkg_nv.geometry.model_copy(update={"housing_outer_diameter_m": 0.250})}
+    )
+    assert _reg_item(pkg_od_bad).status == "FAIL"
+
+    # 4. Markdown and PDF reports show NOT_VERIFIED and full per-status counts.
+    md_text = render_design_report_markdown(pkg_nv)
+    assert "NOT_VERIFIED" in md_text
+    assert "1 PASS, 0 FAIL, 0 WAIVER_REQ, 1 NOT_VERIFIED (of 2)" in md_text
+
+    pdf_out = render_design_report_pdf(pkg_nv, tmp_path / "compliance_nv.pdf")
+    if pdf_out is not None:
+        raw_pdf = pdf_out.read_bytes()
+        chunks = [raw_pdf]
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw_pdf, flags=re.DOTALL):
+            data = m.group(1).strip()
+            if data.endswith(b"~>"):
+                data = base64.a85decode(data[:-2])
+            try:
+                chunks.append(zlib.decompress(data))
+            except zlib.error:
+                chunks.append(data)
+        joined = b"\n".join(chunks)
+        assert b"NOT_VERIFIED" in joined
+        assert b"1 PASS, 0 FAIL, 0 WAIVER_REQ, 1 NOT_VERIFIED" in joined
+
+
+def test_core_magnetic_saturation_gate7_and_recommendation(tmp_path: Path) -> None:
+    """Saturation above stator_steel.b_saturation_knee_t holds Gate 7 PENDING until confirmed by user."""
+    base = _synthetic_package()
+    sat_ok = next(i for i in evaluate_gate_7_readiness(base) if i.gate_item == "Core Magnetic Saturation")
+    assert sat_ok.status == "PASS"
+    assert "2.120 T" in sat_ok.measured
+
+    em_over = base.em_summary.model_copy(
+        update={"stator_tooth_flux_density_t": 2.24, "saturation_exceedance_confirmed": False}
+    )
+    pkg_over = base.model_copy(update={"em_summary": em_over})
+    sat_pending = next(i for i in evaluate_gate_7_readiness(pkg_over) if i.gate_item == "Core Magnetic Saturation")
+    assert sat_pending.status == "PENDING"
+    assert "confirm to proceed" in sat_pending.measured
+
+    res_hold = export_design_deliverables_package(
+        pkg_over, tmp_path / "sat_hold", generate_cad=False, generate_pdf=False
+    )
+    assert res_hold.gate7_status == "HOLD_OPEN_ISSUES"
+    summary_data = json.loads(res_hold.summary_json_path.read_text(encoding="utf-8"))
+    assert any(
+        r["domain"] == "Electromagnetics / Magnetic Saturation"
+        for r in summary_data["recommendations"]
+    )
+
+    em_conf = base.em_summary.model_copy(
+        update={"stator_tooth_flux_density_t": 2.24, "saturation_exceedance_confirmed": True}
+    )
+    pkg_conf = base.model_copy(update={"em_summary": em_conf})
+    sat_conf = next(i for i in evaluate_gate_7_readiness(pkg_conf) if i.gate_item == "Core Magnetic Saturation")
+    assert sat_conf.status == "PASS"
+    assert "confirmed by user" in sat_conf.measured
+
+    res_conf = export_design_deliverables_package(
+        pkg_conf, tmp_path / "sat_conf", generate_cad=False, generate_pdf=False
+    )
+    summary_conf = json.loads(res_conf.summary_json_path.read_text(encoding="utf-8"))
+    assert any(
+        r["domain"] == "Electromagnetics / Magnetic Saturation"
+        for r in summary_conf["recommendations"]
+    )

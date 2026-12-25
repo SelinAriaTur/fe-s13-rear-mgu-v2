@@ -27,6 +27,7 @@ from src.postproc.design_report import (
     export_design_deliverables_package,
     render_design_report_markdown,
     render_design_report_pdf,
+    summarize_compliance_statuses,
 )
 from src.postproc.envelope_plots import (
     TorquePowerSpeedCurve,
@@ -74,4 +75,5 @@ __all__ = [
     "plot_torque_power_speed_curves",
     "render_design_report_markdown",
     "render_design_report_pdf",
+    "summarize_compliance_statuses",
 ]

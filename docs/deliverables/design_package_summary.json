@@ -1,0 +1,1879 @@
+{
+  "doc_control": {
+    "report_id": "FE_S13_Rear_MGU_v2-DR-v1",
+    "revision": "v1.0",
+    "date_utc": "2026-12-25T11:22:47Z",
+    "author": "EM-Design-Workflow Agent",
+    "reviewer": "Principal Electrical Engineer",
+    "library_lock_sha": "99635d1a8fd2e6fb4edba7779e5f92bace5c47bc",
+    "design_status": "CANDIDATE_REVIEW"
+  },
+  "requirements": {
+    "project_metadata": {
+      "project_name": "FE_S13_Rear_MGU_v2",
+      "version": "2.1.0",
+      "schema_version": "2.3",
+      "status": "FROZEN_BASE",
+      "timestamp_utc": "2026-12-23T17:50:00Z"
+    },
+    "library_provenance": {
+      "upstream_repo": "EM-Design-Workflow",
+      "upstream_commit_sha": "4716233ffe2e5a12589a76589e8c1ea45ed35dd3",
+      "library_lock_file": "library_lock.json"
+    },
+    "machine_topology": {
+      "flux_direction": "radial_inner_rotor",
+      "rotor_type": "spm_halbach",
+      "winding_type": "distributed",
+      "axial_skew_steps": 1,
+      "total_skew_angle_mech_deg": 0.0
+    },
+    "regulatory_envelope": {
+      "max_outer_diameter_m": 0.215,
+      "stator_housing_radial_thickness_m": 0.01,
+      "max_axial_length_m": 0.32,
+      "max_active_mass_kg": 24.0,
+      "base_speed_rpm": 7500.0,
+      "max_operating_speed_rpm": 22000.0,
+      "overspeed_factor": 1.2,
+      "t_ambient_min_c": -20.0,
+      "t_ambient_max_c": 45.0,
+      "min_steel_lamination_thickness_m": 0.00005,
+      "mechanical_airgap_min_m": 0.001,
+      "non_active_axial_allowance_m": 0.055,
+      "operating_altitude_m": 2400.0,
+      "banned_materials": [
+        "beryllium_over_2.5pct",
+        "pfas_fluorinated_dielectric",
+        "cnt_composites"
+      ]
+    },
+    "duty_cycle_and_objectives": {
+      "continuous_active_power_w": 180000.0,
+      "peak_regen_power_w": 350000.0,
+      "peak_pulse_duration_s": 10.0,
+      "operating_points": [
+        {
+          "point_id": "OP1_LAUNCH_EXIT",
+          "speed_rpm": 8000.0,
+          "torque_nm": 415.0,
+          "weight": 0.08,
+          "mode": "drive"
+        },
+        {
+          "point_id": "OP2_RACE_ACCEL",
+          "speed_rpm": 13000.0,
+          "torque_nm": 190.0,
+          "weight": 0.2,
+          "mode": "drive"
+        },
+        {
+          "point_id": "OP3_CRUISE_EM",
+          "speed_rpm": 16500.0,
+          "torque_nm": 65.0,
+          "weight": 0.27,
+          "mode": "drive"
+        },
+        {
+          "point_id": "OP4_TOP_SPEED_FW",
+          "speed_rpm": 21000.0,
+          "torque_nm": 135.0,
+          "weight": 0.05,
+          "mode": "drive"
+        },
+        {
+          "point_id": "OP5_PEAK_REGEN",
+          "speed_rpm": 14500.0,
+          "torque_nm": -230.0,
+          "weight": 0.14,
+          "mode": "regen"
+        },
+        {
+          "point_id": "OP6_LIFT_REGEN",
+          "speed_rpm": 9500.0,
+          "torque_nm": -80.0,
+          "weight": 0.26,
+          "mode": "regen"
+        }
+      ],
+      "mass_equivalence_kg_per_kw_loss": 4.0,
+      "housing_mass_overhead_ratio": 0.45
+    },
+    "electrical_operating_limits": {
+      "v_dc_bus_nominal_v": 820.0,
+      "v_dc_bus_max_v": 1000.0,
+      "v_dc_bus_min_v": 620.0,
+      "i_phase_max_arms": 380.0,
+      "i_phase_cont_arms": 230.0,
+      "f_switching_pwm_hz": 20000.0,
+      "inverter_modulation_index_max": 0.95,
+      "min_pwm_to_fund_ratio": 12.0,
+      "ucg_safe_state": "active_short_circuit",
+      "pdiv_min_v_pk": 2900.0,
+      "peak_active_power_w": 350000.0,
+      "num_phases": 6,
+      "winding_set_shift_deg": 30.0,
+      "max_voltage_overshoot_factor": 1.6,
+      "min_power_factor_rated": 0.88,
+      "inverter_loss_model": {
+        "r_ds_on_ohm": 0.00286,
+        "e_sw_total_j_at_ref": 0.0158,
+        "v_ref_v": 900.0,
+        "i_ref_a": 380.0
+      }
+    },
+    "stator_steel": {
+      "catalog_id": "vac_vacoflux_48",
+      "grade_name": "VACOFLUX 48",
+      "lamination_thickness_m": 0.0001,
+      "stacking_factor_kst": 0.93,
+      "mass_density_kg_m3": 8120.0,
+      "electrical_resistivity_ohm_m": 4.2e-7,
+      "b_saturation_knee_t": 2.3,
+      "reference_core_loss": {
+        "b_peak_t": 1.5,
+        "frequency_hz": 1000.0,
+        "loss_w_kg": 38.0
+      },
+      "core_loss_build_factor": 1.2
+    },
+    "rotor_core_and_shaft": {
+      "catalog_id": null,
+      "core_material_name": "Ti-6Al-4V Grade 5 (AMS 4928)",
+      "is_magnetic": false,
+      "mass_density_kg_m3": 4430.0,
+      "yield_strength_pa": 880000000.0,
+      "youngs_modulus_pa": 113800000000.0,
+      "cte_per_k": 8.6e-6,
+      "shaft_material_name": "17-4PH Stainless (UNS S17400, Cond. H925)",
+      "shaft_youngs_modulus_pa": 196000000000.0,
+      "shaft_yield_strength_pa": 1070000000.0,
+      "shaft_inner_diameter_m": 0.022,
+      "shaft_outer_diameter_min_m": 0.035,
+      "bearing_span_m": 0.265,
+      "bearing_radial_stiffness_n_m": 250000000.0,
+      "housing_material_name": "Al 7075-T6",
+      "housing_cte_per_k": 0.0000234,
+      "housing_yield_strength_pa": 455000000.0,
+      "shaft_ultimate_strength_pa": 1170000000.0,
+      "shaft_mass_density_kg_m3": 7750.0,
+      "overhang_length_m": 0.035,
+      "bearing_min_l10h_hours": 300.0,
+      "sc_mech_safety_factor_min": 1.25
+    },
+    "permanent_magnet": {
+      "catalog_id": "arnold_recoma_35e",
+      "grade_name": "RECOMA 35E",
+      "mass_density_kg_m3": 8300.0,
+      "remanence_br_20c_t": 1.19,
+      "coercivity_hcj_20c_a_m": 1800000.0,
+      "t_magnet_max_c": 200.0,
+      "remanence_br_tmax_t": 1.115,
+      "coercivity_hcj_tmax_a_m": 990000.0,
+      "knee_field_hk_tmax_a_m": 845700.0,
+      "recoil_permeability_mu_r": 1.05,
+      "temp_coef_br_pct_per_k": -0.035,
+      "temp_coef_hcj_pct_per_k": -0.25,
+      "electrical_resistivity_ohm_m": 9e-7,
+      "max_continuous_temp_c": 300.0,
+      "axial_segment_length_m": 0.002,
+      "youngs_modulus_pa": 140000000000.0,
+      "cte_parallel_per_k": 0.000011,
+      "cte_perp_per_k": 0.000013,
+      "compressive_strength_pa": 800000000.0,
+      "flexural_strength_pa": 120000000.0
+    },
+    "rotor_sleeve": {
+      "catalog_id": null,
+      "material_type": "PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate",
+      "mass_density_kg_m3": 1580.0,
+      "allowable_hoop_stress_pa": 1800000000.0,
+      "youngs_modulus_hoop_pa": 165000000000.0,
+      "cte_hoop_per_k": -5e-7,
+      "max_operating_temp_c": 204.0,
+      "safety_factor_min": 1.5,
+      "radial_thickness_m": null,
+      "youngs_modulus_radial_pa": 9000000000.0,
+      "cte_radial_per_k": 0.000035,
+      "allowable_radial_tensile_stress_pa": 50000000.0,
+      "electrical_resistivity_hoop_ohm_m": 0.000025,
+      "cure_temp_c": 191.0
+    },
+    "winding_and_cooling": {
+      "conductor_type": "compacted_litz",
+      "winding_connection": "star_isolated",
+      "parallel_paths_max": 2,
+      "strand_or_bar_height_m": 0.0001,
+      "slot_liner_thickness_m": 0.00025,
+      "phase_separator_thickness_m": 0.00025,
+      "wedge_height_m": 0.0015,
+      "packing_efficiency_max": 0.54,
+      "end_winding_overhang_est_m": 0.035,
+      "cooling_method": "direct_in_slot_oil",
+      "coolant_type": "castrol_on_dc15",
+      "coolant_inlet_temp_c": 60.0,
+      "insulation_temp_class_c": 180.0,
+      "max_winding_hotspot_c": 180.0,
+      "max_current_density_a_m2": 27500000.0,
+      "max_peak_current_density_a_m2": 48000000.0,
+      "in_slot_cooling_area_fraction": 0.08,
+      "stator_bore_sleeve_thickness_m": 0.0004,
+      "coolant_flow_rate_m3_s": 0.000333,
+      "coolant_specific_heat_j_kgk": 2240.0,
+      "coolant_density_kg_m3": 835.0,
+      "max_bearing_temp_c": 150.0,
+      "max_adhesive_tg_c": 220.0,
+      "coolant_max_bulk_temp_c": 120.0,
+      "coolant_max_wall_film_temp_c": 145.0,
+      "coils_per_slot_layers": 2
+    },
+    "demagnetization_fault_cases": [
+      {
+        "case_id": "CASE-01",
+        "current_source": "fixed_vector",
+        "i_d_pk_a": 0.0,
+        "i_q_pk_a": 537.4,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-02",
+        "current_source": "fixed_vector",
+        "i_d_pk_a": 0.0,
+        "i_q_pk_a": -537.4,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-03",
+        "current_source": "fixed_vector",
+        "i_d_pk_a": -537.4,
+        "i_q_pk_a": 0.0,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-04",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-04_COLD",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 0.0,
+        "stator_temp_c": 0.0
+      },
+      {
+        "case_id": "CASE-05",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-05_COLD",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 0.0,
+        "stator_temp_c": 0.0
+      },
+      {
+        "case_id": "CASE-06",
+        "current_source": "fixed_vector",
+        "i_d_pk_a": -380.0,
+        "i_q_pk_a": 380.0,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-07",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 200.0,
+        "stator_temp_c": 180.0
+      },
+      {
+        "case_id": "CASE-07_COLD",
+        "current_source": "solve_transient_ode",
+        "i_d_pk_a": null,
+        "i_q_pk_a": null,
+        "rotor_temp_c": 0.0,
+        "stator_temp_c": 0.0
+      }
+    ],
+    "open_parameters_for_sweep": [
+      "rotor_sleeve.radial_thickness_m"
+    ]
+  },
+  "geometry": {
+    "flux_direction": "radial_inner_rotor",
+    "rotor_type": "spm_halbach",
+    "pole_pairs": 4,
+    "num_slots": 48,
+    "axial_skew_steps": 1,
+    "total_skew_angle_mech_deg": 0.0,
+    "shaft_inner_diameter_m": 0.022,
+    "shaft_outer_diameter_m": 0.048,
+    "rotor_inner_diameter_m": 0.0755,
+    "rotor_outer_diameter_m": 0.1195,
+    "airgap_mechanical_m": 0.0012500000000000011,
+    "stator_bore_sleeve_thickness_m": 0.0004,
+    "stator_inner_diameter_m": 0.122,
+    "stator_outer_diameter_m": 0.186,
+    "housing_outer_diameter_m": 0.206,
+    "active_stack_length_m": 0.15,
+    "end_winding_overhang_de_m": 0.035,
+    "end_winding_overhang_nde_m": 0.035,
+    "non_active_axial_allowance_m": 0.055,
+    "total_shaft_length_m": null,
+    "magnet_axial_segment_length_m": 0.002,
+    "slot_opening_m": 0.0024,
+    "tooth_tip_height_m": 0.0012,
+    "slot_wedge_height_m": 0.0015,
+    "slot_depth_m": 0.020871046411504925,
+    "tooth_width_m": 0.0037384007535621803,
+    "slot_corner_fillet_m": 0.0003,
+    "magnet_thickness_m": 0.013,
+    "magnet_pole_arc_ratio": 1.0,
+    "halbach_segments_per_pole": 2,
+    "magnet_corner_chamfer_m": 0.0003,
+    "sleeve_thickness_m": 0.003,
+    "ipm_magnet_width_m": null,
+    "ipm_v_angle_deg": 120.0,
+    "ipm_bridge_thickness_m": null,
+    "ipm_center_post_thickness_m": 0.002,
+    "lamination_thickness_m": 0.0001,
+    "stacking_factor_kst": 0.93,
+    "keyway_width_m": 0.0,
+    "keyway_depth_m": 0.0,
+    "tolerances": {
+      "stator_od_tol_m": 0.00005,
+      "stator_id_tol_m": 0.00005,
+      "rotor_od_tol_m": 0.00005,
+      "stack_length_tol_m": 0.0005,
+      "magnet_thickness_tol_m": 0.00005,
+      "magnet_arc_tol_deg": 0.2,
+      "sleeve_thickness_tol_m": 0.00005,
+      "stacking_factor_tol": 0.015,
+      "airgap_eccentricity_pct": 5.0
+    }
+  },
+  "compliance_matrix": [
+    {
+      "constraint_id": "REG-01",
+      "parameter": "Statutory Max Rear MGU Rotor Speed",
+      "required_limit": "`<= 100,000 rpm` (`<= 10,472.0 rad/s`)",
+      "achieved_value": "Max op 22000 rpm / overspeed 26400 rpm (<= 100,000 rpm)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20"
+    },
+    {
+      "constraint_id": "REG-02",
+      "parameter": "Operating Speed Envelope (`max_operating_speed_rpm`, `base_speed_rpm`)",
+      "required_limit": "`max_operating_speed_rpm = 22,000 rpm` (`2,303.8 rad/s`; band `20,000–24,000 rpm`); `base_speed_rpm = 7,500 rpm` (`785.4 rad/s`; band `7,500–8,500 rpm`); single-speed reduction `i_",
+      "achieved_value": "base 7500 rpm / max 22000 rpm; OP1-OP6 feas 620V=True, 820V=True",
+      "status": "PASS",
+      "citation": "`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 13.8, p. 36"
+    },
+    {
+      "constraint_id": "REG-03",
+      "parameter": "Overspeed Test Factor (`overspeed_factor`)",
+      "required_limit": "`1.20` (`26,400 rpm` / `2,764.6 rad/s` at `22,000 rpm` max operating speed)",
+      "achieved_value": "1.20x (26400 rpm); sleeve_4c=True, shaft_rd=True",
+      "status": "PASS",
+      "citation": "`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1"
+    },
+    {
+      "constraint_id": "REG-04",
+      "parameter": "Rotor Tip-Speed Ceiling",
+      "required_limit": "`<= 200.0 m/s` advisory ceiling at overspeed (target `150–185 m/s` at `26,400 rpm`)",
+      "achieved_value": "165.2 m/s @ 26400 rpm (<= 200.0 m/s)",
+      "status": "PASS",
+      "citation": "`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1"
+    },
+    {
+      "constraint_id": "REG-05",
+      "parameter": "Non-Variable Rotor Inertia",
+      "required_limit": "`0 DOF` relative motion among rotor components; inertia magnitude: `NOT DEFINED IN SOURCES`",
+      "achieved_value": "0 DOF rigid rotor (Ti-6Al-4V Grade 5 (AMS 4928), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate; p_slv=28.83 MPa, p_hub_mag=5.66 MPa, p_sh_cold/hot=15.44/20.87 MPa, adh=True)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20"
+    },
+    {
+      "constraint_id": "REG-06",
+      "parameter": "Structural SC Survival, Balancing & Bearing Life",
+      "required_limit": "`sc_mech_safety_factor_min = 1.25` under cold/hot $T_{\\text{sc,pk}}$; rotor balance `ISO 21940-11 G2.5` (target `G1.0`); `bearing_min_l10h_hours = 300.0 h` (`1,080,000 s`)",
+      "achieved_value": "SC torsion SF=17.56, adh SF=2.33, trans tor SF=25.99 (>=1.25), L10h=20010 h (>=300 h)",
+      "status": "PASS",
+      "citation": "`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 3; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 9.1, p. 30"
+    },
+    {
+      "constraint_id": "REG-07",
+      "parameter": "Maximum Car / DC-Bus Voltage (`v_dc_bus_max_v`)",
+      "required_limit": "`<= 1,000.0 V DC` at all times on Power Bus / car (Voltage Class B: `> 60 V DC` / `> 30 V AC rms`)",
+      "achieved_value": "V_dc_max=1000 V DC (<= 1,000 V DC; MGU phases exempt)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.6, p. 22; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.12, p. 19; `FIA_Appendix-J-Art-251-Classific"
+    },
+    {
+      "constraint_id": "REG-08",
+      "parameter": "Nominal & Low-SOC Loaded DC-Bus Voltage (`v_dc_bus_nominal_v`, `v_dc_bus_min_v`)",
+      "required_limit": "`v_dc_bus_nominal_v = 820.0 V` (`750–820 V`); `v_dc_bus_min_v = 620.0 V` (loaded low-SOC sag band `580–650 V`; absolute BMS cut-off `450 V`)",
+      "achieved_value": "V_dc_nom=820 V, V_dc_min=620 V; OP1-OP6 feas 620V=True, 820V=True",
+      "status": "PASS",
+      "citation": "`FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 2, Sec. 4.3, Sec. 9"
+    },
+    {
+      "constraint_id": "REG-09",
+      "parameter": "SVPWM Modulation Ceiling, Switching Freq., Phase Current & PF",
+      "required_limit": "`inverter_modulation_index_max = 0.95` (`V_ll_pk = 589.0 V`, `V_ph_pk = 340.1 V`, `V_ph_rms = 240.5 V` @ `620 V`); `f_switching_pwm_hz = 20,000.0 Hz` (`20–24 kHz`); `min_pwm_to_fun",
+      "achieved_value": "m_i=0.95 (SVPWM +9.3% @ 620 V), f_sw=20000 Hz (ratio 13.64 >= 12.0), PF_rated=0.848 vs 0.88",
+      "status": "WAIVER_REQ",
+      "citation": "`FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 9"
+    },
+    {
+      "constraint_id": "REG-10",
+      "parameter": "External DC-Link Capacitance & Non-MGU Bus Load",
+      "required_limit": "External capacitor to RESS `<= 0.001 F` (`<= 1 mF`) per rear PWT, per front PWT, and per DC-DC function; equivalent resistance of all non-MGU devices on DC power bus `>= 255 Ω` at ",
+      "achieved_value": "No DC-bus capacitor BOM or non-MGU load resistance test dossier on disk (vehicle/MCU scope)",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.1, p. 21; Art. 6.3.2, p. 20"
+    },
+    {
+      "constraint_id": "REG-11",
+      "parameter": "Active Bus Discharge & GCB Isolation",
+      "required_limit": "Power Bus capacitors `< 60 V` within `2 s` after disconnection of all energy sources; GCB isolates both `+Ue`/`-Ue` poles inside RESS via `>= 2` independent systems (`>= 1` manual ",
+      "achieved_value": "No active bus discharge (<60 V in 2 s) or GCB isolation test report on disk (vehicle/RESS scope)",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 8.4, 8.6, pp. 23–24; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.4.1g, p. 14; C.12, p. 19; C.17–C.18"
+    },
+    {
+      "constraint_id": "REG-12",
+      "parameter": "HV Isolation Resistance & Continuous Surveillance",
+      "required_limit": "`>= 100 Ω/V` DC (`>= 100 kΩ` @ `1,000 V`) and `>= 500 Ω/V` AC (`>= 500 kΩ` @ `1,000 V`); component-level wet test `>= 500 Ω/V` at `>= 100 V DC`; continuous on-board IMD monitoring ",
+      "achieved_value": "No wet hi-pot isolation resistance (>=100/500 Ohm/V) or IMD CAN test report on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 8.8.4, p. 25; Art. 8.17–8.19, p. 27; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.9–C.10, pp. 18–19; "
+    },
+    {
+      "constraint_id": "REG-13",
+      "parameter": "Equipotential Bonding, Touch Voltage & Capacitive Coupling",
+      "required_limit": "Bonding resistance `<= 0.1 Ω` between simultaneously touchable exposed conductive parts (`< 0.1 Ω` @ `>= 0.2 A` per UN R100); touch voltage `<= 60 V DC` / `<= 30 V AC rms`; DC capa",
+      "achieved_value": "No 4-wire equipotential bonding (<=0.1 Ohm) or capacitive coupling (<0.2 J) test report on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 8.15–8.16, p. 27; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.6.1, p. 16; C.7b/d, C.8, p. 18; `UNECE"
+    },
+    {
+      "constraint_id": "REG-14",
+      "parameter": "Ingress Protection, HV Connectors & Clearance/Creepage",
+      "required_limit": "Equipment `>= IP55` (ISO 20653); HV connectors `>= IP65` mated / `IP2X` unmated (Tech Regs) and `IP67` mated / `IP66` de-mated contact-to-cable (App. J); withstand `1.5 kV @ 98% RH",
+      "achieved_value": "No IP55/IP67 connector certificate, humidity withstand test, or HVIL/creepage CAD audit on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.2, p. 21; Art. 8.22–8.24, p. 27; Art. 16.4, p. 50; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.2b,"
+    },
+    {
+      "constraint_id": "REG-15",
+      "parameter": "Partial Discharge Inception Voltage Floor (`pdiv_min_v_pk`)",
+      "required_limit": "`>= 2,900.0 V_pk` at sea-level room temperature (range `2,500–3,200 V_pk`; `max_voltage_overshoot_factor = 1.6`)",
+      "achieved_value": "PDIV floor 2900 V_pk vs req 2000 V_pk (+31.0% margin)",
+      "status": "PASS",
+      "citation": "`FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 9"
+    },
+    {
+      "constraint_id": "REG-16",
+      "parameter": "Operating Altitude (`operating_altitude_m` / Paschen Derating)",
+      "required_limit": "`2,400.0 m` (`76,000 Pa` / `760 mbar` barometric floor; ~22% Paschen PDIV drop & ~24% radiator air-density reduction)",
+      "achieved_value": "Altitude 2400 m (75.6 kPa) applied in PDIV (req 2000 V_pk) & radiator boundary (60 C)",
+      "status": "PASS",
+      "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 4; `FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 2 & Sec. 5.2"
+    },
+    {
+      "constraint_id": "REG-17",
+      "parameter": "UCG Safe-State Strategy & Fault Shutdown (`ucg_safe_state`)",
+      "required_limit": "`ucg_safe_state = active_short_circuit` (`ASC`). Related hard bounds: MCU must detect major faults (short circuits, over/under voltage) & shut down drivetrain; single-locked-wheel ",
+      "achieved_value": "ASC (active_short_circuit): I_ch=305.5 A_rms vs I_cont=230.0 A_rms; Wolfspeed CAS380M17HM3 Tj=121.6/135.2 C <= 175.0 C (SOA=True)",
+      "status": "WAIVER_REQ",
+      "citation": "`FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.5, p. 15; C.6, p. 16; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.1, p. 21; Art. 7.6, p. 22; `FIA_"
+    },
+    {
+      "constraint_id": "REG-18",
+      "parameter": "Minimum Electrical Steel Lamination Thickness (`min_steel_lamination_thickness_m`)",
+      "required_limit": "`>= 5.0 × 10^-5 m` (`>= 0.05 mm`) used in any part of the rear MGU",
+      "achieved_value": "VACOFLUX 48 t=0.10 mm (>= 0.05 mm)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20"
+    },
+    {
+      "constraint_id": "REG-19",
+      "parameter": "Magnet Lamination / Segmentation Rules (`axial_segment_length_m`)",
+      "required_limit": "Minimize `axial_segment_length_m` to the **minimum allowed** (regulatory lamination floor `>= 5.0 × 10^-5 m` / `>= 0.05 mm` and practical sintered-magnet manufacturability / bond-l",
+      "achieved_value": "RECOMA 35E L_seg=2.0 mm (>= 0.05 mm; 75 axial slices, P_mag=8.21 W, T_m=97.9 C <= 200.0 C)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20; Art. 17.1, p. 52"
+    },
+    {
+      "constraint_id": "REG-20",
+      "parameter": "Internal MGU / Magnet / Electrical Material Exemptions & Commercial Availability",
+      "required_limit": "All internal MGU, MCU, and RESS elements (plus seals, fluids, coatings, adhesives, thermal insulation) exempt from structural permitted-material caps — no ban on Co-Fe, NdFeB, or S",
+      "achieved_value": "Verified datasheets on disk (VAC_VACOFLUX-48.pdf, Arnold_RECOMA-35E_Sm2Co17.pdf, Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf); internal EM elements exempt per Art. 17.1 (non-exclusive commercial supply contract TBD at homologation)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, p. 52; Art. 6.3.2, p. 20"
+    },
+    {
+      "constraint_id": "REG-21",
+      "parameter": "External / Structural Metallic & Composite Material Caps",
+      "required_limit": "Metallic specific yield modulus `<= 40 GPa/(g/cm³)` (FIA Test Proc. 03/02); Mg sheet `>= 3 mm`; Cu-Be `<= 2.5%` wt Be; Ni alloys `50% < Ni < 69%`; Ti forbidden on `< 15 mm` male fa",
+      "achieved_value": "Al 7075-T6 housing, Ti-6Al-4V Grade 5 (AMS 4928) hub (E/rho=25.69 <= 40), 17-4PH Stainless (UNS S17400, Cond. H925) shaft (E/rho=25.29 <= 40), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate sleeve (rho=1580 <= 1920 kg/m3, E=165 <= 550 GPa, t=3.0 mm, SF=1.61 >= 1.50, CNT banned=True)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, pp. 52–53"
+    },
+    {
+      "constraint_id": "REG-22",
+      "parameter": "Manufacturer Perimeter Price Cap & R&D Cost-Cap Rules",
+      "required_limit": "Manufacturer Perimeter customer selling price cap `<= €575,000` excl. VAT (S13: MGU, MCU, GBX, Casing/Susp., E&E, Hydraulics); spare parts catalogue `<= 135%` of selling price; Man",
+      "achieved_value": "No costed BOM pricing sheet vs EUR 575k / EUR 726k caps on disk; R&D cost cap NOT DEFINED IN SOURCES",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Manufacturer-Registration-Procedure_S13-16-V3.pdf`, Art. 6.7, 6.9, 6.10, 6.12, 6.13, pp. 8–10"
+    },
+    {
+      "constraint_id": "REG-23",
+      "parameter": "Phase-Count Limits (`num_phases`, `winding_connection`)",
+      "required_limit": "`num_phases ∈ {3, 6}` — both `3`-phase and asymmetric `6`-phase (`30°` shift) machines are in scope; no FIA regulatory limit on MGU phase count",
+      "achieved_value": "6-phase 30 deg star_isolated, a=2",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.1, 6.3.1, p. 20; `FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 9"
+    },
+    {
+      "constraint_id": "REG-24",
+      "parameter": "Rotor Position & MGU Temperature Sensors",
+      "required_limit": "Max `2` angular position sensors per MGU; all MGU & fluid temp sensors must be **contact** sensors; hydraulic pressure sensor `VariOhm EPT1200-K-25000-B5E` & direct proportional va",
+      "achieved_value": "BOM-12 sensor/resolver SKUs marked TBD; no TL 112 part numbers or sensor count drawing verified on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 8.8.1, 8.8.4, pp. 24–25; `FIA_Technical-List-112-FE-Gen4-Sensors-and-Valves_v00-2025-06-04.pdf`, p. 1"
+    },
+    {
+      "constraint_id": "REG-25",
+      "parameter": "Rear Powertrain Count, Gearbox, Differential & Braking",
+      "required_limit": "Strictly `1` rear MGU (sprung mass, wholly inside survival cell / rear main structure); `1` single differential (no torque vectoring); `<= 6` reduction gear ratios (`1` homologated",
+      "achieved_value": "No vehicle-level gearbox/single-differential/reverse/braking integration dossier on disk (EM scope only)",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 2.3, p. 10; Art. 6.1, p. 20; Art. 9.1, 9.3, 9.4, 9.5, p. 30; Art. 11.2, p. 33"
+    },
+    {
+      "constraint_id": "REG-26",
+      "parameter": "Season Allocation, FIA Sealing & Homologation Cycle",
+      "required_limit": "`1` rear MGU, `1` rear GBX, `1` rear MCU per car/season + `2` Floating Spares each per competitor (FIA-sealed); `1` Car homologation valid Seasons 13–16 with `1` MGU Kit Token upgr",
+      "achieved_value": "No FIA season allocation/sealing/homologation dossier on disk (internal life L10h/Class H tracked in REG-06/REG-35)",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Sporting-Regulations_2026-2027.pdf`, Art. 18.3–18.4, 18.6, 18.8–18.9, pp. 23–24; `FIA_FE-Manufacturer-Registration-Procedure_S13-16-V3.pdf`, Art. 9.8, p. 13"
+    },
+    {
+      "constraint_id": "REG-27",
+      "parameter": "Phase-Change Cooling Ban & Stationary Conditioners",
+      "required_limit": "Phase-change cooling (solid–liquid–gas state change) **forbidden** within Manufacturer Perimeter",
+      "achieved_value": "Single-phase direct_in_slot_oil (castrol_on_dc15); 0 g phase-change media; ONB/CHF ss=True, pk=True",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 1.72–1.73, p. 9; Art. 6.1, 6.5.1, p. 20; `FIA_FE-Sporting-Regulations_2026-2027.pdf`, Art. 17.11a, p. 23; Art. 23.2, p. 2"
+    },
+    {
+      "constraint_id": "REG-28",
+      "parameter": "Fluorinated / PFAS Dielectric Fluid Restriction",
+      "required_limit": "PFAS / fluorinated dielectric fluids (3M Novec, Fluorinert, PFPE, HFE) banned by project policy (not banned by FIA Tech Regs)",
+      "achieved_value": "PFAS policy ban active; coolant=castrol_on_dc15 (Castrol_ON-Immersion-DC15_TDS.pdf verified on disk)",
+      "status": "PASS",
+      "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 4; `FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 5.2"
+    },
+    {
+      "constraint_id": "REG-29",
+      "parameter": "Maximum Coolant Inlet Temperature Boundary",
+      "required_limit": "`60.0–65.0 °C` (`333.15–338.15 K`) nominal sidepod radiator inlet at `45 °C / 2,400 m`",
+      "achieved_value": "T_inlet=60.0 C (60-65 C), T_out=66.2 C (<= 120.0 C bulk cap), SS LPTN=True",
+      "status": "PASS",
+      "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 4"
+    },
+    {
+      "constraint_id": "REG-30",
+      "parameter": "Cold-Soak Floor (`t_ambient_min_c`) & Hot Ambient (`t_ambient_max_c`)",
+      "required_limit": "`t_ambient_min_c = -20.0 °C` (`253.15 K`) cold soak (`0–5 °C` cold-track fluid start); `t_ambient_max_c = 45.0 °C` (`318.15 K`) track / `80.0 °C` (`353.15 K`) rear bay",
+      "achieved_value": "T_min=-20.0 C storage / 0.0 C race, T_max=45.0 C; cold/hot sleeve=True, stator_shrink=True, shaft_shrink=True",
+      "status": "PASS",
+      "citation": "`FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.4.1k, p. 14; C.14i, p. 20; `Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 4"
+    },
+    {
+      "constraint_id": "REG-31",
+      "parameter": "Vehicle Minimum Mass, Distribution & Parts Mass Tolerance",
+      "required_limit": "Complete car `>= 1,048.0 kg` (incl. `>= 82.0 kg` driver + seat + gear); `44–46%` front mass distribution; parts catalogue mass tolerance `±3%` for parts `> 0.100 kg` (`> 100 g`)",
+      "achieved_value": "Dry mass RSS band ±2.36% (Active EM ±1.91%, Dry WC ±6.09%) <= ±3.0% FIA Art. 3.3",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 3.3, p. 14; Art. 5.1–5.2, p. 19"
+    },
+    {
+      "constraint_id": "REG-32",
+      "parameter": "Active MGU Mass Cap & Housing Mass Overhead",
+      "required_limit": "`max_active_mass_kg = 24.0 kg` soft screening ceiling (updated v2.1 from `18.0 kg` so `M_eff` selects the optimum); `housing_mass_overhead_ratio = 0.45` (`0.35–0.55`)",
+      "achieved_value": "BOM Active+Insul nom 23.80 kg (<= 24.0 kg; Active EM 23.45 kg, RSS 23.45-24.26 kg, WC max 24.77 kg)",
+      "status": "PASS",
+      "citation": "`Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 3"
+    },
+    {
+      "constraint_id": "REG-33",
+      "parameter": "Package OD, Housing Radial Allowance, Axial Length & Mechanical Airgap",
+      "required_limit": "Must respect Drawing 13 Manufacturer Volumes; assumed bounds: `max_outer_diameter_m = 0.215 m` (`215 mm`), `stator_housing_radial_thickness_m = 0.010 m` (`10 mm`) → max core OD `0.",
+      "achieved_value": "OD=206.0 mm (<= 215), L_tot=275.0 mm (<= 320), g_mech=1.25 mm (eff fluid gap 0.85 mm after 0.40 mm bore sleeve)",
+      "status": "PASS",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 3.1.3–3.1.4, pp. 12–13; Drawing 13, p. 70; `Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 2"
+    },
+    {
+      "constraint_id": "REG-34",
+      "parameter": "Peak Drive/Regen Power & Race Net Energy Caps",
+      "required_limit": "Rear PWT `<= 350,000 W` (`350 kW`) discharge (`~334.4 kW` shaft out) & `<= 350,000 W` (`350 kW`) regen (`~366.3 kW` shaft in) at RESS DC terminals; car total `600 kW` (Qualy, Attac",
+      "achieved_value": "Unthrottled LUT peak 352.7 kW shaft @ 7500 rpm; OP1_LAUNCH_EXIT=347.7 kW shaft / 369.1 kW est. RESS DC (> 350.0 kW DC cap); OP5_PEAK_REGEN=349.2 kW shaft / 340.9 kW est. RESS DC (<= 350.0 kW); no MCU DC-power-limiter control spec or race energy telemetry cited on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.4–7.5, pp. 21–22; `FIA_FE-Sporting-Regulations_2026-2027.pdf`, Art. 22.3, p. 28; Art. 23.5–23.6, p. 30; Art. 26.20, p. "
+    },
+    {
+      "constraint_id": "REG-35",
+      "parameter": "Continuous Power, Pulse Duration & 6-Point Weighted Duty Cycle",
+      "required_limit": "`continuous_active_power_w = 180,000 W` (`180 kW`, band `160–200 kW`); `peak_pulse_duration_s = 10.0 s` (`3–5 s` regen); 6-point weighted duty cycle (`OP1_LAUNCH_EXIT` to `OP6_LIFT",
+      "achieved_value": "180 kW cont (T_w=93.1 <= 180 C), 10.0 s pulse (T_w=133.9 C), 6-pt weighted eta_mot=97.70% / eta_sys=97.11% (OP1-OP6 feas 620V=True, 820V=True)",
+      "status": "PASS",
+      "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 1–2"
+    },
+    {
+      "constraint_id": "REG-36",
+      "parameter": "Vehicle Mass-Loss Equivalence & Transport/Fire Compliance",
+      "required_limit": "`mass_equivalence_kg_per_kw_loss = 4.0 kg/kW` (`4.0 × 10^-3 kg/W`, range `3.0–6.0 kg/kW`) `[Engineering Assumption — Gate 1]`; RESS UL 94 V-0 fluid-tight fire compartment, Stäubli ",
+      "achieved_value": "Loss eq. 4.0 kg/kW applied (M_eff=54.76 kg); no RESS UL 94 V-0 fire compartment, Stäubli Dash 12 port, or UN 38.3 transport certificates on disk",
+      "status": "NOT_VERIFIED",
+      "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 3; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.1, 7.3, p. 21; Art. 16.1, p. 50; `UNECE_Manual-of-Tests-an"
+    }
+  ],
+  "em_summary": {
+    "winding_factor_kw1": 1.0,
+    "turns_per_phase_series": 20,
+    "parallel_paths": 2,
+    "net_copper_fill_kcu": 0.5057261140523333,
+    "current_density_cont_a_mm2": 18.262535079371926,
+    "current_density_peak_a_mm2": 30.172884044179703,
+    "linear_loading_a_m": 144022.1780110266,
+    "a_j_product_a2_m3": 2630210078133.9214,
+    "rated_torque_nm": 230.30225417611135,
+    "peak_torque_nm": 449.1,
+    "torque_ripple_pk_pk_pct": 0.511165332150853,
+    "airgap_flux_density_fundamental_t": 0.797581378672819,
+    "stator_tooth_flux_density_t": 1.969,
+    "stator_yoke_flux_density_t": 1.668,
+    "psi_d_no_load_wb": 0.0748073263616092,
+    "ld_saturated_h": 0.00017307206537803718,
+    "lq_saturated_h": 0.0001525806044804193,
+    "r_dc_20c_ohm": 0.013126261527451529,
+    "r_ew_20c_ohm": 0.004912408467361495,
+    "l_ew_h": 3.94563320078246e-6,
+    "top_layer_k_ac_max": 1.0000000038160992,
+    "copper_loss_rated_w": 4242.074096227854,
+    "iron_loss_rated_w": 415.53644990351427,
+    "magnet_eddy_loss_rated_w": 8.206979426141777,
+    "sleeve_eddy_loss_rated_w": 237.83024147714244,
+    "windage_and_bearing_loss_rated_w": 159.0,
+    "mission_weighted_efficiency_pct": 97.69673796647453,
+    "peak_efficiency_pct": 98.3960576838049,
+    "arkkio_vs_park_error_pct": 0.2496284955299207,
+    "mesh_convergence_passed": true,
+    "core_loss_fit_max_rel_err_pct": 4.389825536121659,
+    "core_loss_fit_status": "PASS",
+    "core_loss_fit_range_note": "PASS: max_rel_err=4.4% <= 10.0% over f=50..1000 Hz, B=1.50..2.00 T (n=6, dof=4).",
+    "saturation_exceedance_confirmed": false,
+    "flux_map_lut_path": "docs/flux_map_lut.csv"
+  },
+  "inverter_summary": {
+    "svpwm_v_ll_pk_req_at_base_v": 533.9663538631405,
+    "svpwm_v_ll_pk_avail_at_vmin_v": 589.0,
+    "svpwm_headroom_pct": 9.343573198108572,
+    "power_factor_rated": 0.8481513581853566,
+    "pwm_to_fund_ratio_at_nmax": 13.636363636363635,
+    "asc_characteristic_current_a_pk": 432.0906078597666,
+    "cold_ucg_e_ll_pk_v": 1550.6742762499798,
+    "hot_ucg_e_ll_pk_v": 1433.0969718828167,
+    "pdiv_required_surge_v_pk": 2000.0,
+    "pdiv_margin_pct": 31.03448275862069,
+    "adiabatic_pulse_delta_t_k": 112.1,
+    "inverter_efficiency_weighted_pct": 99.39579184230176,
+    "requires_edm_mitigation": true
+  },
+  "fault_cases": [
+    {
+      "case_id": "CASE-01",
+      "current_source": "fixed_vector",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 537.4,
+      "peak_fault_torque_nm": 436.16903545808987,
+      "i2t_worst_phase_a2s": null,
+      "min_b_parallel_t": 0.09424904297068165,
+      "max_h_opposing_a_m": 734830.9129245915,
+      "hk_margin_pct": 13.109741879556408,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-02",
+      "current_source": "fixed_vector",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 537.4,
+      "peak_fault_torque_nm": -436.1974311317427,
+      "i2t_worst_phase_a2s": null,
+      "min_b_parallel_t": 0.10709249723328168,
+      "max_h_opposing_a_m": 732077.9459232835,
+      "hk_margin_pct": 13.435267125069947,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-03",
+      "current_source": "fixed_vector",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 537.4,
+      "peak_fault_torque_nm": -0.8018298599711227,
+      "i2t_worst_phase_a2s": null,
+      "min_b_parallel_t": 0.010848154565053059,
+      "max_h_opposing_a_m": 799876.7134795311,
+      "hk_margin_pct": 5.418385541027419,
+      "irreversible_flux_drop_pct": 0.0,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-04",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 897.3164845540621,
+      "peak_fault_torque_nm": -392.40355103137426,
+      "i2t_worst_phase_a2s": 5475.086295961928,
+      "min_b_parallel_t": -0.184470774041341,
+      "max_h_opposing_a_m": 949839.1374084487,
+      "hk_margin_pct": -12.313957361765251,
+      "irreversible_flux_drop_pct": 0.03851925589403564,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-04_COLD",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 0.0,
+      "peak_phase_current_a_pk": 983.911723603751,
+      "peak_fault_torque_nm": -456.33693283622324,
+      "i2t_worst_phase_a2s": 7084.844063420262,
+      "min_b_parallel_t": -0.2049123823215806,
+      "max_h_opposing_a_m": 1025723.2644677252,
+      "hk_margin_pct": 26.925056720566232,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-05",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 620.526118189698,
+      "peak_fault_torque_nm": -194.86331359037257,
+      "i2t_worst_phase_a2s": 3052.808149072124,
+      "min_b_parallel_t": 0.1717416170989825,
+      "max_h_opposing_a_m": 637055.1066052354,
+      "hk_margin_pct": 24.67126562548949,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-05_COLD",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 0.0,
+      "peak_phase_current_a_pk": 655.5501570907693,
+      "peak_fault_torque_nm": -218.2031792595446,
+      "i2t_worst_phase_a2s": 3697.1458371232093,
+      "min_b_parallel_t": 0.18055861889128677,
+      "max_h_opposing_a_m": 687816.1340829796,
+      "hk_margin_pct": 50.99835723149412,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-06",
+      "current_source": "fixed_vector",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 537.4011537017761,
+      "peak_fault_torque_nm": 337.8919383699528,
+      "i2t_worst_phase_a2s": null,
+      "min_b_parallel_t": -0.04540583231095635,
+      "max_h_opposing_a_m": 842785.3233266,
+      "hk_margin_pct": 0.34464664460210276,
+      "irreversible_flux_drop_pct": 0.001716462746076547,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-07",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 200.0,
+      "peak_phase_current_a_pk": 1153.8422999918503,
+      "peak_fault_torque_nm": -253.57458943405703,
+      "i2t_worst_phase_a2s": 8872.494919244382,
+      "min_b_parallel_t": 0.03656537718003455,
+      "max_h_opposing_a_m": 788019.5799660798,
+      "hk_margin_pct": 6.8204351464964175,
+      "irreversible_flux_drop_pct": 0.0,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    },
+    {
+      "case_id": "CASE-07_COLD",
+      "current_source": "solve_transient_ode",
+      "rotor_temp_c": 0.0,
+      "peak_phase_current_a_pk": 1293.1145702226997,
+      "peak_fault_torque_nm": -300.67596442835764,
+      "i2t_worst_phase_a2s": 11622.397142120954,
+      "min_b_parallel_t": 0.03312466498057666,
+      "max_h_opposing_a_m": 854893.3772576561,
+      "hk_margin_pct": 39.09538057959055,
+      "irreversible_flux_drop_pct": null,
+      "sc_mech_sf": 17.561853852090156,
+      "passed": true
+    }
+  ],
+  "thermal_summary": {
+    "steady_winding_hotspot_c": 93.0908474634662,
+    "steady_magnet_temp_c": 97.86890118191805,
+    "steady_sleeve_or_core_temp_c": 111.0455084784556,
+    "steady_bearing_temp_c": 89.07246062013688,
+    "peak_pulse_winding_hotspot_c": 133.9475526857236,
+    "peak_pulse_magnet_temp_c": 97.92545148761603,
+    "stall_winding_hotspot_c": 145.7241963126601,
+    "soak_back_magnet_temp_c": 97.92697295832846,
+    "coolant_outlet_temp_c": 66.24484420985436,
+    "coolant_delta_p_nom_pa": 1800.0,
+    "coolant_delta_p_cold_soak_pa": 27100.0,
+    "winding_cont_margin_k": 86.9091525365338,
+    "winding_pulse_margin_k": 46.05244731427641,
+    "magnet_margin_k": 102.13109881808195,
+    "sleeve_or_bearing_margin_k": 60.92753937986312,
+    "fea_to_lptn_closed": true
+  },
+  "mechanical_summary": {
+    "sleeve_min_contact_pressure_mpa": 28.829677363102185,
+    "p_hub_magnet_min_mpa": 5.660275274129834,
+    "sleeve_governing_corner": "cold_overspeed",
+    "sleeve_min_hoop_sf": 1.614957733828065,
+    "sleeve_min_radial_delam_sf": 1.34217728e+16,
+    "ipm_bridge_goodman_sf": null,
+    "shaft_torsion_sf_sc_peak": 17.561853852090156,
+    "adhesive_shear_sf_sc_peak": 2.332066926584265,
+    "ncr1_rpm": 39843.67853973519,
+    "ncr1_to_overspeed_ratio": 1.5092302477172421,
+    "bearing_l10h_hours": 20010.462663994393,
+    "dynamic_airgap_closure_pct": 29.9,
+    "dominant_nvh_radial_mode_r": 24,
+    "dominant_nvh_freq_hz": 3000.0,
+    "nvh_min_modal_margin_pct": 70.9491952799008,
+    "torsional_crossings_rpm": {
+      "1": 10921.495782357713,
+      "2": 5460.747891178857,
+      "6": 1820.2492970596188,
+      "12": 910.1246485298094
+    },
+    "transient_torsional_peak_shear_pa": 23772859.758438163,
+    "transient_torsional_sf": 25.986136893506234,
+    "transient_torsional_verified": true
+  },
+  "dfm_summary": {
+    "br_min_torque_drop_pct": 2.9552,
+    "magnet_angle_2deg_torque_var_pct": 1.072,
+    "eccentricity_10pct_ump_n": 77.7,
+    "parallel_path_emf_unbalance_pct": 1.5032,
+    "upper_build_factor_efficiency_drop_pct": 0.1082,
+    "pareto_candidate_count": 1400,
+    "pareto_notes": "NSGA-II (40 feasible); decision=RETAIN_STAGE6_BASELINE"
+  },
+  "bom_and_mass": {
+    "items": [
+      {
+        "item_id": "BOM-01",
+        "subsystem": "active_em",
+        "part_name": "Stator Lamination Stack",
+        "material_spec": "VACOFLUX 48 (0.100 mm)",
+        "supplier_or_grade": "VACOFLUX 48",
+        "catalog_id": "vac_vacoflux_48",
+        "quantity": 1395,
+        "unit": "lam_sheets",
+        "key_dimensions_mm": "OD 186.00 / ID 122.00 / L 150.00 (Qs=48, k_st=0.930)",
+        "manufacturing_process": "Wire-EDM / progressive stamping + varnish bonding",
+        "mass_min_kg": 11.09252,
+        "mass_nom_kg": 11.36891,
+        "mass_max_kg": 11.64874,
+        "mass_basis": "cad_solid_volume",
+        "notes": "k_st=0.930 ± 0.015, L_stk ± 0.50 mm"
+      },
+      {
+        "item_id": "BOM-02",
+        "subsystem": "active_em",
+        "part_name": "Rotor Core / Hub",
+        "material_spec": "Ti-6Al-4V Grade 5 (AMS 4928)",
+        "supplier_or_grade": "Ti-6Al-4V Grade 5 (AMS 4928)",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "assy",
+        "key_dimensions_mm": "OD 119.50 / ID 75.50 / L 150.00",
+        "manufacturing_process": "5-axis CNC machined hub",
+        "mass_min_kg": 1.00552,
+        "mass_nom_kg": 1.02083,
+        "mass_max_kg": 1.03614,
+        "mass_basis": "cad_solid_volume",
+        "notes": "Non-magnetic structural hub"
+      },
+      {
+        "item_id": "BOM-03",
+        "subsystem": "active_em",
+        "part_name": "Permanent Magnets (Axially Segmented)",
+        "material_spec": "RECOMA 35E",
+        "supplier_or_grade": "RECOMA 35E",
+        "catalog_id": "arnold_recoma_35e",
+        "quantity": 1200,
+        "unit": "segments",
+        "key_dimensions_mm": "t=13.00, L_seg=2.00 (16 circ x 75 axial)",
+        "manufacturing_process": "Precision ground & insulated magnet slices",
+        "mass_min_kg": 5.00534,
+        "mass_nom_kg": 5.10749,
+        "mass_max_kg": 5.20964,
+        "mass_basis": "cad_solid_volume",
+        "notes": "T_max=200 C"
+      },
+      {
+        "item_id": "BOM-04",
+        "subsystem": "active_em",
+        "part_name": "Rotor Containment Sleeve",
+        "material_spec": "PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate",
+        "supplier_or_grade": "PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "pcs",
+        "key_dimensions_mm": "OD 119.50 / t=3.00 / L 150.00",
+        "manufacturing_process": "Wet filament winding + interference press/grind",
+        "mass_min_kg": 0.24721,
+        "mass_nom_kg": 0.26022,
+        "mass_max_kg": 0.27323,
+        "mass_basis": "cad_solid_volume",
+        "notes": "Min SF=1.50, max T=204 C"
+      },
+      {
+        "item_id": "BOM-05",
+        "subsystem": "active_em",
+        "part_name": "Stator Winding Copper (Active Slot)",
+        "material_spec": "OFHC Cu (compacted_litz)",
+        "supplier_or_grade": "Electrolytic Copper ETP/OFHC",
+        "catalog_id": null,
+        "quantity": 48,
+        "unit": "slot_coils",
+        "key_dimensions_mm": "k_cu_net=0.506, L_stk=150.00",
+        "manufacturing_process": "Formed hairpin / compacted Litz insertion",
+        "mass_min_kg": 3.55358,
+        "mass_nom_kg": 3.70164,
+        "mass_max_kg": 3.96076,
+        "mass_basis": "analytical_geometry",
+        "notes": "star_isolated, 6-phase"
+      },
+      {
+        "item_id": "BOM-06",
+        "subsystem": "active_em",
+        "part_name": "Stator Winding Copper (DE + NDE End-Turns)",
+        "material_spec": "OFHC Cu (compacted_litz)",
+        "supplier_or_grade": "Electrolytic Copper ETP/OFHC",
+        "catalog_id": null,
+        "quantity": 2,
+        "unit": "end_crowns",
+        "key_dimensions_mm": "Overhang DE=35.0 / NDE=35.0",
+        "manufacturing_process": "CNC coil forming + laser/TIG weld + bus ring",
+        "mass_min_kg": 1.86736,
+        "mass_nom_kg": 1.98655,
+        "mass_max_kg": 2.19514,
+        "mass_basis": "analytical_geometry",
+        "notes": "Includes end-crown bend allowance"
+      },
+      {
+        "item_id": "BOM-07",
+        "subsystem": "winding_insulation",
+        "part_name": "Slot Liners, Wedges, VPI Resin & Magnet Adhesive",
+        "material_spec": "Class 180 C Insulation System",
+        "supplier_or_grade": "Nomex/Kapton + High-Tg Epoxy/BMI",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "kit",
+        "key_dimensions_mm": "Liner=0.25, Sep=0.25, Wedge=1.50",
+        "manufacturing_process": "Die-cut liners + VPI / trickle impregnation + adhesive cure",
+        "mass_min_kg": 0.30232,
+        "mass_nom_kg": 0.35567,
+        "mass_max_kg": 0.44459,
+        "mass_basis": "analytical_geometry",
+        "notes": "Variance driven by resin pickup and filleting"
+      },
+      {
+        "item_id": "BOM-08",
+        "subsystem": "structural_mech",
+        "part_name": "Rotor Shaft (Hollow/Solid)",
+        "material_spec": "17-4PH Stainless (UNS S17400, Cond. H925)",
+        "supplier_or_grade": "17-4PH Stainless (UNS S17400, Cond. H925)",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "pcs",
+        "key_dimensions_mm": "OD 48.00 / ID 22.00 / L 315.0",
+        "manufacturing_process": "Gun-drilled forging + precision cylindrical grind",
+        "mass_min_kg": 3.43724,
+        "mass_nom_kg": 3.48958,
+        "mass_max_kg": 3.54193,
+        "mass_basis": "cad_solid_volume",
+        "notes": "Includes active + bearing journal spans"
+      },
+      {
+        "item_id": "BOM-09",
+        "subsystem": "structural_mech",
+        "part_name": "Stator Housing & Cooling Jacket",
+        "material_spec": "Al 6061-T6 / 7075-T6",
+        "supplier_or_grade": "TBD / Detailed 3D CAD",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "assy",
+        "key_dimensions_mm": "Envelope OD 206.0 x L 275.0",
+        "manufacturing_process": "5-axis CNC + shrink-fit bore",
+        "mass_min_kg": 3.5744,
+        "mass_nom_kg": 3.97156,
+        "mass_max_kg": 4.56729,
+        "mass_basis": "overhead_estimate",
+        "notes": "Allocated from housing_mass_overhead_ratio=0.45; replace with 3D CAD masses"
+      },
+      {
+        "item_id": "BOM-10",
+        "subsystem": "structural_mech",
+        "part_name": "DE & NDE Endbells, Seals & Fasteners",
+        "material_spec": "Al 7075-T6 / Ti fasteners",
+        "supplier_or_grade": "TBD / Detailed 3D CAD",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "assy",
+        "key_dimensions_mm": "Envelope OD 206.0 x L 275.0",
+        "manufacturing_process": "CNC machined + O-ring grooves",
+        "mass_min_kg": 1.62473,
+        "mass_nom_kg": 1.80525,
+        "mass_max_kg": 2.07604,
+        "mass_basis": "overhead_estimate",
+        "notes": "Allocated from housing_mass_overhead_ratio=0.45; replace with 3D CAD masses"
+      },
+      {
+        "item_id": "BOM-11",
+        "subsystem": "thermal_ancillary",
+        "part_name": "Hybrid Ceramic Bearings & Oil Jets",
+        "material_spec": "Si3N4 / 52100 + PEEK nozzles",
+        "supplier_or_grade": "TBD / Detailed 3D CAD",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "assy",
+        "key_dimensions_mm": "Envelope OD 206.0 x L 275.0",
+        "manufacturing_process": "Catalog assembly",
+        "mass_min_kg": 0.77987,
+        "mass_nom_kg": 0.86652,
+        "mass_max_kg": 0.9965,
+        "mass_basis": "overhead_estimate",
+        "notes": "Allocated from housing_mass_overhead_ratio=0.45; replace with 3D CAD masses"
+      },
+      {
+        "item_id": "BOM-12",
+        "subsystem": "sensors_hv",
+        "part_name": "HV Phase Busbars, Resolver & Temp Sensors",
+        "material_spec": "Cu busbars + PT1000 + Resolver",
+        "supplier_or_grade": "TBD / Detailed 3D CAD",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "assy",
+        "key_dimensions_mm": "Envelope OD 206.0 x L 275.0",
+        "manufacturing_process": "Brazed busbars + potted harness",
+        "mass_min_kg": 0.51991,
+        "mass_nom_kg": 0.57768,
+        "mass_max_kg": 0.66433,
+        "mass_basis": "overhead_estimate",
+        "notes": "Allocated from housing_mass_overhead_ratio=0.45; replace with 3D CAD masses"
+      },
+      {
+        "item_id": "BOM-13",
+        "subsystem": "coolant_wet",
+        "part_name": "Internal Coolant Holdup (Wet Allowance)",
+        "material_spec": "castrol_on_dc15",
+        "supplier_or_grade": "castrol_on_dc15",
+        "catalog_id": null,
+        "quantity": 1,
+        "unit": "charge",
+        "key_dimensions_mm": "Est. holdup 0.15 L @ 835 kg/m3",
+        "manufacturing_process": "System fill at commissioning",
+        "mass_min_kg": 0.11214,
+        "mass_nom_kg": 0.1246,
+        "mass_max_kg": 0.13706,
+        "mass_basis": "analytical_geometry",
+        "notes": "Cooling method: direct_in_slot_oil"
+      }
+    ],
+    "summary": {
+      "active_em_rss_kg": {
+        "min_kg": 23.09442,
+        "nom_kg": 23.44564,
+        "max_kg": 23.89263
+      },
+      "active_em_worst_case_kg": {
+        "min_kg": 22.77153,
+        "nom_kg": 23.44564,
+        "max_kg": 24.32365
+      },
+      "active_plus_insulation_rss_kg": {
+        "min_kg": 23.44606,
+        "nom_kg": 23.80131,
+        "max_kg": 24.25705
+      },
+      "active_plus_insulation_worst_case_kg": {
+        "min_kg": 23.07385,
+        "nom_kg": 23.80131,
+        "max_kg": 24.76824
+      },
+      "dry_assembly_rss_kg": {
+        "min_kg": 33.93735,
+        "nom_kg": 34.5119,
+        "max_kg": 35.32619
+      },
+      "dry_assembly_worst_case_kg": {
+        "min_kg": 33.01,
+        "nom_kg": 34.5119,
+        "max_kg": 36.61433
+      },
+      "wet_assembly_rss_kg": {
+        "min_kg": 34.06181,
+        "nom_kg": 34.6365,
+        "max_kg": 35.45089
+      },
+      "wet_assembly_worst_case_kg": {
+        "min_kg": 33.12214,
+        "nom_kg": 34.6365,
+        "max_kg": 36.75139
+      },
+      "vehicle_effective_mass_kg": {
+        "min_kg": 54.18794,
+        "nom_kg": 54.76249,
+        "max_kg": 55.57678
+      },
+      "regulatory_active_mass_limit_kg": 24.0,
+      "active_mass_margin_nom_kg": 0.1987,
+      "active_mass_margin_worst_max_kg": -0.7682,
+      "passes_active_mass_nom": true,
+      "passes_active_mass_worst_case": false,
+      "mass_declaration_band_pct": 2.359,
+      "overhead_estimate_fraction_of_dry": 0.2092,
+      "specific_power_peak_kw_kg_active": 14.705,
+      "specific_power_cont_kw_kg_active": 7.563,
+      "specific_power_peak_kw_kg_dry": 10.141,
+      "torque_density_peak_nm_l_active": 110.188,
+      "torque_density_peak_nm_l_package": 48.999
+    },
+    "tolerance_assumptions": {
+      "stacking_factor_tol": 0.015,
+      "stack_length_tol_m": 0.0005,
+      "steel_density_tol_pct": 0.5,
+      "rotor_core_tol_pct": 1.5,
+      "magnet_tol_pct": 2.0,
+      "sleeve_tol_pct": 5.0,
+      "copper_min_pct": -4.0,
+      "copper_max_pct": 7.0,
+      "insulation_min_pct": -15.0,
+      "insulation_max_pct": 25.0,
+      "shaft_tol_pct": 1.5,
+      "overhead_min_pct": -10.0,
+      "overhead_max_pct": 15.0,
+      "coolant_tol_pct": 10.0
+    },
+    "assumptions": []
+  },
+  "cad_manifest": {
+    "topology": "radial_inner_rotor/spm_halbach",
+    "units": "mm",
+    "true_magnet_axial_segments": 75,
+    "exported_magnet_axial_segments": 8,
+    "dxf_files": [
+      {
+        "filename": "stator_lamination_2d.dxf",
+        "relative_path": "dxf/stator_lamination_2d.dxf",
+        "format": "DXF_R2010",
+        "units": "mm",
+        "subsystem": "stator_lamination",
+        "entity_count": 772,
+        "solid_count": 0,
+        "volume_m3": null,
+        "bbox_min_mm": [
+          -102.3,
+          -102.3,
+          0.0
+        ],
+        "bbox_max_mm": [
+          102.3,
+          102.3,
+          0.0
+        ],
+        "layers": [
+          "ANNOTATIONS",
+          "CENTERLINES",
+          "STATOR_LAM",
+          "WINDING_SLOT"
+        ],
+        "bytes": 150634,
+        "sha256": "cbe073a5d8188fea098eee779dbef73a1d7471887b1b474daed26b3146e6c9d7"
+      },
+      {
+        "filename": "rotor_lamination_2d.dxf",
+        "relative_path": "dxf/rotor_lamination_2d.dxf",
+        "format": "DXF_R2010",
+        "units": "mm",
+        "subsystem": "rotor_core",
+        "entity_count": 7,
+        "solid_count": 0,
+        "volume_m3": null,
+        "bbox_min_mm": [
+          -65.725,
+          -65.725,
+          0.0
+        ],
+        "bbox_max_mm": [
+          65.725,
+          65.725,
+          0.0
+        ],
+        "layers": [
+          "ANNOTATIONS",
+          "CENTERLINES",
+          "ROTOR_CORE",
+          "SHAFT"
+        ],
+        "bytes": 17661,
+        "sha256": "c2bade4f23a99e2930566a1da1db2fdb38cd1fc6095ee7f204f7ba40eca764d6"
+      },
+      {
+        "filename": "magnet_segment_2d.dxf",
+        "relative_path": "dxf/magnet_segment_2d.dxf",
+        "format": "DXF_R2010",
+        "units": "mm",
+        "subsystem": "magnet_pole",
+        "entity_count": 13,
+        "solid_count": 0,
+        "volume_m3": null,
+        "bbox_min_mm": [
+          -65.725,
+          -65.725,
+          0.0
+        ],
+        "bbox_max_mm": [
+          65.725,
+          65.725,
+          0.0
+        ],
+        "layers": [
+          "ANNOTATIONS",
+          "CENTERLINES",
+          "MAGNETS"
+        ],
+        "bytes": 18948,
+        "sha256": "2ca294180fcc79326b2a669d3feaee50b428f41fdf830beb497bf049cbf98fd5"
+      },
+      {
+        "filename": "motor_cross_section_2d.dxf",
+        "relative_path": "dxf/motor_cross_section_2d.dxf",
+        "format": "DXF_R2010",
+        "units": "mm",
+        "subsystem": "assembly_2d",
+        "entity_count": 845,
+        "solid_count": 0,
+        "volume_m3": null,
+        "bbox_min_mm": [
+          -113.3,
+          -113.3,
+          0.0
+        ],
+        "bbox_max_mm": [
+          113.3,
+          113.3,
+          0.0
+        ],
+        "layers": [
+          "AIRGAP_REF",
+          "ANNOTATIONS",
+          "BORE_SLEEVE",
+          "CENTERLINES",
+          "HOUSING_ENV",
+          "MAGNETS",
+          "ROTOR_CORE",
+          "ROTOR_SLEEVE",
+          "SHAFT",
+          "STATOR_LAM",
+          "WINDING_SLOT"
+        ],
+        "bytes": 162247,
+        "sha256": "796f456fe5f19ed04526f1a44c947207f98c372c4c6b4975a9a5eee500d1c2c3"
+      }
+    ],
+    "step_files": [
+      {
+        "filename": "stator_core.step",
+        "relative_path": "step/stator_core.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "stator_core",
+        "entity_count": 1,
+        "solid_count": 1,
+        "volume_m3": 0.0015054970326827857,
+        "bbox_min_mm": [
+          -93.0,
+          -93.0,
+          -75.0
+        ],
+        "bbox_max_mm": [
+          93.0,
+          93.0,
+          75.0
+        ],
+        "layers": [
+          "stator_core"
+        ],
+        "bytes": 1529430,
+        "sha256": "99c33d914e306bf118c7a3f10f0053728ecb810f0043f3869b82cf30453469b2"
+      },
+      {
+        "filename": "rotor_core.step",
+        "relative_path": "step/rotor_core.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "rotor_core",
+        "entity_count": 1,
+        "solid_count": 1,
+        "volume_m3": 0.00023043582114081132,
+        "bbox_min_mm": [
+          -43.75,
+          -43.75,
+          -75.0
+        ],
+        "bbox_max_mm": [
+          43.75,
+          43.75,
+          75.0
+        ],
+        "layers": [
+          "rotor_core"
+        ],
+        "bytes": 9569,
+        "sha256": "fc300d712fb7b19d41b284e23d01d98c37212745ba8bd2eeb19e494e277b66b2"
+      },
+      {
+        "filename": "rotor_shaft.step",
+        "relative_path": "step/rotor_shaft.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "rotor_shaft",
+        "entity_count": 1,
+        "solid_count": 1,
+        "volume_m3": 0.0004502687670757572,
+        "bbox_min_mm": [
+          -24.0,
+          -24.0,
+          -157.5
+        ],
+        "bbox_max_mm": [
+          24.0,
+          24.0,
+          157.5
+        ],
+        "layers": [
+          "rotor_shaft"
+        ],
+        "bytes": 9657,
+        "sha256": "f8643521f3ac53b66785e5b27e420995c686faa276933c222f2b1a37515b1a6e"
+      },
+      {
+        "filename": "rotor_magnets.step",
+        "relative_path": "step/rotor_magnets.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "rotor_magnets",
+        "entity_count": 128,
+        "solid_count": 128,
+        "volume_m3": 0.0006153600602872595,
+        "bbox_min_mm": [
+          -56.75,
+          -56.75,
+          -75.0
+        ],
+        "bbox_max_mm": [
+          56.75,
+          56.75,
+          75.0
+        ],
+        "layers": [
+          "rotor_magnets"
+        ],
+        "bytes": 2533976,
+        "sha256": "e26566a2afe184030f3865e7702377310bf9c099a62833b56b739a047294654b"
+      },
+      {
+        "filename": "rotor_sleeve.step",
+        "relative_path": "step/rotor_sleeve.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "rotor_sleeve",
+        "entity_count": 1,
+        "solid_count": 1,
+        "volume_m3": 0.00016469799486444535,
+        "bbox_min_mm": [
+          -59.75,
+          -59.75,
+          -75.0
+        ],
+        "bbox_max_mm": [
+          59.75,
+          59.75,
+          75.0
+        ],
+        "layers": [
+          "rotor_sleeve"
+        ],
+        "bytes": 9667,
+        "sha256": "8c323fd9c7ec6d007ee4bb505ed98666f80bd3c87b19b909ae7dd5634b5b3fb4"
+      },
+      {
+        "filename": "winding_envelope.step",
+        "relative_path": "step/winding_envelope.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "winding_envelope",
+        "entity_count": 2,
+        "solid_count": 2,
+        "volume_m3": 0.0005817050769485792,
+        "bbox_min_mm": [
+          -81.871,
+          -81.871,
+          -110.0
+        ],
+        "bbox_max_mm": [
+          81.871,
+          81.871,
+          110.0
+        ],
+        "layers": [
+          "winding_envelope"
+        ],
+        "bytes": 21306,
+        "sha256": "72c04fe0d0c7a4040065396a70607cf30bdd8c3491a5d8c8eddd8eb4b8dc28ac"
+      },
+      {
+        "filename": "housing_envelope.step",
+        "relative_path": "step/housing_envelope.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "housing_envelope",
+        "entity_count": 1,
+        "solid_count": 1,
+        "volume_m3": 0.0016933184402848976,
+        "bbox_min_mm": [
+          -103.0,
+          -103.0,
+          -137.5
+        ],
+        "bbox_max_mm": [
+          103.0,
+          103.0,
+          137.5
+        ],
+        "layers": [
+          "housing_envelope"
+        ],
+        "bytes": 9668,
+        "sha256": "abe734852cb0aa6b9f1df3f81fad6be497062be15a3401833b3ba92eca8c86f1"
+      },
+      {
+        "filename": "motor_assembly.step",
+        "relative_path": "step/motor_assembly.step",
+        "format": "STEP_AP214",
+        "units": "mm",
+        "subsystem": "motor_assembly",
+        "entity_count": 135,
+        "solid_count": 135,
+        "volume_m3": 0.005241283193284536,
+        "bbox_min_mm": [
+          -103.0,
+          -103.0,
+          -157.5
+        ],
+        "bbox_max_mm": [
+          103.0,
+          103.0,
+          157.5
+        ],
+        "layers": [
+          "motor_assembly"
+        ],
+        "bytes": 4153131,
+        "sha256": "d5302c3490fe363b37dd2c1e47c0d2f63efc274e87850c3dcd7161be0dbe8e9a"
+      }
+    ],
+    "analytical_volumes_m3": {
+      "stator_core_gross": 0.001505361,
+      "stator_core_steel_net": 0.001399986,
+      "rotor_core": 0.000230436,
+      "magnets": 0.000615674,
+      "rotor_sleeve": 0.000164698,
+      "shaft": 0.000450269,
+      "slot_total": 0.000816904,
+      "active_copper": 0.00041313,
+      "end_winding_copper": 0.000221713,
+      "slot_insulation_and_potting": 0.000545095,
+      "housing_envelope": 0.001354655
+    },
+    "cad_volumes_m3": {
+      "stator_core": 0.001505497,
+      "rotor_core": 0.000230436,
+      "rotor_shaft": 0.000450269,
+      "magnets": 0.00061536,
+      "rotor_sleeve": 0.000164698,
+      "winding_envelope": 0.000581705,
+      "housing_envelope": 0.001693318
+    },
+    "step_roundtrip_passed": true,
+    "dxf_check_passed": true
+  },
+  "recommendations": [
+    {
+      "rec_id": "REC-01",
+      "category": "NEXT_ITERATION",
+      "priority": "P0_CRITICAL",
+      "domain": "Electromagnetics / Demagnetization",
+      "title": "Increase 2nd-quadrant knee-field (H_k) demagnetization margin prior to tooling release",
+      "trigger_metric": "worst_hk_margin=-12.31%, flux_drop=0.04%",
+      "rationale": "Localized corner demagnetization margin is below 5% or shows >0.5% irreversible recoil flux loss under worst-case fault current at T_max.",
+      "action_items": [
+        "Increase magnet radial thickness or chamfer pole corners (0.3-0.5 mm) to relieve tooth-tip slot-opening concentration.",
+        "Verify nonlinear 2nd-quadrant recoil re-solve across CASE-04/CASE-05 ODE peaks and check higher-HcJ magnet grade option."
+      ],
+      "target_owner": "EM Lead"
+    },
+    {
+      "rec_id": "REC-02",
+      "category": "DFM_PROCUREMENT",
+      "priority": "P1_HIGH",
+      "domain": "Mass Budget & BOM",
+      "title": "Recover active mass margin under worst-case manufacturing tolerances",
+      "trigger_metric": "active_margin_nom=+0.199 kg, worst_max=-0.768 kg",
+      "rationale": "Upper-bound stacking factor, stack length, and resin pickup tolerances push active mass close to or over the limit.",
+      "action_items": [
+        "Audit end-winding overhang reduction and lamination stacking-factor guarantee with core stamper.",
+        "Weigh first-article lamination stack, magnets, and wound stator prior to housing assembly."
+      ],
+      "target_owner": "Chief Engineer / Manufacturing"
+    },
+    {
+      "rec_id": "REC-03",
+      "category": "NEXT_ITERATION",
+      "priority": "P1_HIGH",
+      "domain": "Inverter / PWM Harmonics",
+      "title": "Assess synchronous PWM / carrier harmonic losses at maximum speed",
+      "trigger_metric": "f_sw/f_e_max=13.6 (<15)",
+      "rationale": "Low carrier-to-fundamental ratio amplifies PWM ripple currents, rotor sleeve/magnet eddy heating, and sideband NVH.",
+      "action_items": [
+        "Verify SiC switching loss thermal budget for higher f_sw or implement synchronized space-vector modulation above base speed."
+      ],
+      "target_owner": "Power Electronics Lead"
+    },
+    {
+      "rec_id": "REC-04",
+      "category": "PROTOTYPING",
+      "priority": "P1_HIGH",
+      "domain": "Fault Protection / Inverter",
+      "title": "Validate hardware Active Short-Circuit (ASC) latching & cold UCG transition",
+      "trigger_metric": "cold_ucg_E_ll_pk=1551 V > V_dc_max=1000 V",
+      "rationale": "Cold overspeed open-circuit back-EMF exceeds DC-bus max, requiring deterministic ASC gate-drive engagement.",
+      "action_items": [
+        "HIL/bench-verify inverter gate-drive fail-safe ASC latch latency (<10 us) and SiC SOA under cold overspeed fault."
+      ],
+      "target_owner": "Power Electronics Lead"
+    },
+    {
+      "rec_id": "REC-05",
+      "category": "PROTOTYPING",
+      "priority": "P1_HIGH",
+      "domain": "Prototype Build & Sub-Assembly Coupons",
+      "title": "Execute staged prototype risk-reduction coupons before full A-sample build",
+      "trigger_metric": "Standard Gate 7 Prototype Gate",
+      "rationale": "Coupon testing de-risks insulation PDIV, core loss build factor, and rotor containment before committing full A-sample hardware.",
+      "action_items": [
+        "Build 1x stator motorette for PDIV, surge, thermal potting conductivity, and end-winding L_ew impedance check.",
+        "Build 1x dummy/live rotor assembly for cold/hot spin-pit overspeed (1.2x N_max) and adhesive/sleeve witness test.",
+        "Confirm first-article stator and rotor lamination stack k_st and dimensional CMM inspection against exported DXFs."
+      ],
+      "target_owner": "Prototype Build Team"
+    },
+    {
+      "rec_id": "REC-06",
+      "category": "PROTOTYPING",
+      "priority": "P1_HIGH",
+      "domain": "Rotor Containment",
+      "title": "Qualify filament-wound sleeve burst and radial interlaminar strength on witness rings",
+      "trigger_metric": "sleeve_min_sf=1.61 (req=1.50)",
+      "rationale": "Laminate hoop and radial interlaminar stresses require empirical knock-down verification on production winding tension.",
+      "action_items": [
+        "Perform NOL-ring tensile and short-beam shear tests on filament-wound witness specimens.",
+        "Specify 100% ultrasonic NDT inspection of cured CFRP sleeve before final OD grind."
+      ],
+      "target_owner": "Mechanical / Composite Supplier"
+    },
+    {
+      "rec_id": "REC-07",
+      "category": "VALIDATION_TEST",
+      "priority": "P1_HIGH",
+      "domain": "Dyno Characterization & MCU Calibration",
+      "title": "Validate 2D FEA flux_map_lut.csv and efficiency map on back-to-back dynamometer",
+      "trigger_metric": "Standard Gate 7 Dyno Gate",
+      "rationale": "Empirical flux-linkage LUT calibration ensures accurate MTPA/MTPV and thermal derating in vehicle deployment.",
+      "action_items": [
+        "Measure open-circuit back-EMF (amplitude, THD, d-axis alignment) across speed and temperature.",
+        "Map steady-state (i_d, i_q) flux linkages and losses across full torque-speed envelope to reconcile against docs/flux_map_lut.csv.",
+        "Execute controlled low-speed and high-speed ASC fault tests with phase current and shaft torque telemetry."
+      ],
+      "target_owner": "Dyno Test & Controls Team"
+    },
+    {
+      "rec_id": "REC-08",
+      "category": "NEXT_ITERATION",
+      "priority": "P2_MEDIUM",
+      "domain": "3D CAD / Mass Maturity",
+      "title": "Replace overhead-estimated housing/ancillary masses with detailed 3D CAD solids",
+      "trigger_metric": "overhead_estimate_share=20.9% (>15%)",
+      "rationale": "Housing, endbells, bearings, and busbars currently use parametric overhead ratios rather than final 3D CAD BOM weights.",
+      "action_items": [
+        "Import exported STEP assembly into 3D mechanical CAD, design mounting flanges/cooling ports, and feed exact solid masses back into bom_and_mass.py."
+      ],
+      "target_owner": "Mechanical CAD Lead"
+    },
+    {
+      "rec_id": "REC-09",
+      "category": "NEXT_ITERATION",
+      "priority": "P2_MEDIUM",
+      "domain": "3D Multiphysics Handoff (EM / CHT CFD / Structural NVH)",
+      "title": "Close 2D-to-3D fidelity gaps during B-sample / Iteration-2 refinement",
+      "trigger_metric": "Standard Gate 7 3D Handoff",
+      "rationale": "2D FEA + 11-node LPTN rely on analytical 3D end-turn L_ew/R_ew, axial magnet segmentation, and lumped HTCs.",
+      "action_items": [
+        "3D EM FEA (ElmerFEM): refine end-winding inductance L_ew, end-plate eddy losses, and axial flux fringing.",
+        "3D CHT CFD (OpenFOAM): validate oil spray/jacket HTCs, pressure drop, and top-bar slot hotspot gradients.",
+        "3D Structural/Modal FEA (CalculiX): verify shrink-fit contact, housing modal frequencies, and radiated acoustic SPL."
+      ],
+      "target_owner": "3D Simulation & Systems Team"
+    },
+    {
+      "rec_id": "REC-10",
+      "category": "PROTOTYPING",
+      "priority": "P2_MEDIUM",
+      "domain": "Bearing / EDM Reliability",
+      "title": "Incorporate SiC shaft-voltage mitigation and hybrid ceramic bearing validation",
+      "trigger_metric": "V_dc_max=1000 V (>=600 V)",
+      "rationale": "High-dV/dt SiC drives induce capacitive shaft voltage capable of fluting steel bearing raceways.",
+      "action_items": [
+        "Confirm hybrid Si3N4 ceramic bearings and/or conductive shaft grounding ring in prototype BOM.",
+        "Measure shaft-to-housing common-mode voltage on dyno across PWM frequencies."
+      ],
+      "target_owner": "Mechanical / PE Lead"
+    }
+  ],
+  "gate7_checklist": [
+    {
+      "gate_item": "Regulatory & Homologation Audit",
+      "criterion": "Zero FAIL/WAIVER_REQ/NOT_VERIFIED rows & OD/axial <= envelope limits",
+      "measured": "23 PASS, 0 FAIL, 2 WAIVER_REQ, 11 NOT_VERIFIED (of 36), OD 206.0/215.0 mm, L 275.0/320.0 mm",
+      "status": "FAIL"
+    },
+    {
+      "gate_item": "Active Mass Budget",
+      "criterion": "<= 24.00 kg",
+      "measured": "Nom 23.801 kg (WC max 24.768 kg)",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "2D FEA Accuracy, Torque & Winding Limits",
+      "criterion": "Mesh conv, |Arkkio-Park|<1%, Bertotti fit<=15%, T/k_cu/J_cu/paths ok",
+      "measured": "Conv=True, diff=0.25%, fit_err=4.4%, T=230.3/449.1 Nm, J=18.3 A/mm2",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "Core Magnetic Saturation",
+      "criterion": "B_tooth & B_yoke <= B_sat_knee (2.30 T), or explicitly confirmed by user",
+      "measured": "B_tooth=1.969 T (0.86x), B_yoke=1.668 T (0.73x) <= 2.30 T",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "Inverter SVPWM, UCG/ASC & PDIV Co-Design",
+      "criterion": "SVPWM >= 0%, PDIV >= 0%, PWM ratio/PF/UCG safe state ok",
+      "measured": "SVPWM +9.3%, PDIV +31.0%, PF 0.85, PWM 13.6, I_ch 306 Arms",
+      "status": "FAIL"
+    },
+    {
+      "gate_item": "Fault Demagnetization & T_sc_pk Survival",
+      "criterion": "All contract cases PASS, recoil drop < 1.0%, mech SF >= 1.25",
+      "measured": "min H_k=-12.3%, max drop=0.04%, min SC SF=17.56, missing=0, failed=0",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "Coupled Thermal LPTN Closure",
+      "criterion": "FEA-to-LPTN closed & required steady/pulse/1-ph stall/soak-back/coolant limits met",
+      "measured": "Closed=True, Wdg=93.1 C, Mag=97.9 C, Stall=145.7 C, Soak=97.9 C",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "Mechanical Containment, Shaft & Rotordynamics",
+      "criterion": "p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25",
+      "measured": "N_cr1=1.51x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=29.9%, NVH_margin=70.9%, tor_trans=PASS (25.99)",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "CAD Deliverables (STEP AP214 & 2D DXF)",
+      "criterion": "Round-trip OCC STEP & DXF verification pass",
+      "measured": "STEP=True, DXF=True",
+      "status": "PASS"
+    },
+    {
+      "gate_item": "Upstream Library Provenance",
+      "criterion": "library_lock.json SHA recorded",
+      "measured": "99635d1a8fd2e6fb4edba7779e5f92bace5c47bc",
+      "status": "PASS"
+    }
+  ],
+  "assumptions": [
+    {
+      "name": "r_adhesive_k_w",
+      "value": 0.015,
+      "unit": "K/W",
+      "reason": "Default magnet-to-hub adhesive bond thermal resistance"
+    },
+    {
+      "name": "r_bearing_to_shaft_k_w",
+      "value": 0.12,
+      "unit": "K/W",
+      "reason": "Default bearing-to-shaft thermal resistance"
+    },
+    {
+      "name": "r_bearing_to_housing_k_w",
+      "value": 0.08,
+      "unit": "K/W",
+      "reason": "Default bearing-to-housing thermal resistance"
+    },
+    {
+      "name": "coolant_liquid_viscosity_pa_s",
+      "value": 0.008,
+      "unit": "Pa*s",
+      "reason": "Fallback liquid coolant dynamic viscosity when fluid CSV omitted"
+    },
+    {
+      "name": "coolant_water_glycol_k_w_mk",
+      "value": 0.4,
+      "unit": "W/(m*K)",
+      "reason": "Fallback water-glycol thermal conductivity when fluid CSV omitted"
+    },
+    {
+      "name": "k_stator_iron_radial_w_mk",
+      "value": 33.0,
+      "unit": "W/(m*K)",
+      "reason": "Datasheet value via catalog.yaml (VAC_VACOFLUX-48.pdf)"
+    },
+    {
+      "name": "k_rotor_hub_w_mk",
+      "value": 7.0,
+      "unit": "W/(m*K)",
+      "reason": "Engineering default (alloy family: Titanium alloy) for rotor_core_and_shaft.core_material_name='Ti-6Al-4V Grade 5 (AMS 4928)'"
+    },
+    {
+      "name": "k_sleeve_radial_w_mk",
+      "value": 0.65,
+      "unit": "W/(m*K)",
+      "reason": "Engineering default — no datasheet value in catalog.yaml for 'toray_t1000g'; name matched catalog_id 'toray_t1000g'"
+    },
+    {
+      "name": "k_housing_w_mk",
+      "value": 160.0,
+      "unit": "W/(m*K)",
+      "reason": "Default Al-alloy housing radial conductivity (e.g., Al 6061/7075)"
+    },
+    {
+      "name": "k_slot_liner_w_mk",
+      "value": 0.18,
+      "unit": "W/(m*K)",
+      "reason": "Default aramid/polyimide slot liner conductivity (e.g., Nomex 410)"
+    },
+    {
+      "name": "k_magnet_radial_w_mk",
+      "value": 10.0,
+      "unit": "W/(m*K)",
+      "reason": "Default sintered rare-earth magnet thermal conductivity (SmCo/NdFeB)"
+    },
+    {
+      "name": "airgap_air_k_w_mk",
+      "value": 0.032,
+      "unit": "W/(m*K)",
+      "reason": "Default hot air-gap gas thermal conductivity (~120 C)"
+    },
+    {
+      "name": "windage_air_nu_m2_s",
+      "value": 0.000026,
+      "unit": "m^2/s",
+      "reason": "Default hot air-gap gas kinematic viscosity (~120 C) for windage"
+    },
+    {
+      "name": "airgap_air_pr",
+      "value": 0.71,
+      "unit": "dimensionless",
+      "reason": "Default hot air-gap gas Prandtl number (~120 C)"
+    },
+    {
+      "name": "airgap_emissivity_eff",
+      "value": 0.45,
+      "unit": "dimensionless",
+      "reason": "Default effective radiative emissivity across air gap"
+    },
+    {
+      "name": "k_stator_iron_axial_w_mk",
+      "value": 1.5,
+      "unit": "W/(m*K)",
+      "reason": "Default laminated stator core axial through-stack thermal conductivity"
+    },
+    {
+      "name": "k_stator_bore_sleeve_w_mk",
+      "value": 0.2,
+      "unit": "W/(m*K)",
+      "reason": "Default composite/polymer stator-bore oil-containment sleeve thermal conductivity"
+    },
+    {
+      "name": "core_loss_hf_extrapolation",
+      "value": 1000.0,
+      "unit": "Hz",
+      "reason": "VACOFLUX 48 CSV ends at 1000 Hz; Bertotti fit physically anchors kc above 1000 Hz [Case Study Assumption]."
+    },
+    {
+      "name": "cold_energized_temp_c",
+      "value": 0.0,
+      "unit": "degC",
+      "reason": "RECOMA 35E CSV starts at 20 C; racing energized floor set to 0 C (storage remains -20 C) [Case Study Assumption]."
+    }
+  ]
+}

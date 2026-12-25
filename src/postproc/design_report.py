@@ -15,7 +15,11 @@ from src.cad.dxf_exporter import verify_dxf_file
 from src.cad.geometry_model import RadialMotorCadGeometry, compute_geometry_volumes_m3
 from src.cad.step_exporter import CadExportManifest, export_step_package, verify_step_file
 from src.config_loader import DesignRequirements, RegulatoryEnvelope
-from src.fea.em_analysis import BERTOTTI_MAX_REL_ERR_THRESHOLD_PCT, BertottiFitQualityCheck
+from src.fea.em_analysis import (
+    BERTOTTI_MAX_REL_ERR_THRESHOLD_PCT,
+    BertottiFitQualityCheck,
+    check_magnetic_saturation_limits,
+)
 from src.materials.material_defaults import AssumedProperty
 from src.postproc.bom_and_mass import (
     BomAndMassRollup,
@@ -52,8 +56,27 @@ class ComplianceCheckItem(StrictReportModel):
     parameter: str = Field(min_length=1)
     required_limit: str = Field(min_length=1)
     achieved_value: str = Field(min_length=1)
-    status: Literal["PASS", "FAIL", "WAIVER_REQ"]
+    status: Literal["PASS", "FAIL", "WAIVER_REQ", "NOT_VERIFIED"]
     citation: str = Field(min_length=1)
+
+
+def summarize_compliance_statuses(
+    compliance_matrix: Sequence[ComplianceCheckItem],
+) -> dict[str, int]:
+    """Return counts for PASS, FAIL, WAIVER_REQ, NOT_VERIFIED, and total rows."""
+    counts = {"PASS": 0, "FAIL": 0, "WAIVER_REQ": 0, "NOT_VERIFIED": 0, "total": 0}
+    for row in compliance_matrix:
+        counts[row.status] += 1
+        counts["total"] += 1
+    return counts
+
+
+def _format_compliance_status_counts(counts: dict[str, int]) -> str:
+    return (
+        f"{counts['PASS']} PASS, {counts['FAIL']} FAIL, "
+        f"{counts['WAIVER_REQ']} WAIVER_REQ, {counts['NOT_VERIFIED']} NOT_VERIFIED "
+        f"(of {counts['total']})"
+    )
 
 
 class ElectromagneticSummary(StrictReportModel):
@@ -90,6 +113,7 @@ class ElectromagneticSummary(StrictReportModel):
     core_loss_fit_max_rel_err_pct: Optional[float] = Field(default=None, ge=0.0)
     core_loss_fit_status: Optional[Literal["PASS", "WARN", "FAIL", "INSUFFICIENT_DATA"]] = None
     core_loss_fit_range_note: Optional[str] = None
+    saturation_exceedance_confirmed: bool = False
     flux_map_lut_path: str = "docs/flux_map_lut.csv"
 
     @model_validator(mode="after")
@@ -317,21 +341,28 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     wind = req.winding_and_cooling
     geom = pkg.geometry
 
-    reg_fails = [c for c in pkg.compliance_matrix if c.status != "PASS"]
+    counts = summarize_compliance_statuses(pkg.compliance_matrix)
     od_ok = geom.housing_outer_diameter_m <= env.max_outer_diameter_m + 1e-6
     ax_ok = geom.total_axial_envelope_m <= env.max_axial_length_m + 1e-6
+    has_hard_fail = (counts["FAIL"] > 0) or (counts["WAIVER_REQ"] > 0) or (not od_ok) or (not ax_ok)
+    has_unverified = counts["NOT_VERIFIED"] > 0
+    reg_status: Literal["PASS", "FAIL", "PENDING"] = (
+        "FAIL"
+        if has_hard_fail
+        else ("PENDING" if (not pkg.compliance_matrix or has_unverified) else "PASS")
+    )
     items.append(
         Gate7SignoffItem(
             gate_item="Regulatory & Homologation Audit",
-            criterion="Zero compliance exceptions & OD/axial <= envelope limits",
+            criterion="Zero FAIL/WAIVER_REQ/NOT_VERIFIED rows & OD/axial <= envelope limits",
             measured=(
-                f"{len(pkg.compliance_matrix) - len(reg_fails)}/{len(pkg.compliance_matrix)} PASS, "
+                f"{_format_compliance_status_counts(counts)}, "
                 f"OD {geom.housing_outer_diameter_m*1e3:.1f}/{env.max_outer_diameter_m*1e3:.1f} mm, "
                 f"L {geom.total_axial_envelope_m*1e3:.1f}/{env.max_axial_length_m*1e3:.1f} mm"
                 if pkg.compliance_matrix
                 else "No matrix rows supplied"
             ),
-            status="PASS" if (pkg.compliance_matrix and not reg_fails and od_ok and ax_ok) else ("FAIL" if (reg_fails or not od_ok or not ax_ok) else "PENDING"),
+            status=reg_status,
         )
     )
 
@@ -406,6 +437,44 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
                 f"T={em.rated_torque_nm:.1f}/{em.peak_torque_nm:.1f} Nm, J={em.current_density_cont_a_mm2:.1f} A/mm2"
             ),
             status=em_status,
+        )
+    )
+
+    sat = check_magnetic_saturation_limits(
+        b_tooth_t=em.stator_tooth_flux_density_t,
+        b_yoke_t=em.stator_yoke_flux_density_t,
+        b_saturation_knee_t=req.stator_steel.b_saturation_knee_t,
+    )
+    if not sat.requires_human_confirmation:
+        sat_status: Literal["PASS", "FAIL", "PENDING"] = "PASS"
+        sat_measured = (
+            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+            f"<= {req.stator_steel.b_saturation_knee_t:.2f} T"
+        )
+    elif em.saturation_exceedance_confirmed:
+        sat_status = "PASS"
+        sat_measured = (
+            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+            f"> {req.stator_steel.b_saturation_knee_t:.2f} T (confirmed by user)"
+        )
+    else:
+        sat_status = "PENDING"
+        sat_measured = (
+            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+            f"> {req.stator_steel.b_saturation_knee_t:.2f} T (confirm to proceed)"
+        )
+    items.append(
+        Gate7SignoffItem(
+            gate_item="Core Magnetic Saturation",
+            criterion=(
+                f"B_tooth & B_yoke <= B_sat_knee ({req.stator_steel.b_saturation_knee_t:.2f} T), "
+                "or explicitly confirmed by user"
+            ),
+            measured=sat_measured,
+            status=sat_status,
         )
     )
 
@@ -756,6 +825,9 @@ def _build_rec_context(pkg: DesignDeliverablePackage) -> RecommendationContext:
         active_mass_margin_worst_max_kg=ms.active_mass_margin_worst_max_kg if ms else 0.0,
         mass_declaration_band_pct=ms.mass_declaration_band_pct if ms else 0.0,
         overhead_estimate_fraction_of_dry=ms.overhead_estimate_fraction_of_dry if ms else 0.0,
+        stator_tooth_flux_density_t=pkg.em_summary.stator_tooth_flux_density_t,
+        stator_yoke_flux_density_t=pkg.em_summary.stator_yoke_flux_density_t,
+        stator_b_saturation_knee_t=pkg.requirements.stator_steel.b_saturation_knee_t,
     )
 
 
@@ -843,6 +915,14 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
         f"- **Envelope Limits:** `OD_max={env.max_outer_diameter_m*1e3:.1f} mm` | `L_max={env.max_axial_length_m*1e3:.1f} mm` | "
         f"`Housing wall={env.stator_housing_radial_thickness_m*1e3:.1f} mm` | `T_amb_min={env.t_ambient_min_c:.1f} C` | `Min lam={env.min_steel_lamination_thickness_m*1e3:.3f} mm`"
     )
+    lines.append("")
+    comp_counts = summarize_compliance_statuses(pkg.compliance_matrix)
+    comp_summary_str = (
+        _format_compliance_status_counts(comp_counts)
+        if pkg.compliance_matrix
+        else "No compliance rows supplied (PENDING)"
+    )
+    lines.append(f"- **Compliance Status Summary:** {comp_summary_str}")
     lines.append("")
     lines.append("| ID | Parameter | Required Limit | Achieved Value | Status | Citation |")
     lines.append("| :--- | :--- | :--- | :--- | :---: | :--- |")
@@ -1184,8 +1264,30 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
         kpi_rows.append(["Dry / Wet / M_eff Mass", "System Rollup", f"{ms.dry_assembly_rss_kg.nom_kg:.3f} / {ms.wet_assembly_rss_kg.nom_kg:.3f} kg", f"M_eff {ms.vehicle_effective_mass_kg.nom_kg:.3f} kg (±{ms.mass_declaration_band_pct:.2f}%)"])
     story.append(_styled_table(kpi_rows, [0.25, 0.25, 0.24, 0.26]))
 
+    # Regulatory Compliance Summary Table
+    comp_counts_pdf = summarize_compliance_statuses(pkg.compliance_matrix)
+    comp_summary_pdf = (
+        _format_compliance_status_counts(comp_counts_pdf)
+        if pkg.compliance_matrix
+        else "No compliance rows supplied (PENDING)"
+    )
+    story.append(Paragraph("2. Regulatory Compliance Summary", h2))
+    story.append(Paragraph(f"Compliance Status Summary: {comp_summary_pdf}.", body))
+    if pkg.compliance_matrix:
+        comp_rows = [["ID", "Parameter", "Required Limit", "Achieved Value", "Status", "Citation"]]
+        for cr in pkg.compliance_matrix:
+            comp_rows.append([
+                cr.constraint_id,
+                cr.parameter,
+                cr.required_limit,
+                cr.achieved_value,
+                cr.status,
+                cr.citation,
+            ])
+        story.append(_styled_table(comp_rows, [0.10, 0.20, 0.19, 0.20, 0.13, 0.18]))
+
     # Fault & Demag Table
-    story.append(Paragraph("2. Fault Envelope & Demagnetization Safety Margins", h2))
+    story.append(Paragraph("3. Fault Envelope & Demagnetization Safety Margins", h2))
     fault_rows = [["Case ID", "Source", "T_rot (C)", "I_pk (A)", "T_sc,pk (Nm)", "H_k Margin", "SC Mech SF", "Status"]]
     for fc in pkg.fault_cases:
         fault_rows.append([
@@ -1202,7 +1304,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
 
     # BOM & Weight Range Table
     if pkg.bom_and_mass is not None:
-        story.append(Paragraph("3. Bill of Materials & Weight-Range Rollup", h2))
+        story.append(Paragraph("4. Bill of Materials & Weight-Range Rollup", h2))
         bom_rows = [["ID", "Part", "Material", "Qty", "Min (kg)", "Nom (kg)", "Max (kg)", "Basis"]]
         for it in pkg.bom_and_mass.items:
             bom_rows.append([
@@ -1219,7 +1321,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
 
     # CAD Manifest Table
     if pkg.cad_manifest is not None:
-        story.append(Paragraph("4. CAD Deliverables Manifest (STEP AP214 & 2D DXF, mm)", h2))
+        story.append(Paragraph("5. CAD Deliverables Manifest (STEP AP214 & 2D DXF, mm)", h2))
         cad_rows = [["File", "Format", "Solids/Ents", "Vol (cm^3)", "SHA-256 (12)"]]
         for r in [*pkg.cad_manifest.step_files, *pkg.cad_manifest.dxf_files]:
             vstr = f"{r['volume_m3']*1e6:.2f}" if r.get("volume_m3") is not None else "-"
@@ -1227,7 +1329,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
         story.append(_styled_table(cad_rows, [0.34, 0.18, 0.14, 0.14, 0.20]))
 
     # Recommendations Table
-    story.append(Paragraph("5. Prototyping & Next Design Iteration Recommendations", h2))
+    story.append(Paragraph("6. Prototyping & Next Design Iteration Recommendations", h2))
     rec_rows = [["ID", "Priority", "Category", "Title & Key Actions", "Owner"]]
     for rec in recs:
         txt = f"{rec.title} — Trigger: {rec.trigger_metric}. Actions: " + "; ".join(rec.action_items[:2])
@@ -1235,7 +1337,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
     story.append(_styled_table(rec_rows, [0.09, 0.13, 0.15, 0.47, 0.16]))
 
     # Gate 7 Checklist
-    story.append(Paragraph("6. Gate 7 Readiness Checklist", h2))
+    story.append(Paragraph("7. Gate 7 Readiness Checklist", h2))
     g_rows = [["Gate Item", "Criterion", "Measured", "Status"]]
     for g in gate7:
         g_rows.append([g.gate_item, g.criterion, g.measured, g.status])
@@ -1271,7 +1373,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
             body,
         )
     )
-    story.append(Paragraph("7. Engineering Sign-Off & 3D / Test Handoff Checklist", h2))
+    story.append(Paragraph("8. Engineering Sign-Off & 3D / Test Handoff Checklist", h2))
     handoff_rows = [["Domain", "Required 3D FEA / CFD / Test Verification before Manufacturing Release"]]
     for d_title, d_body in PHASE_7_HANDOFF_CHECKLIST:
         handoff_rows.append([d_title, d_body])

@@ -1,6 +1,6 @@
 # Baseline Requirements Master — `FE_S13_Rear_MGU_v2`
 
-**Document Status:** `Baseline v2.1 (Stage 2 Complete — Option 1 Mass/Current/Hub Refinement)`  
+**Document Status:** `Baseline v3 (Stage 7 Frozen — EM-Scope Case-Study Package, Gate 7 Waivers & Exceptions Accepted)`  
 **Machine Scope:** Radial-Flux Permanent Magnet Synchronous Machine (`radial_inner_rotor`)  
 **Schema Contract:** `config/design_requirements.json` (v2.3, raw SI units)  
 **Upstream Provenance:** `library_lock.json` (pinned snapshot from `EM-Design-Workflow`)
@@ -10,7 +10,7 @@
 ---
 
 ## 1. Governance & Source Precedence
-- Document Status: `Baseline v2 (Stage 2 Complete)`
+- Document Status: `Baseline v3 (Stage 7 Complete)`
 - Living Specification: Records qualitative requirements, trade-off rationale, and citations.
 - Source Precedence: `1. Baseline_Requirements_Master -> 2. Official Technical Regulations & Customer Specs -> 3. Verified Supplier Datasheets.`
 - Frozen Execution Contract: Local Python sizing, LPTN, and FEA tools read strictly from `config/design_requirements.json` (Schema v2.3, raw SI units) and `data/materials/`.
@@ -303,7 +303,74 @@ All checks evaluate the component of local magnetic field **parallel to each ele
 ---
 
 ## 7. Design Freeze Summary (Stage 7 — Baseline v3)
-[Reserved for Stage 7 / Gate 7 freeze]
+> **Status:** `Baseline v3` — Frozen Rank `#3` Design Package compiled from Stage 6 (`a7b1e3c`) & Stage 7.1/7.3 verified outputs. **Gate 7 Readiness Status: `HOLD_OPEN_ISSUES`** (**8 / 10 automatic checks PASS**, **0 statutory FIA blockers**, **2 open `[Engineering Assumption — Gate 1/v2.1]` waivers** requiring human sign-off at Gate 7 — see Sec. 7.5 below).
+
+### 7.1 Frozen Candidate Identity & Provenance
+| Parameter | Frozen Value |
+| :--- | :--- |
+| Candidate ID | Rank `#3` (`RETAIN_STAGE6_BASELINE` after Stage 7.1 NSGA-II `1,400`-eval Pareto sweep) |
+| Topology | `radial_inner_rotor`, `spm_halbach`, `distributed` double-layer |
+| Poles / Slots / Winding | `p = 4` (`8`-pole), `Q_s = 48`, asymmetric `6`-phase (`30°` shift), `star_isolated`, `a = 2`, `N_s = 20`, `k_w1 = 1.0`, unskewed (`axial_skew_steps = 1`) |
+| Upstream Provenance | `library_lock.json` SHA `99635d1a8fd2e6fb4edba7779e5f92bace5c47bc` |
+| Report ID / Revision | `FE_S13_Rear_MGU_v2-DR-v1` / `v1.0` |
+| Active Materials | `VACOFLUX 48` (`0.10 mm`, `k_st = 0.93`), `RECOMA 35E` (`Sm2Co17`, `L_seg = 2.0 mm`), `Ti-6Al-4V` hub, `17-4PH H925` shaft, `PAN IM7/T1000G + CYCOM 5250-4 BMI` sleeve, `Al 7075-T6` housing, `OFHC` compacted Litz, `Castrol ON DC 15` oil |
+
+### 7.2 Frozen Geometry (Raw SI `m` and `mm`)
+| Dimension | Value (m) | Value (mm) | Limit / Note |
+| :--- | ---: | ---: | :--- |
+| Housing Outer Diameter (`D_housing`) | `0.20600` | `206.00` | `<= 0.215 m` (`REG-33`) |
+| Stator Core OD (`D_so`) | `0.18600` | `186.00` | `<= 0.195 m` (`10 mm` radial housing) |
+| Stator Bore / Airgap Diameter (`D_g`) | `0.12200` | `122.00` | `0.40 mm` bore sleeve included in gap stack |
+| Mechanical Airgap (`g_mech`) | `0.00125` | `1.25` | `>= 0.0010 m` (`REG-33`) |
+| Stator Bore Sleeve Thickness | `0.00040` | `0.40` | Non-magnetic PEEK/G11 containment |
+| Rotor Outer Diameter (`D_ro`) | `0.11950` | `119.50` | `v_tip = 165.2 m/s` @ `26,400 rpm` (`<= 200 m/s`) |
+| CFRP Sleeve Thickness (`t_sleeve`) | `0.00300` | `3.00` | `SF_hoop = 1.61` (`>= 1.50`) |
+| Magnet Radial Thickness (`h_m`) | `0.01300` | `13.00` | `L_seg = 2.0 mm` (75 axial × 16 circ = `1,200` segs) |
+| Rotor Hub Inner Diameter (`D_ri`) | `0.07550` | `75.50` | Non-magnetic `Ti-6Al-4V` hub |
+| Shaft OD / ID (`D_shaft`) | `0.04800` / `0.02200` | `48.00` / `22.00` | `17-4PH H925` hollow shaft (`L = 315.0 mm`) |
+| Active Stack Length (`L_stk`) | `0.15000` | `150.00` | `1,395` laminations @ `0.10 mm`, `k_st = 0.93` |
+| Total Package Axial Length (`L_tot`) | `0.27500` | `275.00` | `<= 0.320 m` (`REG-33`; `35 mm` EW/side + `55 mm` non-active) |
+
+### 7.3 BOM & Tolerance-Propagated Mass Rollup (`docs/deliverables/bom_and_mass_rollup.csv`)
+| Rollup Category | Min (kg) | Nominal (kg) | Max (kg) | Band / Limit Check |
+| :--- | ---: | ---: | ---: | :--- |
+| Active EM (RSS) | `23.09` | `23.45` | `23.89` | `+1.91% / -1.50%` |
+| Active EM (Worst-Case Arithmetic) | `22.77` | `23.45` | `24.32` | Above `24.0 kg` only at WC stack-up |
+| Active + Insulation (RSS) | `23.45` | `23.80` | `24.26` | Nominal `<= 24.0 kg` (`+0.20 kg` margin) |
+| Active + Insulation (Worst-Case Arithmetic) | `23.07` | `23.80` | `24.77` | **`-0.77 kg` over `24.0 kg` soft ceiling (`REC-02`)** |
+| Dry Assembly (RSS) | `33.94` | `34.51` | `35.33` | **`±2.36%` (`<= ±3.0%` FIA Art. 3.3)** |
+| Dry Assembly (Worst-Case Arithmetic) | `33.01` | `34.51` | `36.61` | `20.9%` overhead-ratio estimate (`REC-08`) |
+| Wet Assembly (RSS / WC) | `34.06` / `33.12` | `34.64` | `35.45` / `36.75` | `+0.125 kg` `Castrol ON DC 15` holdup |
+| Vehicle Effective Mass `M_eff` (RSS) | `54.19` | `54.76` | `55.58` | `mass_equivalence = 4.0 kg/kW` |
+
+- **Density Metrics:** Specific Power `14.71 kW/kg` active peak (`7.56 kW/kg` cont) / `10.14 kW/kg` dry peak; Torque Density `110.19 N·m/L` active peak / `49.00 N·m/L` package peak.
+
+### 7.4 Verified Stage 6 & Stage 7.1 Multiphysics Summary
+- **Electromagnetics & Flux Map (`240`-row LUT, `docs/flux_map_lut.csv`):** GetDP `ListAlt` `nu_iron` probe err `1.42e-8%` (`< 0.1%`), solver-exported `(B, H)` err `<= 8.93e-8%` (`< 1.0%`), Arkkio/Park err `0.25%` rated / `0.61%` LUT max (`< 1.0%`), Bertotti fit err `4.39%` (`<= 10.0%`). **Core Magnetic Saturation (`check_magnetic_saturation_limits()`):** **PASS** — `B_tooth,steel = 1.969 T` (`0.86x`), `B_yoke,steel = 1.668 T` (`0.73x`) vs. `stator_steel.b_saturation_knee_t = 2.30 T` and `vac_vacoflux48_bh.csv` `b_table_max_t = 2.35 T` (`exceeds_knee = False`, `exceeds_table_max = False`). `T_rated = 230.3 N·m`, `T_peak = 449.1 N·m` (`352.7 kW` @ `7,500 rpm`), ripple `0.51%`, peak `η_motor = 98.40%` (`η_system = 98.01%`), 820 V 6-point mission `η_motor = 97.70%` (`η_system = 97.11%`; `OP1–OP6` all feasible @ `620 V` & `820 V`).
+- **Inverter & Insulation:** SVPWM headroom `+9.34%` @ `620 V`, `f_sw / f_e,max = 13.64` (`>= 12.0`), PDIV margin `+31.0%` (`2,900 V_pk` vs `2,000 V_pk` required @ `2,400 m`), cold overspeed UCG `E_ll_pk = 1,550.7 V` (`> 1,000 V`, mandates `< 10 µs` ASC latch).
+- **Faults & Demagnetization:** All 10 contract cases (`CASE-01`..`CASE-07_COLD`) PASS (`CASE-04` hot recoil corner flux drop `0.0385% <= 0.5%`, `CASE-06` `0.0017%`; peak cold `T_sc_pk = -456.3 N·m` in `CASE-04_COLD`; peak cold `I_sc_pk = 1,293.1 A_pk` in `CASE-07_COLD <= 1,520 A_pk` `CAS380M17HM3` `I_DM`).
+- **Coupled Thermal LPTN (`fea_to_lptn_closed = True`):** `180 kW` steady `T_w = 93.1 °C` (`<= 180`), `T_m = 97.9 °C` (`<= 200`), `T_sl = 111.0 °C` (`<= 204`), `T_brg = 89.1 °C` (`<= 150`), `T_oil_out = 66.2 °C` (`<= 120`); 10 s peak pulse `T_w = 133.9 °C`; 3 s stall `T_w = 145.7 °C`; 120 s soak-back `T_m = 97.9 °C`.
+- **Mechanics, Rotordynamics, NVH & DFM:** `p_contact_min = 28.83 MPa`, `p_hub_mag_min = 5.66 MPa`, sleeve hoop `SF = 1.61` (`>= 1.50`), shaft SC torsion `SF = 17.56`, adhesive SC shear `SF = 2.33`, `N_cr1 = 39,844 rpm` (`1.51x >= 1.30x`), `L10h = 20,010 h` (`>= 300 h`), dynamic airgap closure `29.9%` (`< 35%`), NVH modal margin `70.9%` (`r = 24`, `3,000 Hz`), transient torsional `SF = 25.99` (`>= 1.25`). DFM: `Br -3%` torque drop `2.96%`, `±2°` angle var `1.07%`, live full-360° `+10% g_mech` eccentricity UMP (eggshell Maxwell stress) `Fx = +77.7 N` / `|F| = 77.7 N` (3-layer `[R/MB/S]`: `+78.29 / +78.30 / +77.70 N`; analytical `54.7 N`, ratio `1.42`, reported separately), `a = 2` EMF unbalance `1.50%`, `build_factor = 1.50` `η` drop `0.108%` pts.
+
+### 7.5 Gate 7 Readiness Status & Open Compliance Items (`HOLD_OPEN_ISSUES`)
+8 of 10 automatic Gate 7 checks **PASS** (including the new `Core Magnetic Saturation` check); **`Regulatory & Homologation Audit`** is **`FAIL`** (`23 PASS, 0 FAIL, 2 WAIVER_REQ, 11 NOT_VERIFIED (of 36)`) and **`Inverter SVPWM, UCG/ASC & PDIV Co-Design`** is **`FAIL`**. Two `[Engineering Assumption — Gate 1/v2.1]` criteria are intentionally left un-weakened as `WAIVER_REQ` items, and 11 clauses without sourced hardware/control/pricing evidence on disk are marked `NOT_VERIFIED`:
+1. **`REG-09` (`WAIVER_REQ`) — Rated Power Factor:** Achieved `PF_rated = 0.848` at `180 kW @ 7,500 rpm` vs. assumption target `min_power_factor_rated = 0.88` (`-0.032` delta).
+2. **`REG-17` (`WAIVER_REQ`) — Sustained ASC Characteristic Current (`feasibility.dq_envelope`):** Corrected FEA `I_ch = 305.5 A_rms` hot (`330.8 A_rms` cold) vs. continuous phase rating `i_phase_cont_arms = 230.0 A_rms`. Sustained ASC thermal SOA is verified **PASS** on `Wolfspeed CAS380M17HM3` (`T_vj = 121.6 °C` @ `0.04 K/W`, `135.2 °C` @ `0.06 K/W <= 175.0 °C`).
+3. **`NOT_VERIFIED` (11 clauses):** `REG-10`, `REG-11`, `REG-12`, `REG-13`, `REG-14` (vehicle/HV hardware test dossiers absent), `REG-22` (no costed BOM pricing sheet or R&D cap PDF), `REG-24` (`BOM-12` sensor SKUs TBD), `REG-25`, `REG-26` (vehicle gearbox/diff & FIA sealing/homologation dossiers absent), `REG-34` (unthrottled LUT peak `352.7 kW` shaft & `OP1` `369.1 kW` est. RESS DC exceed `350 kW` DC cap without a cited MCU DC-power-limiter control spec), and `REG-36` (RESS fire/flooding/UN 38.3 certs absent).
+
+### 7.6 Frozen Deliverables Package Index
+- Design Report (Markdown / PDF / JSON): `docs/deliverables/design_report_v1.md`, `docs/deliverables/design_report_v1.pdf`, `docs/deliverables/design_package_summary.json`
+- BOM & Mass Rollup: `docs/deliverables/bom_and_mass_rollup.csv`
+- CAD Manifest & Exports (verified STEP AP214 & 2D DXF): `docs/deliverables/cad/cad_manifest.json`, `docs/deliverables/cad/step/motor_assembly.step`, `docs/deliverables/cad/dxf/motor_cross_section_2d.dxf`
+- MCU Controls Handoff: `docs/flux_map_lut.csv`
+- Final Independent Audit: `docs/gate7_audit.md` (Prompt 7.4)
+
+### 7.7 Principal Engineer Gate 7 Sign-Off & Accepted Dispositions (`2026-12-25`)
+The principal engineer accepted the open Stage 7 exceptions, waivers, and EM-scope freeze boundary as follows:
+1. **Demagnetization (`CASE-06` & `CASE-04`):** Accepted as verified on Rank `#3` (`CASE-06` `H_k = +0.34%`, nonlinear recoil flux drop `0.0017% << 1.0%`; `CASE-04` `0.0385% << 1.0%`; pole-corner chamfer / magnet margin refinement deferred to Iteration 2 / `REC-01`).
+2. **Material Curve Coverage & Pruned Lock:** Accepted `RECOMA 35E` cold-corner treatment (`0.0 °C` energized racing floor / `-20.0 °C` non-energized storage preload; demag conservatively evaluated against the measured `20.0 °C` curve) and `VACOFLUX 48` `> 1,000 Hz` physically anchored Bertotti `k_c` extrapolation (`4.39%` max rel. err.) for the case-study freeze. `library_lock.json` pruned from `50` down to the `16` active project materials. Production hardware release remains gated on replacing the `7` `[Case Study Assumption]` datasets listed in Sec. 5.8.
+3. **Engineering-Assumption Waivers (`REG-09` & `REG-17`):** Formally accepted as Gate 7 waivers (zero statutory FIA breaches) retaining Rank `#3` without weakening `config/design_requirements.json`: `REG-09` (`PF_rated = 0.848` vs. `0.88`) and `REG-17` (`I_ch = 305.5 A_rms` hot vs. `230.0 A_rms` cont; `CAS380M17HM3` thermal SOA `T_vj = 121.6–135.2 °C <= 175.0 °C` verified `PASS`).
+4. **EM-Scope Freeze Boundary (`11 NOT_VERIFIED` & `REG-33` `0.85 mm` bore-sleeve gap):** Accepted as an EM-scope case-study freeze (`HOLD_OPEN_ISSUES` intentionally preserved until downstream vehicle/HV/pricing/MCU-limiter dossiers for `REG-10`–`14`, `22`, `24`–`26`, `34`, `36` and the `REG-33` `0.85 mm` net bore-sleeve clearance disposition are closed in 3D CAD and vehicle integration).
 
 ---
 

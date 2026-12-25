@@ -1,0 +1,695 @@
+{
+  "project_name": "FE_S13_Rear_MGU_v2",
+  "runtime_s": 140.1785568750056,
+  "pareto": {
+    "runtime_s": 46.70668570898124,
+    "evaluations": 1400,
+    "feasible_pareto_count": 40,
+    "baseline_surrogate": {
+      "feasible": true,
+      "alpha_p": 1.0,
+      "w_so_m": 0.0024,
+      "split_ratio": 0.6559139784946236,
+      "strand_diam_m": 0.0001,
+      "d_g_m": 0.122,
+      "h_slot_m": 0.02087104641150493,
+      "w_tooth_m": 0.0037384007535621803,
+      "w_slot_body_m": 0.005965916541155634,
+      "h_yoke_m": 0.008428953588495073,
+      "k_cu": 0.505726114052333,
+      "j_cu_cont_a_m2": 18262535.079371925,
+      "psi_f_wb": 0.07482073519750101,
+      "l_d_h": 0.0001730720653780372,
+      "r_ph_hot_ohm": 0.02138005477591305,
+      "m_active_kg": 22.451643798462797,
+      "m_eff_kg": 48.8922886840762,
+      "eta_mot_weighted": 0.9794118919186547,
+      "eta_sys_weighted": 0.9741606343017654,
+      "t_w_est_c": 92.73619434047772,
+      "t_m_est_c": 95.76183448253428,
+      "therm_margin_norm": 0.48479892033067934,
+      "demag_margin_norm": -0.12313957361765238,
+      "combined_margin": 0.06343021319117381,
+      "hoop_sf": 1.614957733828065,
+      "p_hub_min_mpa": 5.660275274129834,
+      "p_mag_eddy_3d_w": 8.206979426141777,
+      "p_slv_eddy_2d_w": 237.83024147714244,
+      "p_fe_rated_w": 304.613093442038,
+      "p_cu_rated_w": 4179.158869300613
+    },
+    "knee_surrogate": {
+      "feasible": true,
+      "alpha_p": 0.8810419231957423,
+      "w_so_m": 0.0018001892771791574,
+      "split_ratio": 0.6546800783227924,
+      "strand_diam_m": 0.00014435232037201688,
+      "d_g_m": 0.12177049456803939,
+      "h_slot_m": 0.02160213911924723,
+      "w_tooth_m": 0.003502405142692645,
+      "w_slot_body_m": 0.006234740962457043,
+      "h_yoke_m": 0.007812613596733077,
+      "k_cu": 0.4716903722880167,
+      "j_cu_cont_a_m2": 18101962.27334997,
+      "psi_f_wb": 0.07377337816717466,
+      "l_d_h": 0.00017238477489241478,
+      "r_ph_hot_ohm": 0.021178118044347514,
+      "m_active_kg": 21.564395781134156,
+      "m_eff_kg": 47.41115945700501,
+      "eta_mot_weighted": 0.9796521576534721,
+      "eta_sys_weighted": 0.9742825921808316,
+      "t_w_est_c": 93.42678821472096,
+      "t_m_est_c": 90.96618669742239,
+      "therm_margin_norm": 0.4809622876959947,
+      "demag_margin_norm": -0.1437141863404484,
+      "combined_margin": 0.05314290682977579,
+      "hoop_sf": 1.6149092769415527,
+      "p_hub_min_mpa": 5.890124346140251,
+      "p_mag_eddy_3d_w": 6.579267074470473,
+      "p_slv_eddy_2d_w": 190.6607286085932,
+      "p_fe_rated_w": 285.78085684443806,
+      "p_cu_rated_w": 4258.062515040153
+    },
+    "knee_delta_vs_baseline": {
+      "m_eff_kg_saved": 1.481129227071186,
+      "eta_sys_weighted_gain_pct_pts": 0.012195787906621458
+    },
+    "knee_direct_fea_confirm": {
+      "mesh_triangles": 99748,
+      "min_sicn_global": 0.3969117265125176,
+      "psi_d_noload_wb": 0.07369927034335723,
+      "t_rated_arkkio_nm": 225.2345191297234,
+      "t_peak_arkkio_nm": 407.250280466409,
+      "peak_material_law_audit": {
+        "n_checked": 20492,
+        "max_b_gross_t": 2.8726371636934878,
+        "max_rel_err_pct": 8.926388677759347e-08,
+        "p99_rel_err_pct": 3.370111815100397e-08,
+        "passed": true,
+        "errors": []
+      },
+      "case04_h_opp_patch_a_m": 909254.2739624088,
+      "case04_hk_margin_pct": -7.514990417690524,
+      "lptn_tw_c": 96.12318449950412,
+      "lptn_tm_c": 94.95620002059297,
+      "lptn_passed": true
+    },
+    "design_decision": "RETAIN_STAGE6_BASELINE",
+    "pareto_front_png": "docs/pareto_front.png"
+  },
+  "efficiency_map": {
+    "csv_path": "docs/efficiency_map_data.csv",
+    "png_path": "docs/efficiency_map.png",
+    "feasible_grid_points": 2153,
+    "peak_motor_eta": 0.9839605768380489,
+    "peak_system_eta": 0.9800547010897293,
+    "mission_620v": {
+      "v_dc_v": 620.0,
+      "build_factor_ratio": 1.0,
+      "all_feasible": true,
+      "p_motor_loss_weighted_w": 5761.832367573296,
+      "p_inv_loss_weighted_w": 1447.2214567248625,
+      "eta_motor_weighted": 0.9711996919543404,
+      "eta_system_weighted": 0.9642246035595131,
+      "points": [
+        {
+          "point_id": "OP1_LAUNCH_EXIT",
+          "speed_rpm": 8000.0,
+          "torque_nm": 415.0,
+          "mode": "drive",
+          "weight": 0.08,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 348.0503144751488,
+          "p_motor_loss_w": 16461.779190994977,
+          "p_inv_loss_w": 4669.0771654591435,
+          "eta_motor": 0.9547916474119843,
+          "eta_system": 0.9427038206236995
+        },
+        {
+          "point_id": "OP2_RACE_ACCEL",
+          "speed_rpm": 13000.0,
+          "torque_nm": 190.0,
+          "mode": "drive",
+          "weight": 0.2,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 182.56351720017884,
+          "p_motor_loss_w": 5846.331057563619,
+          "p_inv_loss_w": 1553.238416471107,
+          "eta_motor": 0.9778970137763597,
+          "eta_system": 0.9721880674695302
+        },
+        {
+          "point_id": "OP3_CRUISE_EM",
+          "speed_rpm": 16500.0,
+          "torque_nm": 65.0,
+          "mode": "drive",
+          "weight": 0.27,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 124.45951776581813,
+          "p_motor_loss_w": 4080.0106911798007,
+          "p_inv_loss_w": 844.4621274550423,
+          "eta_motor": 0.9649459369029445,
+          "eta_system": 0.9579953632929714
+        },
+        {
+          "point_id": "OP4_TOP_SPEED_FW",
+          "speed_rpm": 21000.0,
+          "torque_nm": 135.0,
+          "mode": "drive",
+          "weight": 0.05,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 221.4306384768151,
+          "p_motor_loss_w": 9242.797965952434,
+          "p_inv_loss_w": 2139.1134592445974,
+          "eta_motor": 0.9698069442824945,
+          "eta_system": 0.9630772004937512
+        },
+        {
+          "point_id": "OP5_PEAK_REGEN",
+          "speed_rpm": 14500.0,
+          "torque_nm": -230.0,
+          "mode": "regen",
+          "weight": 0.14,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 241.04951319697787,
+          "p_motor_loss_w": 9280.465383822404,
+          "p_inv_loss_w": 2468.8679446373526,
+          "eta_motor": 0.9734267117236242,
+          "eta_system": 0.9663574606790035
+        },
+        {
+          "point_id": "OP6_LIFT_REGEN",
+          "speed_rpm": 9500.0,
+          "torque_nm": -80.0,
+          "mode": "regen",
+          "weight": 0.26,
+          "feasible": true,
+          "regime": "MTPA",
+          "i_rms_a": 63.65000000000001,
+          "p_motor_loss_w": 1586.9841620371892,
+          "p_inv_loss_w": 317.098617575342,
+          "eta_motor": 0.9800597599476236,
+          "eta_system": 0.9760754589659351
+        }
+      ]
+    },
+    "mission_820v": {
+      "v_dc_v": 820.0,
+      "build_factor_ratio": 1.0,
+      "all_feasible": true,
+      "p_motor_loss_weighted_w": 4580.736471568552,
+      "p_inv_loss_weighted_w": 1208.9561406744347,
+      "eta_motor_weighted": 0.9769673796647452,
+      "eta_system_weighted": 0.9710644630587602,
+      "points": [
+        {
+          "point_id": "OP1_LAUNCH_EXIT",
+          "speed_rpm": 8000.0,
+          "torque_nm": 415.0,
+          "mode": "drive",
+          "weight": 0.08,
+          "feasible": true,
+          "regime": "MTPA",
+          "i_rms_a": 348.0503144751488,
+          "p_motor_loss_w": 16461.779190994977,
+          "p_inv_loss_w": 5016.516811498182,
+          "eta_motor": 0.9547916474119843,
+          "eta_system": 0.9418165537671337
+        },
+        {
+          "point_id": "OP2_RACE_ACCEL",
+          "speed_rpm": 13000.0,
+          "torque_nm": 190.0,
+          "mode": "drive",
+          "weight": 0.2,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 150.71658120977432,
+          "p_motor_loss_w": 4474.947368089388,
+          "p_inv_loss_w": 1290.413431404583,
+          "eta_motor": 0.9829935745535079,
+          "eta_system": 0.978196460219649
+        },
+        {
+          "point_id": "OP3_CRUISE_EM",
+          "speed_rpm": 16500.0,
+          "torque_nm": 65.0,
+          "mode": "drive",
+          "weight": 0.27,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 69.13045299468246,
+          "p_motor_loss_w": 2690.011836544341,
+          "p_inv_loss_w": 424.6450464310471,
+          "eta_motor": 0.9766089891936486,
+          "eta_system": 0.973016124202179
+        },
+        {
+          "point_id": "OP4_TOP_SPEED_FW",
+          "speed_rpm": 21000.0,
+          "torque_nm": 135.0,
+          "mode": "drive",
+          "weight": 0.05,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 167.00624426948835,
+          "p_motor_loss_w": 6479.842358228549,
+          "p_inv_loss_w": 1510.5506935335925,
+          "eta_motor": 0.9786397846708275,
+          "eta_system": 0.9737908961373689
+        },
+        {
+          "point_id": "OP5_PEAK_REGEN",
+          "speed_rpm": 14500.0,
+          "torque_nm": -230.0,
+          "mode": "regen",
+          "weight": 0.14,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 190.77770522914884,
+          "p_motor_loss_w": 6470.667619735758,
+          "p_inv_loss_w": 1860.034339891126,
+          "eta_motor": 0.9814721666545316,
+          "eta_system": 0.9761462237547235
+        },
+        {
+          "point_id": "OP6_LIFT_REGEN",
+          "speed_rpm": 9500.0,
+          "torque_nm": -80.0,
+          "mode": "regen",
+          "weight": 0.26,
+          "feasible": true,
+          "regime": "MTPA",
+          "i_rms_a": 63.65000000000001,
+          "p_motor_loss_w": 1586.9841620371892,
+          "p_inv_loss_w": 380.63694106093624,
+          "eta_motor": 0.9800597599476236,
+          "eta_system": 0.9752771085771057
+        }
+      ]
+    },
+    "mission_820v_bf15": {
+      "v_dc_v": 820.0,
+      "build_factor_ratio": 1.25,
+      "all_feasible": true,
+      "p_motor_loss_weighted_w": 4801.319184876392,
+      "p_inv_loss_weighted_w": 1208.9561406744347,
+      "eta_motor_weighted": 0.975885003649582,
+      "eta_system_weighted": 0.969995119979762,
+      "points": [
+        {
+          "point_id": "OP1_LAUNCH_EXIT",
+          "speed_rpm": 8000.0,
+          "torque_nm": 415.0,
+          "mode": "drive",
+          "weight": 0.08,
+          "feasible": true,
+          "regime": "MTPA",
+          "i_rms_a": 348.0503144751488,
+          "p_motor_loss_w": 16574.49388868794,
+          "p_inv_loss_w": 5016.516811498182,
+          "eta_motor": 0.9544961887963328,
+          "eta_system": 0.9415290696196182
+        },
+        {
+          "point_id": "OP2_RACE_ACCEL",
+          "speed_rpm": 13000.0,
+          "torque_nm": 190.0,
+          "mode": "drive",
+          "weight": 0.2,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 150.71658120977432,
+          "p_motor_loss_w": 4686.567536821704,
+          "p_inv_loss_w": 1290.413431404583,
+          "eta_motor": 0.9822036534631496,
+          "eta_system": 0.9774142270490697
+        },
+        {
+          "point_id": "OP3_CRUISE_EM",
+          "speed_rpm": 16500.0,
+          "torque_nm": 65.0,
+          "mode": "drive",
+          "weight": 0.27,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 69.13045299468246,
+          "p_motor_loss_w": 2980.1963245542843,
+          "p_inv_loss_w": 424.6450464310471,
+          "eta_motor": 0.9741509136038939,
+          "eta_system": 0.9705760788698663
+        },
+        {
+          "point_id": "OP4_TOP_SPEED_FW",
+          "speed_rpm": 21000.0,
+          "torque_nm": 135.0,
+          "mode": "drive",
+          "weight": 0.05,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 167.00624426948835,
+          "p_motor_loss_w": 6882.554211769781,
+          "p_inv_loss_w": 1510.5506935335925,
+          "eta_motor": 0.9773423594945566,
+          "eta_system": 0.9725062874354082
+        },
+        {
+          "point_id": "OP5_PEAK_REGEN",
+          "speed_rpm": 14500.0,
+          "torque_nm": -230.0,
+          "mode": "regen",
+          "weight": 0.14,
+          "feasible": true,
+          "regime": "FW",
+          "i_rms_a": 190.77770522914884,
+          "p_motor_loss_w": 6714.9261230548545,
+          "p_inv_loss_w": 1860.034339891126,
+          "eta_motor": 0.9807727672866973,
+          "eta_system": 0.975446824386889
+        },
+        {
+          "point_id": "OP6_LIFT_REGEN",
+          "speed_rpm": 9500.0,
+          "torque_nm": -80.0,
+          "mode": "regen",
+          "weight": 0.26,
+          "feasible": true,
+          "regime": "MTPA",
+          "i_rms_a": 63.65000000000001,
+          "p_motor_loss_w": 1727.599196043036,
+          "p_inv_loss_w": 380.63694106093624,
+          "eta_motor": 0.9782929511790657,
+          "eta_system": 0.9735102998085479
+        }
+      ]
+    }
+  },
+  "dfm_tolerance": {
+    "br_min_vs_nom": {
+      "br_nom_t": 1.115,
+      "br_min_t": 1.08155,
+      "rated": {
+        "t_avg_nm": 223.45706344063015,
+        "t_rip_nm": 1.0133431274854843,
+        "t_rip_pct": 0.4534844913303523
+      },
+      "peak": {
+        "t_avg_nm": 426.51634674505186,
+        "t_rip_nm": 1.7549505584956364,
+        "t_rip_pct": 0.41146150010157756
+      },
+      "nom_rated": {
+        "t_avg_nm": 230.26172079667404,
+        "t_rip_nm": 1.0967235582385229,
+        "t_rip_pct": 0.4762943464697517
+      },
+      "nom_peak": {
+        "t_avg_nm": 436.89197996412304,
+        "t_rip_nm": 2.26679519109382,
+        "t_rip_pct": 0.5188456861304632
+      },
+      "drop_rated_pct": 2.9551839239716906,
+      "drop_peak_pct": 2.37487381204004
+    },
+    "magnet_angle_pm2deg": {
+      "plus2_rated": {
+        "t_avg_nm": 230.0269682164482,
+        "t_rip_nm": 1.1648766498588827,
+        "t_rip_pct": 0.5064087306331708
+      },
+      "minus2_rated": {
+        "t_avg_nm": 230.1945357742774,
+        "t_rip_nm": 1.0416880067418504,
+        "t_rip_pct": 0.452525079814797
+      },
+      "plus2_peak": {
+        "t_avg_nm": 432.20848544404055,
+        "t_rip_nm": 1.9345263155269663,
+        "t_rip_pct": 0.44759100773773114
+      },
+      "minus2_peak": {
+        "t_avg_nm": 441.09001822004166,
+        "t_rip_nm": 2.381185407708756,
+        "t_rip_pct": 0.5398411456504284
+      },
+      "max_torque_var_rated_pct": 0.10195032826716423,
+      "max_torque_var_peak_pct": 1.0720028599442573
+    },
+    "eccentricity_10pct": {
+      "g_mech_m": 0.00125,
+      "eccentricity_10pct_m": 0.000125,
+      "eccentricity_eff_mag_fraction": 0.007516105941302793,
+      "fea_full360_0pct": {
+        "eccentricity_m": 0.0,
+        "inverted_triangles": 0,
+        "min_airgap_quality": 0.8555213565402864,
+        "fx_n": -0.03214652338847372,
+        "fy_n": 0.028142559347179484,
+        "ump_mag_n": 0.042724730690493616,
+        "by_air_layer": {
+          "rotor_airgap": {
+            "fx_n": -0.03219382976526503,
+            "fy_n": 0.028440420770675698,
+            "ump_mag_n": 0.04295695762700085,
+            "r_in_m": 0.05975,
+            "r_out_m": 0.06009,
+            "n_elements": 7680
+          },
+          "moving_band": {
+            "fx_n": -0.032193639424713184,
+            "fy_n": 0.028082236283626116,
+            "ump_mag_n": 0.042720515143170434,
+            "r_in_m": 0.06009,
+            "r_out_m": 0.06026,
+            "n_elements": 3840
+          },
+          "stator_airgap": {
+            "fx_n": -0.03214652338847372,
+            "fy_n": 0.028142559347179484,
+            "ump_mag_n": 0.042724730690493616,
+            "r_in_m": 0.06026,
+            "r_out_m": 0.0606,
+            "n_elements": 7680
+          }
+        },
+        "layer_fx_spread_pct": 0.0,
+        "material_law_audit": {
+          "n_checked": 77718,
+          "max_b_gross_t": 2.0328908374734613,
+          "max_rel_err_pct": 1.1498386713395306e-08,
+          "p99_rel_err_pct": 1.535852330729034e-09,
+          "passed": true,
+          "errors": []
+        },
+        "solve_time_s": 40.37162799999351
+      },
+      "fea_full360_p5pct": {
+        "eccentricity_m": 6.25e-05,
+        "inverted_triangles": 0,
+        "min_airgap_quality": 0.8215416482167357,
+        "fx_n": 38.83422003535979,
+        "fy_n": 0.028631062494241633,
+        "ump_mag_n": 38.83423058968054,
+        "by_air_layer": {
+          "rotor_airgap": {
+            "fx_n": 39.126478843703126,
+            "fy_n": 0.028953883752001273,
+            "ump_mag_n": 39.12648955674573,
+            "r_in_m": 0.05975,
+            "r_out_m": 0.06009,
+            "n_elements": 7680
+          },
+          "moving_band": {
+            "fx_n": 39.130231152914526,
+            "fy_n": 0.0285674393771842,
+            "ump_mag_n": 39.130241580893866,
+            "r_in_m": 0.06009,
+            "r_out_m": 0.06026,
+            "n_elements": 3840
+          },
+          "stator_airgap": {
+            "fx_n": 38.83422003535979,
+            "fy_n": 0.028631062494241633,
+            "ump_mag_n": 38.83423058968054,
+            "r_in_m": 0.06026,
+            "r_out_m": 0.0606,
+            "n_elements": 7680
+          }
+        },
+        "layer_fx_spread_pct": 0.7584134419477929,
+        "material_law_audit": {
+          "n_checked": 77718,
+          "max_b_gross_t": 2.0320063623353453,
+          "max_rel_err_pct": 1.2418060700848803e-08,
+          "p99_rel_err_pct": 1.5405281154698707e-09,
+          "passed": true,
+          "errors": []
+        },
+        "solve_time_s": 32.27857916598441
+      },
+      "fea_full360_10pct": {
+        "eccentricity_m": 0.000125,
+        "inverted_triangles": 0,
+        "min_airgap_quality": 0.7847471483906224,
+        "fx_n": 77.70206126472426,
+        "fy_n": 0.02929084834286186,
+        "ump_mag_n": 77.70206678551581,
+        "by_air_layer": {
+          "rotor_airgap": {
+            "fx_n": 78.288937764112,
+            "fy_n": 0.029643191381182987,
+            "ump_mag_n": 78.2889433761358,
+            "r_in_m": 0.05975,
+            "r_out_m": 0.06009,
+            "n_elements": 7680
+          },
+          "moving_band": {
+            "fx_n": 78.29825513851092,
+            "fy_n": 0.02921954773701145,
+            "ump_mag_n": 78.29826059062438,
+            "r_in_m": 0.06009,
+            "r_out_m": 0.06026,
+            "n_elements": 3840
+          },
+          "stator_airgap": {
+            "fx_n": 77.70206126472426,
+            "fy_n": 0.02929084834286186,
+            "ump_mag_n": 77.70206678551581,
+            "r_in_m": 0.06026,
+            "r_out_m": 0.0606,
+            "n_elements": 7680
+          }
+        },
+        "layer_fx_spread_pct": 0.7634074502121383,
+        "material_law_audit": {
+          "n_checked": 77716,
+          "max_b_gross_t": 2.0313095509754193,
+          "max_rel_err_pct": 1.0081989297725186e-08,
+          "p99_rel_err_pct": 1.5208889005167378e-09,
+          "passed": true,
+          "errors": []
+        },
+        "solve_time_s": 32.5107919590082
+      },
+      "fea_full360_m10pct": {
+        "eccentricity_m": -0.000125,
+        "inverted_triangles": 0,
+        "min_airgap_quality": 0.7847471695120286,
+        "fx_n": -77.76658381466754,
+        "fy_n": 0.026884987246376113,
+        "ump_mag_n": 77.766588461924,
+        "by_air_layer": {
+          "rotor_airgap": {
+            "fx_n": -78.35356789270641,
+            "fy_n": 0.02714682447076484,
+            "ump_mag_n": 78.35357259542816,
+            "r_in_m": 0.05975,
+            "r_out_m": 0.06009,
+            "n_elements": 7680
+          },
+          "moving_band": {
+            "fx_n": -78.3628682137933,
+            "fy_n": 0.02682531247173756,
+            "ump_mag_n": 78.36287280523683,
+            "r_in_m": 0.06009,
+            "r_out_m": 0.06026,
+            "n_elements": 3840
+          },
+          "stator_airgap": {
+            "fx_n": -77.76658381466754,
+            "fy_n": 0.026884987246376113,
+            "ump_mag_n": 77.766588461924,
+            "r_in_m": 0.06026,
+            "r_out_m": 0.0606,
+            "n_elements": 7680
+          }
+        },
+        "layer_fx_spread_pct": 0.76289242520789,
+        "material_law_audit": {
+          "n_checked": 77716,
+          "max_b_gross_t": 2.0348790303530655,
+          "max_rel_err_pct": 9.957863295437148e-09,
+          "p99_rel_err_pct": 1.520723888667979e-09,
+          "passed": true,
+          "errors": []
+        },
+        "solve_time_s": 32.46386245798203
+      },
+      "fea_ump_10pct_fx_n": 77.70206126472426,
+      "fea_ump_10pct_fy_n": 0.02929084834286186,
+      "fea_ump_10pct_mag_n": 77.70206678551581,
+      "analytical_ump_5pct_n": 27.343444116832245,
+      "analytical_ump_10pct_n": 54.69036400066438,
+      "fea_to_analytical_ratio_10pct": 1.42076338684767,
+      "fea_to_analytical_band": [
+        0.5,
+        2.0
+      ],
+      "fea_vs_analytical_discrepancy_flagged": false,
+      "fea_vs_analytical_note": "FEA/analytical ratio=1.42 (within order-of-magnitude band [0.5, 2.0]; reported separately \u2014 no max(FEA, analytical) substitution).",
+      "verification_checks": {
+        "zero_shift_ok": true,
+        "pull_towards_narrowed_gap_ok": true,
+        "sign_flip_ok": true,
+        "sign_flip_rel_err": 0.0008303840193306338,
+        "small_shift_linearity_ratio": 2.0008657620514603,
+        "small_shift_linearity_ok": true,
+        "layer_agreement_spread_pct": 0.7634074502121383,
+        "layer_agreement_ok": true,
+        "all_passed": true
+      }
+    },
+    "parallel_path_unbalance": {
+      "unpaired_raw_10pct_7k5rpm": {
+        "i_circ_rms_a": 15.272666586333957,
+        "circ_to_cont_ratio": 0.13280579640290396,
+        "p_circ_loss_w": 119.68777597183775,
+        "violations": [
+          "Parallel-path eccentricity circulating current 15.3 A_rms (13.3% of branch I_cont) > 5.0%."
+        ],
+        "passed": false
+      },
+      "unpaired_raw_10pct_22krpm": {
+        "i_circ_rms_a": 15.283096174585452,
+        "circ_to_cont_ratio": 0.1328964884746561,
+        "p_circ_loss_w": 119.85129953733906,
+        "violations": [
+          "Parallel-path eccentricity circulating current 15.3 A_rms (13.3% of branch I_cont) > 5.0%."
+        ],
+        "passed": false
+      },
+      "magnetic_gap_eff_22krpm": {
+        "i_circ_rms_a": 1.148693699593037,
+        "circ_to_cont_ratio": 0.009988640866026409,
+        "p_circ_loss_w": 0.6770621458494829,
+        "violations": [],
+        "passed": true
+      },
+      "emf_unbalance_eff_pct": 1.5032211882605586,
+      "mitigation_note": "Opposite-pole series pairing (0\u00b0+180\u00b0 in branch 1, 90\u00b0+270\u00b0 in branch 2) cancels 1st-order static eccentricity EMF unbalance."
+    },
+    "upper_build_factor": {
+      "build_factor_nominal": 1.2,
+      "build_factor_upper": 1.5,
+      "eta_motor_nom": 0.9769673796647452,
+      "eta_motor_bf15": 0.975885003649582,
+      "eta_drop_pct_pts": 0.10823760151632555,
+      "lptn_180kw_tw_c": 97.28693904624863,
+      "lptn_180kw_tm_c": 99.63844598775316,
+      "lptn_passed": true
+    }
+  },
+  "dfm_summary": {
+    "br_min_torque_drop_pct": 2.9552,
+    "magnet_angle_2deg_torque_var_pct": 1.072,
+    "eccentricity_10pct_ump_n": 77.7,
+    "parallel_path_emf_unbalance_pct": 1.5032,
+    "upper_build_factor_efficiency_drop_pct": 0.1082,
+    "pareto_candidate_count": 1400,
+    "pareto_notes": "NSGA-II (40 feasible); decision=RETAIN_STAGE6_BASELINE"
+  }
+}

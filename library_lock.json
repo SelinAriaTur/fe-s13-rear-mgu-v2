@@ -1,123 +1,64 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "a76555aaf578058e34a37dc2de85cc1053d9dd67",
+  "upstream_commit_sha": "99635d1a8fd2e6fb4edba7779e5f92bace5c47bc",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
   "created_utc": "2026-12-23T14:24:39Z",
-  "updated_utc": "2026-12-24T10:19:53Z",
+  "updated_utc": "2026-12-25T11:22:41Z",
   "project_name": "FE_S13_Rear_MGU_v2",
   "selected_materials": [
-    "aksteel_17_4ph",
-    "aperam_afk502r",
-    "arnold_n42eh",
-    "arnold_ndfeb_catalog",
+    "vac_vacoflux_48",
+    "vac_cofe_brochure",
     "arnold_recoma_35e",
     "castrol_on_dc15",
-    "clariant_antifrogen_n",
-    "dow_dowtherm_sr1_50pct",
+    "sandmeyer_17_4ph",
+    "aksteel_17_4ph",
+    "smiths_al_7075",
+    "smiths_al_6061",
+    "skf_hybrid_bearings",
+    "toray_t1000g",
+    "hexcel_im7_cfrp",
+    "elektrisola_profiled_litz_types",
+    "pack_rupalit_safety_profile",
     "dupont_kapton_cr",
     "dupont_nomex_410",
-    "eec_smco_tc",
-    "elantas_elantron_4539",
-    "elantas_epoxylite_4260",
-    "elektrisola_hf_litz_catalog",
-    "elektrisola_profiled_litz_types",
-    "essex_hvww_peek",
-    "henkel_loctite_ea9497",
-    "hexcel_im7_cfrp",
-    "huntsman_araldite_2014_2",
-    "infineon_ff2mr12km1h",
-    "infineon_fs03mr12a6ma1b",
-    "jfe_20jneh1200",
-    "jfe_super_core_10jnex900",
-    "jfe_super_core_10jnhf600",
-    "jfe_super_core_20jnhf1300",
-    "jfe_super_core_catalog",
-    "pack_rupalit_safety_profile",
-    "sandmeyer_17_4ph",
-    "shell_midel_7131",
-    "skf_hybrid_bearings",
-    "smiths_al_6061",
-    "smiths_al_7075",
-    "specialmetals_inconel_718",
-    "tatasteel_no10_1270n",
-    "tatasteel_no20_1350n",
-    "thyssenkrupp_020_130y320",
-    "thyssenkrupp_powercore_no_catalog",
-    "toray_t1000g",
-    "toray_t1100g",
-    "vac_cofe_brochure",
-    "vac_vacodur_49",
-    "vac_vacodur_50",
-    "vac_vacodur_s_plus",
-    "vac_vacodym_vacomax",
-    "vac_vacoflux_48",
-    "vac_vacoflux_50",
-    "vonroll_motor_insulating_systems",
-    "wolfspeed_cab320m17xm3",
-    "wolfspeed_cab450m12xm3",
-    "wolfspeed_clb650m17hm3"
+    "elantas_elantron_4539"
   ],
   "selected_standards": [],
   "files": [
     {
-      "origin": "pdf:aksteel_17_4ph",
-      "source_path": "datasheets/mechanical_and_ancillaries/AKSteel_17-4PH_Bulletin.pdf",
-      "target_path": "docs/references/datasheets/AKSteel_17-4PH_Bulletin.pdf",
-      "bytes": 3282099,
-      "sha256": "76f2f2bf15daf3f4c9a3d8a3b3d2037d338e0d0b51edfe87d6fae2ddc8e8be1f",
-      "url": "https://www.aksteel.nl/files/downloads/clf_datasheet_armco_17-4_ph_pdb_euro_102022_89.pdf",
+      "origin": "pdf:vac_vacoflux_48",
+      "source_path": "datasheets/laminations/VAC_VACOFLUX-48.pdf",
+      "target_path": "docs/references/datasheets/VAC_VACOFLUX-48.pdf",
+      "bytes": 771145,
+      "sha256": "1dee8a812bc8a3cc5516fdf1e8e404b322eebfd82bc11b8746ab9c39afd38f62",
+      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Datasheet%20VACOFLUX%2048.pdf",
       "access": "public_direct"
     },
     {
-      "origin": "pdf:aperam_afk502r",
-      "source_path": "datasheets/laminations/Aperam_AFK-502R_CoFe.pdf",
-      "target_path": "docs/references/datasheets/Aperam_AFK-502R_CoFe.pdf",
-      "bytes": 210510,
-      "sha256": "01c164aee8cc1aa1b1ad9c782883b4468614209453c0493b1d97fde4dcce2741",
-      "url": "https://www.aperam.com/sites/default/files/documents/IMPHY%20AFK%20502R%20APRIL%202025%20EN%201.pdf",
+      "origin": "pdf:vac_vacoflux_48",
+      "source_path": "datasheets/laminations/VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf",
+      "target_path": "docs/references/datasheets/VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf",
+      "bytes": 306725,
+      "sha256": "054bba59abfa6b458fa5c79145283707cf0022cf67561830d8ee0aef6c794927",
+      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Product%20Information%20Cobalt-Iron%20Alloys.pdf",
       "access": "public_direct"
     },
     {
-      "origin": "csv:aperam_afk502r",
-      "source_path": "data/materials/aperam_afk502r_bh.csv",
-      "target_path": "data/materials/aperam_afk502r_bh.csv",
-      "bytes": 233,
-      "sha256": "0f00332a0dc872ba0b158705bf2d43a9cd9a1a4bdbd40dd340a20e18bbcc4e2b"
+      "origin": "csv:vac_vacoflux_48",
+      "source_path": "data/materials/vac_vacoflux48_bh.csv",
+      "target_path": "data/materials/vac_vacoflux48_bh.csv",
+      "bytes": 219,
+      "sha256": "f9d79622f78b580083310f825fba67751826c6ffd66c575c32e61df50a577f04"
     },
     {
-      "origin": "csv:aperam_afk502r",
-      "source_path": "data/materials/aperam_afk502r_core_loss.csv",
-      "target_path": "data/materials/aperam_afk502r_core_loss.csv",
-      "bytes": 292,
-      "sha256": "c6a547b1664bc09edfa3c03bfbc3e31e04c266c733daccb48f19da55bdfc3787"
-    },
-    {
-      "origin": "pdf:arnold_n42eh",
-      "source_path": "datasheets/magnets/Arnold_N42EH_NdFeB.pdf",
-      "target_path": "docs/references/datasheets/Arnold_N42EH_NdFeB.pdf",
-      "bytes": 162853,
-      "sha256": "a93b5a6479f88095d65d826980237e8a7fff75e3de608705ea8041773f863071",
-      "url": "https://www.arnoldmagnetics.com/wp-content/uploads/2017/11/N42EH-151021.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:arnold_n42eh",
-      "source_path": "datasheets/magnets/Arnold_NdFeB-Standard-Grades.pdf",
-      "target_path": "docs/references/datasheets/Arnold_NdFeB-Standard-Grades.pdf",
-      "bytes": 4926120,
-      "sha256": "9e4ca93492b7bb43b175dcdf681d7c541f952ed1667eaec86cdd20aeef47c202",
-      "url": "https://www.arnoldmagnetics.com/wp-content/uploads/2017/10/Catalog-151021.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:arnold_n42eh",
-      "source_path": "data/materials/arnold_n42eh_demag.csv",
-      "target_path": "data/materials/arnold_n42eh_demag.csv",
-      "bytes": 9104,
-      "sha256": "8026a24521b191c4a4e8c11904a4fb9353afbe0c9e680590e89c86fe14c8b23a"
+      "origin": "csv:vac_vacoflux_48",
+      "source_path": "data/materials/vac_vacoflux48_core_loss.csv",
+      "target_path": "data/materials/vac_vacoflux48_core_loss.csv",
+      "bytes": 542,
+      "sha256": "105f14fab7b258b5bd834c39a9c929e91dfcaffdf451bf1dfa9b4b39fb6f4494"
     },
     {
       "origin": "pdf:arnold_recoma_35e",
@@ -145,29 +86,85 @@
       "access": "public_direct"
     },
     {
-      "origin": "pdf:clariant_antifrogen_n",
-      "source_path": "datasheets/thermal_and_cooling/Clariant_Antifrogen-N_TDS.pdf",
-      "target_path": "docs/references/datasheets/Clariant_Antifrogen-N_TDS.pdf",
-      "bytes": 324670,
-      "sha256": "76d08fa45cbdae3b5d1f667144c81ac2539cfc6ffc26b5620ee0328a5bcd873f",
-      "url": "https://www.clariant.com/en/products/antifrogen-n-1",
-      "access": "registration"
+      "origin": "pdf:sandmeyer_17_4ph",
+      "source_path": "datasheets/mechanical_and_ancillaries/Sandmeyer_17-4PH_Stainless_TDS.pdf",
+      "target_path": "docs/references/datasheets/Sandmeyer_17-4PH_Stainless_TDS.pdf",
+      "bytes": 77712,
+      "sha256": "3f6cd24352281d8da67cbc36d052ed05a893bda2e59067728d56dc9856b4a020",
+      "url": "https://www.sandmeyersteel.com/wp-content/uploads/17-4PH-Spec-Sheet.pdf",
+      "access": "public_direct"
     },
     {
-      "origin": "pdf:dow_dowtherm_sr1_50pct",
-      "source_path": "datasheets/thermal_and_cooling/Dow_DOWTHERM-SR1_Engineering-Guide.pdf",
-      "target_path": "docs/references/datasheets/Dow_DOWTHERM-SR1_Engineering-Guide.pdf",
-      "bytes": 391388,
-      "sha256": "f7be13de1ac3ea10fa2b9375bb01f89eb18cbfc5fc2c2f58a12d0cbff8137f13",
-      "url": "https://www.dow.com/en-us/pdp.dowtherm-sr-1-heat-transfer-fluid-no-dye.44065z.html",
+      "origin": "pdf:aksteel_17_4ph",
+      "source_path": "datasheets/mechanical_and_ancillaries/AKSteel_17-4PH_Bulletin.pdf",
+      "target_path": "docs/references/datasheets/AKSteel_17-4PH_Bulletin.pdf",
+      "bytes": 3282099,
+      "sha256": "76f2f2bf15daf3f4c9a3d8a3b3d2037d338e0d0b51edfe87d6fae2ddc8e8be1f",
+      "url": "https://www.aksteel.nl/files/downloads/clf_datasheet_armco_17-4_ph_pdb_euro_102022_89.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:smiths_al_7075",
+      "source_path": "datasheets/mechanical_and_ancillaries/Smiths_Aluminium-7075_TDS.pdf",
+      "target_path": "docs/references/datasheets/Smiths_Aluminium-7075_TDS.pdf",
+      "bytes": 1244223,
+      "sha256": "24a21536a9165093db8f52a5fcf32ab483b5ecb72928c78aab2dd8d8e47c27fa",
+      "url": "https://www.smithmetal.com/pdf/aluminium/7xxx/7075.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:smiths_al_6061",
+      "source_path": "datasheets/mechanical_and_ancillaries/Smiths_Aluminium-6061_TDS.pdf",
+      "target_path": "docs/references/datasheets/Smiths_Aluminium-6061_TDS.pdf",
+      "bytes": 1263039,
+      "sha256": "4ad0f68ef6ec9db81d261b04da5a59199157f684d06388930fc3c390c11cd0a0",
+      "url": "https://www.smithmetal.com/pdf/aluminium/6xxx/6061.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:skf_hybrid_bearings",
+      "source_path": "datasheets/mechanical_and_ancillaries/SKF_Hybrid-Bearings_Catalog.pdf",
+      "target_path": "docs/references/datasheets/SKF_Hybrid-Bearings_Catalog.pdf",
+      "bytes": 299917,
+      "sha256": "3ab1c8db4bffc3bc79bb145f47f0c60a637df6d8de5993208f331f8ec3e90999",
+      "url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:toray_t1000g",
+      "source_path": "datasheets/sleeves/Toray_TORAYCA-T1000G_CFRP.pdf",
+      "target_path": "docs/references/datasheets/Toray_TORAYCA-T1000G_CFRP.pdf",
+      "bytes": 189625,
+      "sha256": "808a8a27de3af6bf05c7088106ee27d17cf989d36f07ac0671e618161fe28214",
+      "url": "https://www.toraycma.com/wp-content/uploads/T1000G-Data-Sheet_02.16.2024.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:hexcel_im7_cfrp",
+      "source_path": "datasheets/sleeves/Hexcel_HexTow-IM7_CFRP.pdf",
+      "target_path": "docs/references/datasheets/Hexcel_HexTow-IM7_CFRP.pdf",
+      "bytes": 29886,
+      "sha256": "e8f9f6d59dcccf47f5a8c64ba77b93aa75fd3cac3374d86180c0bafbdecf2c15",
+      "url": "https://www.hexcel.com/products/carbon-fiber/#datasheets",
       "access": "public_page"
     },
     {
-      "origin": "csv:dow_dowtherm_sr1_50pct",
-      "source_path": "data/materials/dow_dowtherm_sr1_50pct_fluid_props.csv",
-      "target_path": "data/materials/dow_dowtherm_sr1_50pct_fluid_props.csv",
-      "bytes": 1572,
-      "sha256": "c3f9ec5e2d077452d50f5d402810bdb76d402eaf757dcff0bd3f97d057d9a459"
+      "origin": "pdf:elektrisola_profiled_litz_types",
+      "source_path": "datasheets/conductors/Elektrisola_Profiled-Litz-Wire-Types.pdf",
+      "target_path": "docs/references/datasheets/Elektrisola_Profiled-Litz-Wire-Types.pdf",
+      "bytes": 255453,
+      "sha256": "3b5270e282c73f1094d8759d71e85ec983e4c9f6a08f94b3ff2befc681526dbe",
+      "url": "https://www.elektrisola.com/Attachments/LitzWire%20Info/Litz%20Wire%20Types.pdf",
+      "access": "public_direct"
+    },
+    {
+      "origin": "pdf:pack_rupalit_safety_profile",
+      "source_path": "datasheets/conductors/Pack_RUPALIT-Safety-Profile_Datasheet.pdf",
+      "target_path": "docs/references/datasheets/Pack_RUPALIT-Safety-Profile_Datasheet.pdf",
+      "bytes": 260838,
+      "sha256": "5b4831efb1956481ca16fcda787f955c3d5fb386c99ea85b4198b6e6949e5f9e",
+      "url": "https://www.packlitzwire.com/fileadmin/user_upload/PDFs/Produktdatenblaetter_EN/PACK_LitzWire_Product_Datasheet_RUPALIT__Safety_a_Safety-Profile-high-frequency_litz_wire_e_26_05_05.pdf",
+      "access": "public_direct"
     },
     {
       "origin": "pdf:dupont_kapton_cr",
@@ -188,15 +185,6 @@
       "access": "public_page"
     },
     {
-      "origin": "pdf:eec_smco_tc",
-      "source_path": "datasheets/magnets/EEC_Sm2Co17_Datasheet.pdf",
-      "target_path": "docs/references/datasheets/EEC_Sm2Co17_Datasheet.pdf",
-      "bytes": 684933,
-      "sha256": "83e7560f8424d99832356f04fbf51c51c3b62f83b342ce70a058769185c018cb",
-      "url": "https://www.electronenergy.com/hubfs/Electronenergy_December2018/Docs/EEC-SmCo-TC-Material-Sheet.pdf",
-      "access": "public_direct"
-    },
-    {
       "origin": "pdf:elantas_elantron_4539",
       "source_path": "datasheets/insulation/ELANTAS_Elan-tron-4539_TDS.pdf",
       "target_path": "docs/references/datasheets/ELANTAS_Elan-tron-4539_TDS.pdf",
@@ -204,471 +192,6 @@
       "sha256": "420f56684db3fd164dd68187169187c1a7ca509a5354b3e8a45fa455d5840f0c",
       "url": "https://www.elantas.com/en-eu/solutions/product-groups/materials-for-low-voltage/",
       "access": "on_request"
-    },
-    {
-      "origin": "pdf:elantas_epoxylite_4260",
-      "source_path": "datasheets/insulation/ELANTAS_Epoxylite-4260_TDS.pdf",
-      "target_path": "docs/references/datasheets/ELANTAS_Epoxylite-4260_TDS.pdf",
-      "bytes": 258946,
-      "sha256": "02d11ed70238e304604632ce925ed0ef43dd7a359bcbe698b85b73d572b7a3e3",
-      "url": "https://www.elantas.com/en-eu/solutions/product-groups/materials-for-low-voltage/",
-      "access": "on_request"
-    },
-    {
-      "origin": "pdf:elektrisola_hf_litz_catalog",
-      "source_path": "datasheets/conductors/Elektrisola_HF-Litz-Wire-Catalog.pdf",
-      "target_path": "docs/references/datasheets/Elektrisola_HF-Litz-Wire-Catalog.pdf",
-      "bytes": 47482779,
-      "sha256": "b3cbf123597fea803d5d7b8fef38e4f5fafe30786e8c31337cc65e94f92c34ed",
-      "url": "https://www.elektrisola.com/Download/LitzWire_eng.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:elektrisola_profiled_litz_types",
-      "source_path": "datasheets/conductors/Elektrisola_Profiled-Litz-Wire-Types.pdf",
-      "target_path": "docs/references/datasheets/Elektrisola_Profiled-Litz-Wire-Types.pdf",
-      "bytes": 255453,
-      "sha256": "3b5270e282c73f1094d8759d71e85ec983e4c9f6a08f94b3ff2befc681526dbe",
-      "url": "https://www.elektrisola.com/Attachments/LitzWire%20Info/Litz%20Wire%20Types.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:essex_hvww_peek",
-      "source_path": "datasheets/conductors/Essex_HVWW_PEEK-Winding-Wire_TDS.pdf",
-      "target_path": "docs/references/datasheets/Essex_HVWW_PEEK-Winding-Wire_TDS.pdf",
-      "bytes": 160052,
-      "sha256": "47e7edbf8aac2f10bb8f958500800af490107e5c147e6114e88c0da6441e02d3",
-      "url": "https://assets.essexsolutions.com/6a1f0ec370761ad8ed6c1986/6a6a17638a5572db02ffeac0_essex-solutions-hvww-datasheet-en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:henkel_loctite_ea9497",
-      "source_path": "datasheets/mechanical_and_ancillaries/Henkel_Loctite-EA-9497_TDS.pdf",
-      "target_path": "docs/references/datasheets/Henkel_Loctite-EA-9497_TDS.pdf",
-      "bytes": 75188,
-      "sha256": "cb95425ae4da48024ab192b8bf398da13d04b130056cde1c034d1601e085e19b",
-      "url": "https://datasheets.tdx.henkel.com/LOCTITE-EA-9497-en_GL.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:hexcel_im7_cfrp",
-      "source_path": "datasheets/sleeves/Hexcel_HexTow-IM7_CFRP.pdf",
-      "target_path": "docs/references/datasheets/Hexcel_HexTow-IM7_CFRP.pdf",
-      "bytes": 29886,
-      "sha256": "e8f9f6d59dcccf47f5a8c64ba77b93aa75fd3cac3374d86180c0bafbdecf2c15",
-      "url": "https://www.hexcel.com/products/carbon-fiber/#datasheets",
-      "access": "public_page"
-    },
-    {
-      "origin": "pdf:huntsman_araldite_2014_2",
-      "source_path": "datasheets/mechanical_and_ancillaries/Huntsman_Araldite-2014-2_TDS.pdf",
-      "target_path": "docs/references/datasheets/Huntsman_Araldite-2014-2_TDS.pdf",
-      "bytes": 151772,
-      "sha256": "b122a16803345bd6d54cbf3c4993f8fd208c53f6c80a220dfe4c6856bb70e631",
-      "url": "https://products.huntsman.com/products/araldite-2014-2-a-b",
-      "access": "registration"
-    },
-    {
-      "origin": "pdf:infineon_ff2mr12km1h",
-      "source_path": "datasheets/power_electronics/Infineon_FF2MR12KM1H_1200V-CoolSiC-HalfBridge.pdf",
-      "target_path": "docs/references/datasheets/Infineon_FF2MR12KM1H_1200V-CoolSiC-HalfBridge.pdf",
-      "bytes": 761431,
-      "sha256": "3f41a0222a42f377a5cc05f7664ddf8099573b9eab864d070755458694ef9e7f",
-      "url": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-ff2mr12km1h-datasheet-en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:infineon_fs03mr12a6ma1b",
-      "source_path": "datasheets/power_electronics/Infineon_FS03MR12A6MA1B_1200V-HybridPACK-CoolSiC.pdf",
-      "target_path": "docs/references/datasheets/Infineon_FS03MR12A6MA1B_1200V-HybridPACK-CoolSiC.pdf",
-      "bytes": 1629913,
-      "sha256": "3f071cc69e2bdd8c358c5dec31a4fda8f6e17e7a763dc5b1ee522e826c10a611",
-      "url": "https://www.infineon.com/assets/row/public/documents/10/49/infineon-fs03mr12a6ma1b-datasheet-en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:jfe_20jneh1200",
-      "source_path": "datasheets/laminations/JFE_Electrical-Steel-Sheets_Catalog.pdf",
-      "target_path": "docs/references/datasheets/JFE_Electrical-Steel-Sheets_Catalog.pdf",
-      "bytes": 4559256,
-      "sha256": "1ce54be7994395e1ea33b3934294277b49c08afa08daa2b7aca1b21a01b8db2b",
-      "url": "https://www.jfe-steel.co.jp/en/products/electrical/catalog/f1e-001.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:jfe_20jneh1200",
-      "source_path": "data/materials/jfe_20jneh1200_bh.csv",
-      "target_path": "data/materials/jfe_20jneh1200_bh.csv",
-      "bytes": 73,
-      "sha256": "7125e3ca6f38d0f2fc0fdb2a14a67aa29bdaa36b35ef68cd28dfbf3cf6462c80"
-    },
-    {
-      "origin": "csv:jfe_20jneh1200",
-      "source_path": "data/materials/jfe_20jneh1200_core_loss.csv",
-      "target_path": "data/materials/jfe_20jneh1200_core_loss.csv",
-      "bytes": 146,
-      "sha256": "37318fb6d9d64a5d844018d771c9a2b0dcad9a4f13a7a905b2cdd350161683ae"
-    },
-    {
-      "origin": "pdf:jfe_super_core_10jnex900",
-      "source_path": "datasheets/laminations/JFE_Super-Core_Magnetic-Curves.pdf",
-      "target_path": "docs/references/datasheets/JFE_Super-Core_Magnetic-Curves.pdf",
-      "bytes": 1518085,
-      "sha256": "90609786fd8ee73d055e0ba24f198a98993b29bb35789ea6834557c76725f6bf",
-      "url": "https://www.jfe-steel.co.jp/en/products/electrical/catalog/f2e-001.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:jfe_super_core_10jnex900",
-      "source_path": "datasheets/laminations/JFE_Super-Core_JNEX-JNHF_Catalog.pdf",
-      "target_path": "docs/references/datasheets/JFE_Super-Core_JNEX-JNHF_Catalog.pdf",
-      "bytes": 1361759,
-      "sha256": "a1c02b5911c007a3f2ee49bbf319659da8e8a2c168abb1ac867b265bec6dea7a",
-      "url": "https://www.jfe-steel.co.jp/en/products/electrical/catalog/f1e-002.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:jfe_super_core_10jnex900",
-      "source_path": "data/materials/jfe_10jnex900_bh.csv",
-      "target_path": "data/materials/jfe_10jnex900_bh.csv",
-      "bytes": 375,
-      "sha256": "9989af399de2ec39c42b19c7e0a27eda910f732d9b335eb062742c1335cc4072"
-    },
-    {
-      "origin": "csv:jfe_super_core_10jnex900",
-      "source_path": "data/materials/jfe_10jnex900_core_loss.csv",
-      "target_path": "data/materials/jfe_10jnex900_core_loss.csv",
-      "bytes": 2699,
-      "sha256": "69b89f92c0ded7cf3eb24943a81a7567363e7653a372984e05754cb0ff5284d0"
-    },
-    {
-      "origin": "csv:jfe_super_core_10jnhf600",
-      "source_path": "data/materials/jfe_10jnhf600_bh.csv",
-      "target_path": "data/materials/jfe_10jnhf600_bh.csv",
-      "bytes": 392,
-      "sha256": "ebb11a293a91f0ec5034e9e82419bf9712ceb5100629792b4e68c692a0b50ed0"
-    },
-    {
-      "origin": "csv:jfe_super_core_10jnhf600",
-      "source_path": "data/materials/jfe_10jnhf600_core_loss.csv",
-      "target_path": "data/materials/jfe_10jnhf600_core_loss.csv",
-      "bytes": 2780,
-      "sha256": "a1b69000c862d7bfc0d372afd5add58469ad5bec66ab2c8083b9c17e73baef42"
-    },
-    {
-      "origin": "csv:jfe_super_core_20jnhf1300",
-      "source_path": "data/materials/jfe_20jnhf1300_bh.csv",
-      "target_path": "data/materials/jfe_20jnhf1300_bh.csv",
-      "bytes": 375,
-      "sha256": "c0cfc9d600c23794d4f9388dcc9c7c8bed18c5c2cc072967e40a3a9173bc09a2"
-    },
-    {
-      "origin": "csv:jfe_super_core_20jnhf1300",
-      "source_path": "data/materials/jfe_20jnhf1300_core_loss.csv",
-      "target_path": "data/materials/jfe_20jnhf1300_core_loss.csv",
-      "bytes": 2424,
-      "sha256": "a77f3f3e50d78203f40d588fe5eec6f1301abee5c103e0a4088db135acf230c9"
-    },
-    {
-      "origin": "pdf:pack_rupalit_safety_profile",
-      "source_path": "datasheets/conductors/Pack_RUPALIT-Safety-Profile_Datasheet.pdf",
-      "target_path": "docs/references/datasheets/Pack_RUPALIT-Safety-Profile_Datasheet.pdf",
-      "bytes": 260838,
-      "sha256": "5b4831efb1956481ca16fcda787f955c3d5fb386c99ea85b4198b6e6949e5f9e",
-      "url": "https://www.packlitzwire.com/fileadmin/user_upload/PDFs/Produktdatenblaetter_EN/PACK_LitzWire_Product_Datasheet_RUPALIT__Safety_a_Safety-Profile-high-frequency_litz_wire_e_26_05_05.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:sandmeyer_17_4ph",
-      "source_path": "datasheets/mechanical_and_ancillaries/Sandmeyer_17-4PH_Stainless_TDS.pdf",
-      "target_path": "docs/references/datasheets/Sandmeyer_17-4PH_Stainless_TDS.pdf",
-      "bytes": 77712,
-      "sha256": "3f6cd24352281d8da67cbc36d052ed05a893bda2e59067728d56dc9856b4a020",
-      "url": "https://www.sandmeyersteel.com/wp-content/uploads/17-4PH-Spec-Sheet.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:shell_midel_7131",
-      "source_path": "datasheets/thermal_and_cooling/Shell_MIDEL-7131_TDS.pdf",
-      "target_path": "docs/references/datasheets/Shell_MIDEL-7131_TDS.pdf",
-      "bytes": 135830,
-      "sha256": "6f7132668ed6833528a6fd3da2b53c3cf581b7c4f06b888200a375ec7dd25007",
-      "url": "https://www.shell-livedocs.com/data/published/en-AU/14e3d9a6-dfca-466f-9cd5-2598b72fbd61.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:skf_hybrid_bearings",
-      "source_path": "datasheets/mechanical_and_ancillaries/SKF_Hybrid-Bearings_Catalog.pdf",
-      "target_path": "docs/references/datasheets/SKF_Hybrid-Bearings_Catalog.pdf",
-      "bytes": 299917,
-      "sha256": "3ab1c8db4bffc3bc79bb145f47f0c60a637df6d8de5993208f331f8ec3e90999",
-      "url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:smiths_al_6061",
-      "source_path": "datasheets/mechanical_and_ancillaries/Smiths_Aluminium-6061_TDS.pdf",
-      "target_path": "docs/references/datasheets/Smiths_Aluminium-6061_TDS.pdf",
-      "bytes": 1263039,
-      "sha256": "4ad0f68ef6ec9db81d261b04da5a59199157f684d06388930fc3c390c11cd0a0",
-      "url": "https://www.smithmetal.com/pdf/aluminium/6xxx/6061.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:smiths_al_7075",
-      "source_path": "datasheets/mechanical_and_ancillaries/Smiths_Aluminium-7075_TDS.pdf",
-      "target_path": "docs/references/datasheets/Smiths_Aluminium-7075_TDS.pdf",
-      "bytes": 1244223,
-      "sha256": "24a21536a9165093db8f52a5fcf32ab483b5ecb72928c78aab2dd8d8e47c27fa",
-      "url": "https://www.smithmetal.com/pdf/aluminium/7xxx/7075.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:specialmetals_inconel_718",
-      "source_path": "datasheets/sleeves/SpecialMetals_Inconel-718_TDS.pdf",
-      "target_path": "docs/references/datasheets/SpecialMetals_Inconel-718_TDS.pdf",
-      "bytes": 263070,
-      "sha256": "55b80fd99e4b27d19369cb5768ecc6fcdcb24d8df8df33749f805d6e016f7c90",
-      "url": "https://www.rolledalloys.com/wp-content/uploads/2022/07/718_ams-5663-nickel-data-sheet.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:tatasteel_no10_1270n",
-      "source_path": "datasheets/laminations/TataSteel_Hi-Lite-NO10-1270N_010mm.pdf",
-      "target_path": "docs/references/datasheets/TataSteel_Hi-Lite-NO10-1270N_010mm.pdf",
-      "bytes": 213611,
-      "sha256": "7194dc777f2daddb47bd785bb97480b6d440d60b5ba36152549803bd58e2895e",
-      "url": "https://www.tatasteeluk.com/sites/default/files/pimcore_doc/tata-steel-hi-lite-electrical-steel-no10-1270n-datasheet-en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:tatasteel_no10_1270n",
-      "source_path": "data/materials/tatasteel_no10_1270n_bh.csv",
-      "target_path": "data/materials/tatasteel_no10_1270n_bh.csv",
-      "bytes": 264,
-      "sha256": "19f1b0e33f97c0b02784d667d8d56d42e496da6ff3ee654a039e693475044655"
-    },
-    {
-      "origin": "csv:tatasteel_no10_1270n",
-      "source_path": "data/materials/tatasteel_no10_1270n_core_loss.csv",
-      "target_path": "data/materials/tatasteel_no10_1270n_core_loss.csv",
-      "bytes": 2885,
-      "sha256": "5ccda8d0d663909acf5d28e5a72afdaf7f4bf4203bc2116b491729c34c940669"
-    },
-    {
-      "origin": "pdf:tatasteel_no20_1350n",
-      "source_path": "datasheets/laminations/TataSteel_Hi-Lite-NO20-1350N_020mm.pdf",
-      "target_path": "docs/references/datasheets/TataSteel_Hi-Lite-NO20-1350N_020mm.pdf",
-      "bytes": 213558,
-      "sha256": "0578bc13d9a96551ebf322fe3389a7baa222388cfb8cbec2daf9a97d0d0d7473",
-      "url": "https://www.tatasteeluk.com/sites/default/files/pimcore_doc/tata-steel-hi-lite-electrical-steel-no20-1350n-datasheet-en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:tatasteel_no20_1350n",
-      "source_path": "data/materials/tatasteel_no20_1350n_bh.csv",
-      "target_path": "data/materials/tatasteel_no20_1350n_bh.csv",
-      "bytes": 264,
-      "sha256": "8ba7023ffd253fcbea8875edc5527bf04430cdc1c4b30a44d541a350571c0ec3"
-    },
-    {
-      "origin": "csv:tatasteel_no20_1350n",
-      "source_path": "data/materials/tatasteel_no20_1350n_core_loss.csv",
-      "target_path": "data/materials/tatasteel_no20_1350n_core_loss.csv",
-      "bytes": 2796,
-      "sha256": "625e7a5b238683cec7c81c3713ef779b239d4f4f2b751afe43bfac879610bd83"
-    },
-    {
-      "origin": "pdf:thyssenkrupp_020_130y320",
-      "source_path": "datasheets/laminations/Thyssenkrupp_powercore-Traction-020-130Y320.pdf",
-      "target_path": "docs/references/datasheets/Thyssenkrupp_powercore-Traction-020-130Y320.pdf",
-      "bytes": 480128,
-      "sha256": "109e7dd56097cf6223cc95f35959dccde7a022920d6d746ce14357b2c9eb26ef",
-      "url": "https://www.thyssenkrupp-steel.com/media/content_1/publikationen/produktinformationen/powercore_no/thyssenkrupp_powercore_020-130y320_product_information_steel_en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:thyssenkrupp_020_130y320",
-      "source_path": "data/materials/thyssenkrupp_020_130y320_bh.csv",
-      "target_path": "data/materials/thyssenkrupp_020_130y320_bh.csv",
-      "bytes": 230,
-      "sha256": "bed5c4026d3c2f4a7953489d0d17f0f11b62b8b7077620a47483272cef6f7c6a"
-    },
-    {
-      "origin": "csv:thyssenkrupp_020_130y320",
-      "source_path": "data/materials/thyssenkrupp_020_130y320_core_loss.csv",
-      "target_path": "data/materials/thyssenkrupp_020_130y320_core_loss.csv",
-      "bytes": 2013,
-      "sha256": "e12d5286c60808b75a880e018628c71cfcd8426871ad88cfe75347e0af8709a7"
-    },
-    {
-      "origin": "pdf:thyssenkrupp_powercore_no_catalog",
-      "source_path": "datasheets/laminations/Thyssenkrupp_powercore-NO_Catalog.pdf",
-      "target_path": "docs/references/datasheets/Thyssenkrupp_powercore-NO_Catalog.pdf",
-      "bytes": 1803293,
-      "sha256": "1900b9e9224d3116f452499d6e0df96816061fb4fef6d6b01a6cfef7707ad653",
-      "url": "https://www.thyssenkrupp-steel.com/media/content_1/publikationen/lieferprogramme/thyssenkrupp_product-range_no-electrical-steel_powercore_steel_en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:toray_t1000g",
-      "source_path": "datasheets/sleeves/Toray_TORAYCA-T1000G_CFRP.pdf",
-      "target_path": "docs/references/datasheets/Toray_TORAYCA-T1000G_CFRP.pdf",
-      "bytes": 189625,
-      "sha256": "808a8a27de3af6bf05c7088106ee27d17cf989d36f07ac0671e618161fe28214",
-      "url": "https://www.toraycma.com/wp-content/uploads/T1000G-Data-Sheet_02.16.2024.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:toray_t1100g",
-      "source_path": "datasheets/sleeves/Toray_TORAYCA-T1100G_CFRP.pdf",
-      "target_path": "docs/references/datasheets/Toray_TORAYCA-T1100G_CFRP.pdf",
-      "bytes": 357303,
-      "sha256": "7b722010af70d1deed9bf6fb19f198b5f1151ff7f50c2a87439a84bf6c32dee9",
-      "url": "https://www.toraycma.com/wp-content/uploads/T1100G-Data-Sheet.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:vac_cofe_brochure",
-      "source_path": "datasheets/laminations/VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf",
-      "target_path": "docs/references/datasheets/VAC_VACOFLUX-VACODUR_CoFe-Brochure.pdf",
-      "bytes": 306725,
-      "sha256": "054bba59abfa6b458fa5c79145283707cf0022cf67561830d8ee0aef6c794927",
-      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Product%20Information%20Cobalt-Iron%20Alloys.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:vac_vacodur_49",
-      "source_path": "datasheets/laminations/VAC_VACODUR-49.pdf",
-      "target_path": "docs/references/datasheets/VAC_VACODUR-49.pdf",
-      "bytes": 1192853,
-      "sha256": "ac58df2fe197d2278d6a33292a25c2f2bb7868b8ef8dd22f7dbccced44ead4d9",
-      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Datasheet%20VACODUR%2049.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:vac_vacodur_49",
-      "source_path": "data/materials/vac_vacodur49_bh.csv",
-      "target_path": "data/materials/vac_vacodur49_bh.csv",
-      "bytes": 844,
-      "sha256": "e9250d4bb968b8ade9a802d1ba64d5429b722c2f9687a2f8105682b6d95e9373"
-    },
-    {
-      "origin": "csv:vac_vacodur_49",
-      "source_path": "data/materials/vac_vacodur49_core_loss.csv",
-      "target_path": "data/materials/vac_vacodur49_core_loss.csv",
-      "bytes": 1639,
-      "sha256": "ed8b95e858be65d55c7beb5f10da93a93e5927a30c0aea3a214e32558eede03c"
-    },
-    {
-      "origin": "csv:vac_vacodur_50",
-      "source_path": "data/materials/vac_vacodur50_bh.csv",
-      "target_path": "data/materials/vac_vacodur50_bh.csv",
-      "bytes": 554,
-      "sha256": "b6be96ae244db528efd646d8f554cdcd482c9b07bbca56266b8fe34f81465fb8"
-    },
-    {
-      "origin": "csv:vac_vacodur_50",
-      "source_path": "data/materials/vac_vacodur50_core_loss.csv",
-      "target_path": "data/materials/vac_vacodur50_core_loss.csv",
-      "bytes": 600,
-      "sha256": "40292d6e2d6818f90b6f1de853822d3e9c7a248086b3a67fc682393b02aa92c9"
-    },
-    {
-      "origin": "csv:vac_vacodur_s_plus",
-      "source_path": "data/materials/vac_vacodur_s_plus_bh.csv",
-      "target_path": "data/materials/vac_vacodur_s_plus_bh.csv",
-      "bytes": 1023,
-      "sha256": "b49f6258153df3642de2af78005f780facd0b3ebd8496412f5373cc42bb942c3"
-    },
-    {
-      "origin": "csv:vac_vacodur_s_plus",
-      "source_path": "data/materials/vac_vacodur_s_plus_core_loss.csv",
-      "target_path": "data/materials/vac_vacodur_s_plus_core_loss.csv",
-      "bytes": 604,
-      "sha256": "ed9aafaeb8bd2c62bdb3b519927f700a330825f57f853cb06983df8b088657fb"
-    },
-    {
-      "origin": "pdf:vac_vacodym_vacomax",
-      "source_path": "datasheets/magnets/VAC_VACODYM-VACOMAX_Brochure.pdf",
-      "target_path": "docs/references/datasheets/VAC_VACODYM-VACOMAX_Brochure.pdf",
-      "bytes": 4531799,
-      "sha256": "9f999afe1a89fc1dd285047b358944a15297e30218e285524db92f3846f390d2",
-      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Product%20Information%20VACODYM-VACOMAX%20en.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:vac_vacoflux_48",
-      "source_path": "datasheets/laminations/VAC_VACOFLUX-48.pdf",
-      "target_path": "docs/references/datasheets/VAC_VACOFLUX-48.pdf",
-      "bytes": 771145,
-      "sha256": "1dee8a812bc8a3cc5516fdf1e8e404b322eebfd82bc11b8746ab9c39afd38f62",
-      "url": "https://vacuumschmelze.com/03_Documents/Brochures/Datasheet%20VACOFLUX%2048.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "csv:vac_vacoflux_48",
-      "source_path": "data/materials/vac_vacoflux48_bh.csv",
-      "target_path": "data/materials/vac_vacoflux48_bh.csv",
-      "bytes": 219,
-      "sha256": "f9d79622f78b580083310f825fba67751826c6ffd66c575c32e61df50a577f04"
-    },
-    {
-      "origin": "csv:vac_vacoflux_48",
-      "source_path": "data/materials/vac_vacoflux48_core_loss.csv",
-      "target_path": "data/materials/vac_vacoflux48_core_loss.csv",
-      "bytes": 542,
-      "sha256": "105f14fab7b258b5bd834c39a9c929e91dfcaffdf451bf1dfa9b4b39fb6f4494"
-    },
-    {
-      "origin": "csv:vac_vacoflux_50",
-      "source_path": "data/materials/vac_vacoflux50_bh.csv",
-      "target_path": "data/materials/vac_vacoflux50_bh.csv",
-      "bytes": 108,
-      "sha256": "fb6c2e91f202099d0aa7ca4828cd7a11762f774ddc56884a6e2a0c011d1e789a"
-    },
-    {
-      "origin": "csv:vac_vacoflux_50",
-      "source_path": "data/materials/vac_vacoflux50_core_loss.csv",
-      "target_path": "data/materials/vac_vacoflux50_core_loss.csv",
-      "bytes": 177,
-      "sha256": "360c628fa68a2a9228cce252f35e4381b65a9fb176ee50b468334054f7ccf101"
-    },
-    {
-      "origin": "pdf:vonroll_motor_insulating_systems",
-      "source_path": "datasheets/insulation/VonRoll_Motor-Insulating-Systems_Brochure.pdf",
-      "target_path": "docs/references/datasheets/VonRoll_Motor-Insulating-Systems_Brochure.pdf",
-      "bytes": 3964189,
-      "sha256": "28d9e8fabf6fd4e7da88b3d48b3e1b09ac43261beb2dd928b0d005650e8c9eb0",
-      "url": null,
-      "access": "unknown"
-    },
-    {
-      "origin": "pdf:wolfspeed_cab320m17xm3",
-      "source_path": "datasheets/power_electronics/Wolfspeed_CAB320M17XM3_1700V-SiC-Module.pdf",
-      "target_path": "docs/references/datasheets/Wolfspeed_CAB320M17XM3_1700V-SiC-Module.pdf",
-      "bytes": 3168403,
-      "sha256": "ab019d27a9a9d6b3d719c4f6c4fe4f82471bdd8f128a5d7a632009d1333dd0a3",
-      "url": "https://assets.wolfspeed.com/uploads/2023/02/Wolfspeed_CAB320M17XM3_Data_Sheet.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:wolfspeed_cab450m12xm3",
-      "source_path": "datasheets/power_electronics/Wolfspeed_CAB450M12XM3_1200V-SiC-Module.pdf",
-      "target_path": "docs/references/datasheets/Wolfspeed_CAB450M12XM3_1200V-SiC-Module.pdf",
-      "bytes": 2466940,
-      "sha256": "f0ab578ee09a92f9a1cc4ceab1163d7c28354200b25f818bdc112d8c3086cec1",
-      "url": "https://assets.wolfspeed.com/uploads/2024/01/Wolfspeed_CAB450M12XM3_data_sheet.pdf",
-      "access": "public_direct"
-    },
-    {
-      "origin": "pdf:wolfspeed_clb650m17hm3",
-      "source_path": "datasheets/power_electronics/Wolfspeed_CLB650M17HM3_1700V-SiC-Module.pdf",
-      "target_path": "docs/references/datasheets/Wolfspeed_CLB650M17HM3_1700V-SiC-Module.pdf",
-      "bytes": 1117075,
-      "sha256": "60252416a35c0cf3c92dc3dd16f64cfff898c9908f17d8aeea926267bee4420c",
-      "url": "https://assets.wolfspeed.com/uploads/2025/05/Wolfspeed_CLB650M17HM3_data_sheet.pdf",
-      "access": "public_direct"
     }
   ],
   "link_only_pdfs": [],
@@ -835,13 +358,13 @@
     },
     {
       "target_path": "docs/workflow/EM_Design_Workflow_Master.md",
-      "bytes": 109371,
-      "sha256": "a00e2abbb88f29ad7c185699ceab723773a00891f44aed676f57d37cb0b0c640"
+      "bytes": 112375,
+      "sha256": "93dded4d22b89233de8b89eda98bcfc043e426117343bc7cd020435616d77673"
     },
     {
       "target_path": "docs/workflow/catalog_summary.md",
       "bytes": 5349,
-      "sha256": "fd290d5a620381dc4b72426a150b73628b09e2a43bc8b5d4f7e4533596dbca3f"
+      "sha256": "d76d9e4924e290b5bedde1571c0de97e72b1498d7b58c61271b53045ab77150c"
     },
     {
       "target_path": "docs/workflow/progress.yaml",
@@ -930,18 +453,18 @@
     },
     {
       "target_path": "docs/workflow/prompts/6.3a_noload_flux_map.md",
-      "bytes": 3650,
-      "sha256": "ac5d26b507534a5cfee2380f7f3e1cd3a828854b03465893a52b3f673df7560e"
+      "bytes": 3942,
+      "sha256": "73a57548084e527a60f0b31464fd0a1643a05aa2b2c62d9325c0cec3a9185530"
     },
     {
       "target_path": "docs/workflow/prompts/6.3b_sc_ode_fea_demag.md",
-      "bytes": 6329,
-      "sha256": "6bbcad36f13a2c0b893fc945edb2b48e1ce742a094c85b867d264e7fbe6c8ce6"
+      "bytes": 6484,
+      "sha256": "769a6468e0e319db5d410ec68ff8183da7e15f46926c6adf20101c5266fffd71"
     },
     {
       "target_path": "docs/workflow/prompts/7.1_pareto_efficiency_dfm.md",
-      "bytes": 2495,
-      "sha256": "35556e12947f83118e0f7d4031b2e9493efa6bf3955355e8d11d44a97009f616"
+      "bytes": 3085,
+      "sha256": "b6c92ddc82f8dd42b112c32baf9a5d5e2cc807fd38a4de93a74e8b1a957f7ce5"
     },
     {
       "target_path": "docs/workflow/prompts/7.2_consolidate_skills.md",
@@ -950,18 +473,18 @@
     },
     {
       "target_path": "docs/workflow/prompts/7.3_cad_bom_report.md",
-      "bytes": 3934,
-      "sha256": "41317327ae1d38f82590be93cfd90b4d2871ddc16154d1f426d41a106f0dbe69"
+      "bytes": 4601,
+      "sha256": "f3571cc296f823380c4c5aa693ab273554ff8fe3252b38e1eab0c8c426db7550"
     },
     {
       "target_path": "docs/workflow/prompts/7.4_final_compliance_audit.md",
-      "bytes": 2171,
-      "sha256": "d68b122c016ceb4f646b99b725605bc16f190a72be7ea7362e74c935668786d6"
+      "bytes": 2533,
+      "sha256": "d12f9b71f1455a849fcd345a22f321cf041dafdeb5e8f25e93ce4e3fe8da445a"
     },
     {
       "target_path": "docs/workflow/prompts/README.md",
       "bytes": 3899,
-      "sha256": "4d5f4a9315dbc8aae7391640b144f1e9eefc494962729db32bf314cdbcc61bee"
+      "sha256": "b66cc44c7994ef83599485adbf0f4951c318ee9c63eef861728247033ac4a2ce"
     },
     {
       "target_path": "pyproject.toml",

@@ -12,10 +12,13 @@ if sys.version_info < (3, 11):
     raise SystemExit(1)
 
 import argparse
+import csv
 import datetime as dt
 import importlib.util
 import json
+import math
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -257,6 +260,275 @@ def _extract_open_human_gate_items(project_root: Path, gate_num: int) -> list[st
     return items
 
 
+_CORE_PYTHON_PACKAGES: tuple[str, ...] = (
+    "pydantic",
+    "numpy",
+    "scipy",
+    "yaml",
+    "matplotlib",
+    "pytest",
+)
+_OPTIONAL_STAGE7_PACKAGES: tuple[str, ...] = (
+    "pymoo",
+    "ezdxf",
+    "reportlab",
+)
+
+
+def _check_host_environment() -> dict[str, Any]:
+    """Check host platform, Python version, core packages, and optional Stage 7 packages."""
+    sys_name = platform.system()
+    machine = platform.machine()
+    is_macos_arm64 = (sys_name == "Darwin") and (machine == "arm64")
+    missing_core = [pkg for pkg in _CORE_PYTHON_PACKAGES if importlib.util.find_spec(pkg) is None]
+    missing_opt = [pkg for pkg in _OPTIONAL_STAGE7_PACKAGES if importlib.util.find_spec(pkg) is None]
+    return {
+        "platform": sys_name,
+        "machine": machine,
+        "python_version": platform.python_version(),
+        "is_macos_arm64": is_macos_arm64,
+        "core_packages_ok": not missing_core,
+        "missing_core_packages": missing_core,
+        "missing_optional_packages": missing_opt,
+    }
+
+
+def _parse_gate2_max_fe_hz(project_root: Path) -> float | None:
+    """Extract max f_e,max (Hz) from docs/stage_outputs/feasibility_screen_gate2.md if present."""
+    path = project_root / "docs" / "stage_outputs" / "feasibility_screen_gate2.md"
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    sec = re.search(
+        r"##\s+Pole-Pair\s*&\s*Core-Loss\s*Frequency\s*Coverage.*?(?=\n##\s+|\Z)",
+        text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if not sec:
+        return None
+    vals: list[float] = []
+    for line in sec.group(0).splitlines():
+        s = line.strip()
+        if not s.startswith("|") or "---" in s or "Pole Pairs" in s:
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) >= 3:
+            try:
+                vals.append(float(cells[2]))
+            except ValueError:
+                continue
+    return max(vals) if vals else None
+
+
+def _check_locked_material_curve_coverage(
+    project_root: Path,
+    lock_data: dict[str, Any] | None,
+    cfg: Any | None,
+) -> dict[str, Any]:
+    """Verify locked material CSV pairing, f_e,max frequency coverage, and demag temp range."""
+    flags: list[str] = []
+    checked_csvs: list[str] = []
+    if not isinstance(lock_data, dict):
+        return {"checked_csvs": checked_csvs, "required_f_e_max_hz": None, "flags": flags}
+
+    required_f_e_max_hz: float | None = None
+    if cfg is not None:
+        n_max_hz = cfg.regulatory_envelope.max_operating_speed_rpm / 60.0
+        denom = cfg.electrical_operating_limits.min_pwm_to_fund_ratio * n_max_hz
+        if denom > 0.0:
+            p_max = int(math.floor(cfg.electrical_operating_limits.f_switching_pwm_hz / denom))
+            if p_max >= 1:
+                required_f_e_max_hz = p_max * n_max_hz
+    if required_f_e_max_hz is None:
+        required_f_e_max_hz = _parse_gate2_max_fe_hz(project_root)
+
+    bh_prefixes: set[str] = set()
+    loss_prefixes: set[str] = set()
+    loss_files: list[tuple[str, Path]] = []
+    demag_files: list[tuple[str, Path]] = []
+
+    for entry in lock_data.get("files") or []:
+        if not isinstance(entry, dict):
+            continue
+        rel = entry.get("target_path")
+        if not isinstance(rel, str) or not rel.startswith("data/materials/") or not rel.endswith(".csv"):
+            continue
+        csv_path = project_root / rel
+        if not csv_path.is_file():
+            continue
+        checked_csvs.append(rel)
+        name = csv_path.name
+        if name.endswith("_bh.csv"):
+            bh_prefixes.add(name[: -len("_bh.csv")])
+        elif name.endswith("_core_loss.csv"):
+            loss_prefixes.add(name[: -len("_core_loss.csv")])
+            loss_files.append((rel, csv_path))
+        elif name.endswith("_demag.csv"):
+            demag_files.append((rel, csv_path))
+
+    for prefix in sorted(bh_prefixes - loss_prefixes):
+        flags.append(
+            f"curve coverage: data/materials/{prefix}_bh.csv is locked without matching {prefix}_core_loss.csv."
+        )
+    for prefix in sorted(loss_prefixes - bh_prefixes):
+        flags.append(
+            f"curve coverage: data/materials/{prefix}_core_loss.csv is locked without matching {prefix}_bh.csv."
+        )
+
+    for rel, csv_path in loss_files:
+        freqs: list[float] = []
+        try:
+            with csv_path.open("r", encoding="utf-8", newline="") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    raw_f = row.get("frequency_hz")
+                    if raw_f is not None and raw_f.strip() != "":
+                        freqs.append(float(raw_f))
+        except Exception:
+            continue
+        if freqs and required_f_e_max_hz is not None:
+            max_freq_hz = max(freqs)
+            if max_freq_hz < required_f_e_max_hz - 1e-6:
+                flags.append(
+                    f"curve coverage: {rel} max frequency {max_freq_hz:.1f} Hz < required "
+                    f"f_e,max {required_f_e_max_hz:.1f} Hz — digitize higher-frequency data or confirm extrapolation."
+                )
+
+    if cfg is not None:
+        t_min_req = cfg.regulatory_envelope.t_ambient_min_c
+        t_max_req = cfg.permanent_magnet.t_magnet_max_c
+        for rel, csv_path in demag_files:
+            temps: list[float] = []
+            try:
+                with csv_path.open("r", encoding="utf-8", newline="") as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        raw_t = row.get("temp_c")
+                        if raw_t is not None and raw_t.strip() != "":
+                            temps.append(float(raw_t))
+            except Exception:
+                continue
+            if temps:
+                min_t = min(temps)
+                max_t = max(temps)
+                if min_t > t_min_req + 1e-6 or max_t < t_max_req - 1e-6:
+                    flags.append(
+                        f"curve coverage: {rel} temperature range [{min_t:.1f}, {max_t:.1f}] C does not cover "
+                        f"[{t_min_req:.1f}, {t_max_req:.1f}] C — digitize missing extremes or confirm before proceeding."
+                    )
+
+    return {
+        "checked_csvs": checked_csvs,
+        "required_f_e_max_hz": required_f_e_max_hz,
+        "flags": flags,
+    }
+
+
+def _inspect_deliverables_summary(project_root: Path) -> dict[str, Any]:
+    """Inspect Stage 7 design_package_summary.json and cad_manifest.json for Gate 7 holds and flags."""
+    summary_path = project_root / "docs" / "deliverables" / "design_package_summary.json"
+    cad_paths = (
+        project_root / "docs" / "deliverables" / "cad" / "cad_manifest.json",
+        project_root / "docs" / "deliverables" / "cad_manifest.json",
+    )
+    standalone_cad_path = next((p for p in cad_paths if p.is_file()), None)
+
+    result: dict[str, Any] = {
+        "summary_present": summary_path.is_file(),
+        "cad_manifest_present": standalone_cad_path is not None,
+        "error": None,
+        "gate7_hold_reasons": [],
+        "failed_items": [],
+        "pending_items": [],
+        "cad_failed": False,
+        "flags": [],
+    }
+
+    embedded_cad: dict[str, Any] | None = None
+    if summary_path.is_file():
+        try:
+            data = json.loads(summary_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            result["error"] = f"docs/deliverables/design_package_summary.json invalid JSON: {exc}"
+            return result
+        if not isinstance(data, dict):
+            result["error"] = "docs/deliverables/design_package_summary.json must be a JSON object"
+            return result
+
+        for item in data.get("gate7_checklist") or []:
+            if not isinstance(item, dict):
+                continue
+            status_val = str(item.get("status", "")).upper()
+            gate_item = str(item.get("gate_item", "unknown"))
+            measured = str(item.get("measured", ""))
+            if status_val == "FAIL":
+                result["failed_items"].append(gate_item)
+                result["gate7_hold_reasons"].append(f"Gate 7 FAIL: {gate_item} ({measured})")
+            elif status_val == "PENDING":
+                result["pending_items"].append(gate_item)
+                result["gate7_hold_reasons"].append(f"Gate 7 PENDING: {gate_item} ({measured})")
+
+        em = data.get("em_summary") if isinstance(data.get("em_summary"), dict) else {}
+        req = data.get("requirements") if isinstance(data.get("requirements"), dict) else {}
+        stator_steel = req.get("stator_steel") if isinstance(req.get("stator_steel"), dict) else {}
+        b_tooth = em.get("stator_tooth_flux_density_t")
+        b_yoke = em.get("stator_yoke_flux_density_t")
+        b_knee = stator_steel.get("b_saturation_knee_t")
+        sat_confirmed = bool(em.get("saturation_exceedance_confirmed", False))
+        if (
+            isinstance(b_tooth, (int, float))
+            and isinstance(b_yoke, (int, float))
+            and isinstance(b_knee, (int, float))
+            and b_knee > 0.0
+            and (b_tooth > b_knee or b_yoke > b_knee)
+            and not sat_confirmed
+        ):
+            result["flags"].append(
+                f"magnetic saturation: B_tooth={b_tooth:.3f} T, B_yoke={b_yoke:.3f} T exceeds "
+                f"stator_steel.b_saturation_knee_t={b_knee:.3f} T — confirm you are happy to proceed "
+                "(set saturation_exceedance_confirmed=True) or revise stator geometry/material."
+            )
+
+        if em.get("core_loss_fit_status") == "WARN":
+            err_pct = em.get("core_loss_fit_max_rel_err_pct")
+            err_str = f"{err_pct:.1f}%" if isinstance(err_pct, (int, float)) else ">10%"
+            result["flags"].append(
+                f"core-loss fit warning: Bertotti fit max relative error is {err_str} (> 10.0%) — "
+                "review operating-band fit quality before freeze."
+            )
+
+        for fc in data.get("fault_cases") or []:
+            if not isinstance(fc, dict):
+                continue
+            hk_margin = fc.get("hk_margin_pct")
+            cid = fc.get("case_id", "unknown")
+            if isinstance(hk_margin, (int, float)) and 0.0 < hk_margin < 5.0:
+                result["flags"].append(
+                    f"demag margin: {cid} has tight H_k margin {hk_margin:.2f}% (< 5.0%) — "
+                    "verify nonlinear recoil re-solve (< 1% flux drop) and confirm before freeze."
+                )
+
+        if isinstance(data.get("cad_manifest"), dict):
+            embedded_cad = data["cad_manifest"]
+            result["cad_manifest_present"] = True
+
+    cad_to_check = embedded_cad
+    if cad_to_check is None and standalone_cad_path is not None:
+        try:
+            loaded_cad = json.loads(standalone_cad_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_cad, dict):
+                cad_to_check = loaded_cad
+        except Exception as exc:
+            result["cad_failed"] = True
+            result["gate7_hold_reasons"].append(f"CAD manifest invalid JSON: {exc}")
+
+    if isinstance(cad_to_check, dict):
+        if cad_to_check.get("step_roundtrip_passed") is False or cad_to_check.get("dxf_check_passed") is False:
+            result["cad_failed"] = True
+
+    return result
+
+
 def _check_smoke_status(project_root: Path, *, run_smoke: bool) -> dict[str, Any]:
     # EMDW_ASSUME_FEA_TOOLS=1 is for tests only; it stubs tool availability without fabricating smoke_status.json.
     assume_tools = os.environ.get("EMDW_ASSUME_FEA_TOOLS") == "1"
@@ -326,7 +598,23 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
     root = project_root.resolve()
     blockers: list[str] = []
     warnings: list[str] = []
+    engineering_flags: list[str] = []
     progress = _load_progress(root)
+
+    # 0. Host environment & Python packages
+    host_env = _check_host_environment()
+    if host_env["missing_core_packages"]:
+        blockers.append(
+            f"core Python package(s) missing: {', '.join(host_env['missing_core_packages'])}"
+        )
+    if host_env["missing_optional_packages"]:
+        warnings.append(
+            f"optional Stage 7 package(s) not installed: {', '.join(host_env['missing_optional_packages'])}"
+        )
+    if not host_env["is_macos_arm64"]:
+        warnings.append(
+            f"host is {host_env['platform']} {host_env['machine']} (target environment is macOS arm64)."
+        )
 
     # 1. Inbox PDFs
     inbox_dir = root / "docs" / "references" / "inbox"
@@ -363,6 +651,7 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
     cfg_path = root / "config" / "design_requirements.json"
     example_path = root / "config" / "design_requirements.example.json"
     cfg_present = cfg_path.is_file()
+    cfg: Any | None = None
     cfg_loads = False
     cfg_status: str | None = None
     cfg_error: str | None = None
@@ -403,6 +692,8 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
                     blockers.append(f"config feasibility: {err}")
                 for w in cfg_feasibility_warnings:
                     warnings.append(f"config feasibility: {w}")
+                    if "feasibility.mass_jcu_front" in w:
+                        engineering_flags.append(w)
             for cid in (
                 cfg.stator_steel.catalog_id,
                 cfg.rotor_core_and_shaft.catalog_id,
@@ -427,6 +718,7 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
         blockers.append(f"library_lock.json check failed ({len(lock_errors)} error(s)): {lock_errors[0]}")
     selected_materials: list[str] = []
     missing_link_only: list[str] = []
+    lock_data: dict[str, Any] | None = None
     if lock_path.is_file():
         try:
             lock_data = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -436,7 +728,11 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
                 if isinstance(tpath, str) and tpath and not (root / tpath).is_file():
                     missing_link_only.append(tpath)
         except Exception:
-            pass
+            lock_data = None
+    curve_coverage = _check_locked_material_curve_coverage(root, lock_data, cfg)
+    for flag in curve_coverage["flags"]:
+        engineering_flags.append(flag)
+        warnings.append(flag)
     unmatched_catalog_ids = sorted(set(cfg_catalog_ids) - set(selected_materials))
     if unmatched_catalog_ids:
         blockers.append(
@@ -465,11 +761,28 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
     )
     outputs = {
         "analytical_screening_results": analytical_path.is_file(),
+        "torque_power_speed_analytical": (root / "docs" / "torque_power_speed_analytical.png").is_file(),
         "flux_map_lut": flux_map_path.is_file(),
+        "torque_power_speed_fea": (root / "docs" / "torque_power_speed_fea.png").is_file(),
         "fea_demag_audit_summary": demag_summary_path.is_file(),
         "deliverables_present": bool(deliverables_files),
         "deliverables_count": len(deliverables_files),
+        "skills_consolidated": (
+            root / ".agents" / "skills" / "cad-and-deliverables-package" / "SKILL.md"
+        ).is_file(),
     }
+    if outputs["analytical_screening_results"] and not outputs["torque_power_speed_analytical"]:
+        warnings.append(
+            "docs/torque_power_speed_analytical.png missing — generate Stage 5 envelope plots for human review."
+        )
+    if outputs["flux_map_lut"] and not outputs["torque_power_speed_fea"]:
+        warnings.append(
+            "docs/torque_power_speed_fea.png missing — generate Stage 6 FEA envelope plots for human review."
+        )
+    deliverables_summary = _inspect_deliverables_summary(root)
+    for flag in deliverables_summary["flags"]:
+        engineering_flags.append(flag)
+        warnings.append(flag)
 
     # J4: Pending upstream workflow updates staged under docs/workflow/_upstream/
     upstream_dir = root / "docs" / "workflow" / "_upstream"
@@ -588,6 +901,10 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
         gate_hold_reasons[3].append(
             f"{len(cfg_feasibility_errors)} Gate 3 physics feasibility error(s) in config/design_requirements.json"
         )
+    if host_env["missing_core_packages"]:
+        gate_hold_reasons[4].append(
+            f"core Python package(s) missing: {', '.join(host_env['missing_core_packages'])}"
+        )
     if not smoke["fea_tools_available"]:
         gate_hold_reasons[4].append("FEA tools (gmsh/meshio/getdp) missing")
     if smoke["status"] != "passed":
@@ -602,6 +919,13 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
         gate_hold_reasons[7].append("docs/deliverables/ is empty")
     if baseline_ver != "v3":
         gate_hold_reasons[7].append("Baseline_Requirements_Master.md is not v3")
+    if deliverables_summary["error"]:
+        gate_hold_reasons[7].append(deliverables_summary["error"])
+    gate_hold_reasons[7].extend(deliverables_summary["gate7_hold_reasons"])
+    if deliverables_summary["cad_failed"]:
+        gate_hold_reasons[7].append(
+            "CAD verification failed (STEP/DXF round-trip check did not pass)"
+        )
 
     # Walk stages 1..7 strictly in order; stop at the first incomplete prompt OR held gate (J2).
     stage = 7
@@ -666,6 +990,7 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
         "completed_prompts": [pid for pid, _ in PROMPT_ORDER if prompt_done[pid]],
         "progress_entries": progress,
         "checks": {
+            "host_env": host_env,
             "inbox_pdfs": inbox_pdfs,
             "references_links_ok": not refs_errors,
             "references_links_errors": refs_errors,
@@ -687,17 +1012,20 @@ def collect_status(project_root: Path = PROJECT_ROOT, *, run_smoke: bool = False
             "library_lock_ok": not lock_errors,
             "library_lock_errors": lock_errors,
             "selected_materials": selected_materials,
+            "curve_coverage": curve_coverage,
             "config_catalog_ids_missing_from_lock": unmatched_catalog_ids,
             "missing_link_only_pdfs": missing_link_only,
             "pending_upstream_updates": pending_upstream_updates,
             "smoke": smoke,
             "outputs": outputs,
+            "deliverables_summary": deliverables_summary,
         },
         "gate_auto_passed": gate_auto_passed,
         "suggested_gate": suggested_gate,
         "suggested_commit": suggested_commit,
         "open_human_items": open_human_items,
         "stage4_smoke_hint": stage4_smoke_hint,
+        "engineering_flags": engineering_flags,
         "warnings": warnings,
         "blockers": blockers,
     }
@@ -757,12 +1085,20 @@ def format_status(report: dict[str, Any]) -> str:
         tools_str = "missing"
     smoke_label = f"tools={tools_str}, smoke={smoke['status']}"
     completed_count = len(report["completed_prompts"])
+    host_env = chk.get("host_env") or {}
+    host_ok = bool(host_env.get("core_packages_ok", True))
+    host_label = (
+        f"{host_env.get('platform', '?')} {host_env.get('machine', '?')} "
+        f"Py{host_env.get('python_version', '?')}, "
+        f"core={'ok' if host_ok else 'missing'}"
+    )
 
     lines = [
         header,
         f"Progress: {completed_count} / {len(PROMPT_ORDER)} prompts completed",
         "",
         "Checks:",
+        f"  {_tag(host_ok)} Host / Python packages      : {host_label}",
         f"  {_tag(not chk['inbox_pdfs'])} Inbox PDFs                  : {len(chk['inbox_pdfs'])} pending",
         f"  {_tag(chk['references_links_ok'])} references_links.yaml       : {refs_label}",
         f"  {_tag(chk['mission_brief_filled'])} docs/mission_brief.md       : {'filled' if chk['mission_brief_filled'] else ('template (unfilled)' if chk['mission_brief_present'] else 'missing')}",
@@ -790,6 +1126,12 @@ def format_status(report: dict[str, Any]) -> str:
     if report.get("stage4_smoke_hint"):
         lines.append("")
         lines.append(f"Next action: {report['stage4_smoke_hint']}")
+
+    if report.get("engineering_flags"):
+        lines.append("")
+        lines.append("Flags requiring human confirmation:")
+        for fl in report["engineering_flags"]:
+            lines.append(f"  [FLAG] {fl}")
 
     if report["warnings"]:
         lines.append("")
