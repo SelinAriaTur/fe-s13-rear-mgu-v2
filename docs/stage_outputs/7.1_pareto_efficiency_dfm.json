@@ -99,17 +99,19 @@
   "efficiency_map": {
     "csv_path": "docs/efficiency_map_data.csv",
     "png_path": "docs/efficiency_map.png",
+    "p_mag_eddy_ref_w": 461.636,
+    "p_mag_eddy_source": "3d_getdp_helmholtz_handoff",
     "feasible_grid_points": 2153,
-    "peak_motor_eta": 0.9839605768380489,
-    "peak_system_eta": 0.9800547010897293,
+    "peak_motor_eta": 0.9811187532012628,
+    "peak_system_eta": 0.9767809399683458,
     "mission_620v": {
       "v_dc_v": 620.0,
       "build_factor_ratio": 1.0,
       "all_feasible": true,
-      "p_motor_loss_weighted_w": 5761.832367573296,
+      "p_motor_loss_weighted_w": 6388.924703026942,
       "p_inv_loss_weighted_w": 1447.2214567248625,
-      "eta_motor_weighted": 0.9711996919543404,
-      "eta_system_weighted": 0.9642246035595131,
+      "eta_motor_weighted": 0.9681649806912053,
+      "eta_system_weighted": 0.961233258804546,
       "points": [
         {
           "point_id": "OP1_LAUNCH_EXIT",
@@ -120,10 +122,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 348.0503144751488,
-          "p_motor_loss_w": 16461.779190994977,
+          "p_motor_loss_w": 16930.322512254636,
           "p_inv_loss_w": 4669.0771654591435,
-          "eta_motor": 0.9547916474119843,
-          "eta_system": 0.9427038206236995
+          "eta_motor": 0.9535646551996406,
+          "eta_system": 0.9415076801542375
         },
         {
           "point_id": "OP2_RACE_ACCEL",
@@ -134,10 +136,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 182.56351720017884,
-          "p_motor_loss_w": 5846.331057563619,
+          "p_motor_loss_w": 6466.017385681224,
           "p_inv_loss_w": 1553.238416471107,
-          "eta_motor": 0.9778970137763597,
-          "eta_system": 0.9721880674695302
+          "eta_motor": 0.9756113291976769,
+          "eta_system": 0.969928961739851
         },
         {
           "point_id": "OP3_CRUISE_EM",
@@ -148,10 +150,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 124.45951776581813,
-          "p_motor_loss_w": 4080.0106911798007,
+          "p_motor_loss_w": 4805.497124097973,
           "p_inv_loss_w": 844.4621274550423,
-          "eta_motor": 0.9649459369029445,
-          "eta_system": 0.9579953632929714
+          "eta_motor": 0.9589685588228024,
+          "eta_system": 0.9521035231412158
         },
         {
           "point_id": "OP4_TOP_SPEED_FW",
@@ -162,10 +164,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 221.4306384768151,
-          "p_motor_loss_w": 9242.797965952434,
+          "p_motor_loss_w": 10104.313105042764,
           "p_inv_loss_w": 2139.1134592445974,
-          "eta_motor": 0.9698069442824945,
-          "eta_system": 0.9630772004937512
+          "eta_motor": 0.9670853003667733,
+          "eta_system": 0.9603931456485367
         },
         {
           "point_id": "OP5_PEAK_REGEN",
@@ -176,10 +178,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 241.04951319697787,
-          "p_motor_loss_w": 9280.465383822404,
+          "p_motor_loss_w": 9945.494613997398,
           "p_inv_loss_w": 2468.8679446373526,
-          "eta_motor": 0.9734267117236242,
-          "eta_system": 0.9663574606790035
+          "eta_motor": 0.9715224954246805,
+          "eta_system": 0.9644532443800599
         },
         {
           "point_id": "OP6_LIFT_REGEN",
@@ -190,10 +192,10 @@
           "feasible": true,
           "regime": "MTPA",
           "i_rms_a": 63.65000000000001,
-          "p_motor_loss_w": 1586.9841620371892,
+          "p_motor_loss_w": 2100.8703853542283,
           "p_inv_loss_w": 317.098617575342,
-          "eta_motor": 0.9800597599476236,
-          "eta_system": 0.9760754589659351
+          "eta_motor": 0.9736028494770131,
+          "eta_system": 0.9696185484953247
         }
       ]
     },
@@ -201,10 +203,10 @@
       "v_dc_v": 820.0,
       "build_factor_ratio": 1.0,
       "all_feasible": true,
-      "p_motor_loss_weighted_w": 4580.736471568552,
+      "p_motor_loss_weighted_w": 5207.828807022196,
       "p_inv_loss_weighted_w": 1208.9561406744347,
-      "eta_motor_weighted": 0.9769673796647452,
-      "eta_system_weighted": 0.9710644630587602,
+      "eta_motor_weighted": 0.9738965737260687,
+      "eta_system_weighted": 0.968030595517271,
       "points": [
         {
           "point_id": "OP1_LAUNCH_EXIT",
@@ -215,10 +217,10 @@
           "feasible": true,
           "regime": "MTPA",
           "i_rms_a": 348.0503144751488,
-          "p_motor_loss_w": 16461.779190994977,
+          "p_motor_loss_w": 16930.322512254636,
           "p_inv_loss_w": 5016.516811498182,
-          "eta_motor": 0.9547916474119843,
-          "eta_system": 0.9418165537671337
+          "eta_motor": 0.9535646551996406,
+          "eta_system": 0.9406226624119477
         },
         {
           "point_id": "OP2_RACE_ACCEL",
@@ -229,10 +231,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 150.71658120977432,
-          "p_motor_loss_w": 4474.947368089388,
+          "p_motor_loss_w": 5094.633696206994,
           "p_inv_loss_w": 1290.413431404583,
-          "eta_motor": 0.9829935745535079,
-          "eta_system": 0.978196460219649
+          "eta_motor": 0.9806840311629379,
+          "eta_system": 0.97590937724313
         },
         {
           "point_id": "OP3_CRUISE_EM",
@@ -243,10 +245,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 69.13045299468246,
-          "p_motor_loss_w": 2690.011836544341,
+          "p_motor_loss_w": 3415.4982694625137,
           "p_inv_loss_w": 424.6450464310471,
-          "eta_motor": 0.9766089891936486,
-          "eta_system": 0.973016124202179
+          "eta_motor": 0.9704867022179072,
+          "eta_system": 0.966938660992083
         },
         {
           "point_id": "OP4_TOP_SPEED_FW",
@@ -257,10 +259,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 167.00624426948835,
-          "p_motor_loss_w": 6479.842358228549,
+          "p_motor_loss_w": 7341.35749731888,
           "p_inv_loss_w": 1510.5506935335925,
-          "eta_motor": 0.9786397846708275,
-          "eta_system": 0.9737908961373689
+          "eta_motor": 0.9758684092635145,
+          "eta_system": 0.971046876985203
         },
         {
           "point_id": "OP5_PEAK_REGEN",
@@ -271,10 +273,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 190.77770522914884,
-          "p_motor_loss_w": 6470.667619735758,
+          "p_motor_loss_w": 7135.696849910751,
           "p_inv_loss_w": 1860.034339891126,
-          "eta_motor": 0.9814721666545316,
-          "eta_system": 0.9761462237547235
+          "eta_motor": 0.979567950355588,
+          "eta_system": 0.9742420074557798
         },
         {
           "point_id": "OP6_LIFT_REGEN",
@@ -285,10 +287,10 @@
           "feasible": true,
           "regime": "MTPA",
           "i_rms_a": 63.65000000000001,
-          "p_motor_loss_w": 1586.9841620371892,
+          "p_motor_loss_w": 2100.8703853542283,
           "p_inv_loss_w": 380.63694106093624,
-          "eta_motor": 0.9800597599476236,
-          "eta_system": 0.9752771085771057
+          "eta_motor": 0.9736028494770131,
+          "eta_system": 0.9688201981064953
         }
       ]
     },
@@ -296,10 +298,10 @@
       "v_dc_v": 820.0,
       "build_factor_ratio": 1.25,
       "all_feasible": true,
-      "p_motor_loss_weighted_w": 4801.319184876392,
+      "p_motor_loss_weighted_w": 5428.411520330037,
       "p_inv_loss_weighted_w": 1208.9561406744347,
-      "eta_motor_weighted": 0.975885003649582,
-      "eta_system_weighted": 0.969995119979762,
+      "eta_motor_weighted": 0.9728209875249542,
+      "eta_system_weighted": 0.9669679201771871,
       "points": [
         {
           "point_id": "OP1_LAUNCH_EXIT",
@@ -310,10 +312,10 @@
           "feasible": true,
           "regime": "MTPA",
           "i_rms_a": 348.0503144751488,
-          "p_motor_loss_w": 16574.49388868794,
+          "p_motor_loss_w": 17043.037209947594,
           "p_inv_loss_w": 5016.516811498182,
-          "eta_motor": 0.9544961887963328,
-          "eta_system": 0.9415290696196182
+          "eta_motor": 0.9532699553600747,
+          "eta_system": 0.940335906548602
         },
         {
           "point_id": "OP2_RACE_ACCEL",
@@ -324,10 +326,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 150.71658120977432,
-          "p_motor_loss_w": 4686.567536821704,
+          "p_motor_loss_w": 5306.253864939311,
           "p_inv_loss_w": 1290.413431404583,
-          "eta_motor": 0.9822036534631496,
-          "eta_system": 0.9774142270490697
+          "eta_motor": 0.9798978160668832,
+          "eta_system": 0.9751307961584673
         },
         {
           "point_id": "OP3_CRUISE_EM",
@@ -338,10 +340,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 69.13045299468246,
-          "p_motor_loss_w": 2980.1963245542843,
+          "p_motor_loss_w": 3705.682757472457,
           "p_inv_loss_w": 424.6450464310471,
-          "eta_motor": 0.9741509136038939,
-          "eta_system": 0.9705760788698663
+          "eta_motor": 0.9680593107018233,
+          "eta_system": 0.9645289637926341
         },
         {
           "point_id": "OP4_TOP_SPEED_FW",
@@ -352,10 +354,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 167.00624426948835,
-          "p_motor_loss_w": 6882.554211769781,
+          "p_motor_loss_w": 7744.0693508601125,
           "p_inv_loss_w": 1510.5506935335925,
-          "eta_motor": 0.9773423594945566,
-          "eta_system": 0.9725062874354082
+          "eta_motor": 0.9745783171041462,
+          "eta_system": 0.9697694930630764
         },
         {
           "point_id": "OP5_PEAK_REGEN",
@@ -366,10 +368,10 @@
           "feasible": true,
           "regime": "FW",
           "i_rms_a": 190.77770522914884,
-          "p_motor_loss_w": 6714.9261230548545,
+          "p_motor_loss_w": 7379.955353229847,
           "p_inv_loss_w": 1860.034339891126,
-          "eta_motor": 0.9807727672866973,
-          "eta_system": 0.975446824386889
+          "eta_motor": 0.9788685509877537,
+          "eta_system": 0.9735426080879455
         },
         {
           "point_id": "OP6_LIFT_REGEN",
@@ -380,10 +382,10 @@
           "feasible": true,
           "regime": "MTPA",
           "i_rms_a": 63.65000000000001,
-          "p_motor_loss_w": 1727.599196043036,
+          "p_motor_loss_w": 2241.4854193600754,
           "p_inv_loss_w": 380.63694106093624,
-          "eta_motor": 0.9782929511790657,
-          "eta_system": 0.9735102998085479
+          "eta_motor": 0.9718360407084553,
+          "eta_system": 0.9670533893379375
         }
       ]
     }

@@ -2414,6 +2414,10 @@ def generate_stage6_fea_envelope_png(
         cfg=cfg,
         comparison_curves=ana_curves,
         comparison_label="Stage 5 Analytical (Rank #3)",
+        caption=(
+            f"Note: Curves show unthrottled machine electromagnetic capability (I_max / V_dc limits) "
+            f"before the FIA {el.peak_active_power_w / 1e3:.0f} kW RESS DC-terminal power limit (REG-34) is applied."
+        ),
     )
     return out_path, fea_curves
 

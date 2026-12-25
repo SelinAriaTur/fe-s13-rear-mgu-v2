@@ -154,6 +154,7 @@ DEFAULT_EFF_MAP_PNG_PATH = Path("docs/efficiency_map.png")
 DEFAULT_PARETO_PNG_PATH = Path("docs/pareto_front.png")
 DEFAULT_TOLERANCE_MD_PATH = Path("docs/tolerance_sensitivity.md")
 DEFAULT_STAGE71_JSON_PATH = Path("docs/stage_outputs/7.1_pareto_efficiency_dfm.json")
+DEFAULT_3D_MULTIPHYSICS_JSON_PATH = Path("docs/handoff/multiphysics_3d_results.json")
 
 
 # =============================================================================
@@ -890,6 +891,8 @@ def run_workstream_2_efficiency_map(
     cfg: DesignRequirements,
     cand_json: dict[str, Any],
     audit_63b: dict[str, Any],
+    *,
+    p_mag_eddy_3d_override_w: float | None = None,
 ) -> dict[str, Any]:
     """Generate full-envelope efficiency CSV + 2-panel PNG and score mission OPs."""
     print("[7.1-W2] Generating full-envelope MTPA/FW efficiency map from docs/flux_map_lut.csv...")
@@ -908,7 +911,17 @@ def run_workstream_2_efficiency_map(
     ew_ratio = float(cfg.rotor_core_and_shaft.overhang_length_m) / float(g["stack_length_m"])
     p_fe0 = float(audit_63b["losses_and_bertotti"]["p_fe_rated_w"])
     p_fe_pwm0 = float(audit_63b["losses_and_bertotti"]["p_fe_pwm_w"])
-    p_mag0 = float(audit_63b["pwm_av_eddy"]["p_mag_eddy_3d_factored_w"])
+    mp3d_path = root / DEFAULT_3D_MULTIPHYSICS_JSON_PATH
+    if p_mag_eddy_3d_override_w is not None:
+        p_mag0 = float(p_mag_eddy_3d_override_w)
+        p_mag_source = "override"
+    elif mp3d_path.is_file():
+        mp3d = json.loads(mp3d_path.read_text(encoding="utf-8"))
+        p_mag0 = float(mp3d["eddy_3d_reaction_shielding"]["verified_3d_p_mag_pwm_w"])
+        p_mag_source = "3d_getdp_helmholtz_handoff"
+    else:
+        p_mag0 = float(audit_63b["pwm_av_eddy"]["p_mag_eddy_3d_factored_w"])
+        p_mag_source = "stage6_3b_resistance_limited"
     p_slv0 = float(audit_63b["pwm_av_eddy"]["p_sleeve_eddy_2d_w"])
     r_ds_hot = (float(el.inverter_loss_model.r_ds_on_ohm) * 1.45) if el.inverter_loss_model else 0.0
 
@@ -1133,19 +1146,24 @@ def run_workstream_2_efficiency_map(
         fig.colorbar(cf, ax=ax, shrink=0.92, label="%")
     axes[0].set_ylabel("Torque [N·m]")
     axes[0].legend(loc="upper right", fontsize=7.5, framealpha=0.9)
-    fig.suptitle("FE_S13_Rear_MGU_v2 — Stage 7.1 Flux-Map Efficiency Maps (T = 200 °C, 240-Row LUT)")
+    fig.suptitle(
+        f"FE_S13_Rear_MGU_v2 — Stage 7.1 Flux-Map Efficiency Maps (T = 200 °C, 240-Row LUT, P_mag,3D = {p_mag0:.1f} W @ 7.5 krpm)"
+    )
     fig.tight_layout()
     eff_png = root / DEFAULT_EFF_MAP_PNG_PATH
     fig.savefig(eff_png, dpi=160)
     plt.close(fig)
 
     print(
-        f"  -> Exported {len(csv_rows)} feasible pts | Mission 820 V: η_mot={mission_820v['eta_motor_weighted']*100:.2f}%, "
+        f"  -> Exported {len(csv_rows)} feasible pts | P_mag,3D={p_mag0:.2f} W ({p_mag_source}) | "
+        f"Mission 820 V: η_mot={mission_820v['eta_motor_weighted']*100:.2f}%, "
         f"η_sys={mission_820v['eta_system_weighted']*100:.2f}% | all_feas_620V={mission_620v['all_feasible']}, 820V={mission_820v['all_feasible']}"
     )
     return {
         "csv_path": str(DEFAULT_EFF_MAP_CSV_PATH),
         "png_path": str(DEFAULT_EFF_MAP_PNG_PATH),
+        "p_mag_eddy_ref_w": float(p_mag0),
+        "p_mag_eddy_source": p_mag_source,
         "feasible_grid_points": len(csv_rows),
         "peak_motor_eta": float(max(r["eta_motor"] for r in csv_rows)),
         "peak_system_eta": float(max(r["eta_system"] for r in csv_rows)),

@@ -114,6 +114,20 @@ class RadialMotorCadGeometry(StrictCadModel):
         stator_radial_build = 0.5 * (self.stator_outer_diameter_m - self.stator_inner_diameter_m)
         return stator_radial_build - self.slot_depth_m
 
+    @property
+    def rotor_core_outer_diameter_m(self) -> float:
+        """True rotor core/hub outer diameter (m), excluding SPM magnets and containment sleeve."""
+        if not self.rotor_type.startswith("ipm_") and self.flux_direction == "radial_inner_rotor":
+            return self.rotor_outer_diameter_m - 2.0 * (self.sleeve_thickness_m + self.magnet_thickness_m)
+        return self.rotor_outer_diameter_m
+
+    @property
+    def rotor_core_inner_diameter_m(self) -> float:
+        """True rotor core/hub inner diameter (m), excluding outer-rotor SPM magnets."""
+        if not self.rotor_type.startswith("ipm_") and self.flux_direction == "radial_outer_rotor":
+            return self.rotor_inner_diameter_m + 2.0 * self.magnet_thickness_m
+        return self.rotor_inner_diameter_m
+
     @model_validator(mode="after")
     def _validate_geometry_invariants(self) -> "RadialMotorCadGeometry":
         if self.shaft_inner_diameter_m >= self.shaft_outer_diameter_m:
@@ -454,6 +468,9 @@ def build_motor_2d_profiles(geom: RadialMotorCadGeometry) -> Motor2DProfiles:
     rotor_core_outer: Circle2D | None = None
     rotor_core_inner: Circle2D | None = None
 
+    rotor_core_inner = Circle2D(origin, 0.5 * geom.rotor_core_inner_diameter_m)
+    rotor_core_outer = Circle2D(origin, 0.5 * geom.rotor_core_outer_diameter_m)
+
     is_ipm = geom.rotor_type.startswith("ipm_")
     if not is_ipm:
         if geom.flux_direction == "radial_inner_rotor":
@@ -461,13 +478,9 @@ def build_motor_2d_profiles(geom: RadialMotorCadGeometry) -> Motor2DProfiles:
             r_mag_in = r_mag_out - geom.magnet_thickness_m
             sleeve_inner = Circle2D(origin, r_mag_out)
             sleeve_outer = Circle2D(origin, r_ro)
-            rotor_core_inner = Circle2D(origin, r_ri)
-            rotor_core_outer = Circle2D(origin, r_mag_in)
         else:
             r_mag_in = r_ri
             r_mag_out = r_ri + geom.magnet_thickness_m
-            rotor_core_inner = Circle2D(origin, r_mag_out)
-            rotor_core_outer = Circle2D(origin, r_ro)
 
         n_seg = geom.halbach_segments_per_pole if geom.rotor_type == "spm_halbach" else 1
         pole_arc = pole_pitch * geom.magnet_pole_arc_ratio
@@ -510,8 +523,6 @@ def build_motor_2d_profiles(geom: RadialMotorCadGeometry) -> Motor2DProfiles:
                     )
                 )
     else:
-        rotor_core_inner = Circle2D(origin, r_ri)
-        rotor_core_outer = Circle2D(origin, r_ro)
         bridge = geom.ipm_bridge_thickness_m or 0.001
         w_mag = geom.ipm_magnet_width_m or 0.012
         t_mag = geom.magnet_thickness_m
@@ -729,7 +740,7 @@ def compute_geometry_volumes_m3(
         "active_copper": active_cu_vol,
         "end_winding_copper": end_winding_cu_vol,
         "slot_insulation_and_potting": insulation_vol,
-        "housing_envelope": max(housing_area, 0.0) * (l_stk + 2.0 * l_ew_avg),
+        "housing_envelope": max(housing_area, 0.0) * geom.total_axial_envelope_m,
     }
 
 

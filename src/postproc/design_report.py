@@ -1188,16 +1188,16 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
     h1 = ParagraphStyle("H1", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=15, textColor=navy, spaceAfter=6)
     h2 = ParagraphStyle("H2", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11.5, textColor=navy, spaceBefore=10, spaceAfter=4)
     body = ParagraphStyle("Body", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, leading=11, textColor=colors.black)
-    cell = ParagraphStyle("Cell", parent=styles["Normal"], fontName="Helvetica", fontSize=7.5, leading=9.5)
-    cell_b = ParagraphStyle("CellB", parent=cell, fontName="Helvetica-Bold")
+    cell = ParagraphStyle("Cell", parent=styles["Normal"], fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.black)
+    cell_hdr = ParagraphStyle("CellHdr", parent=cell, fontName="Helvetica-Bold", textColor=colors.white)
 
-    def _p(txt: str, bold: bool = False) -> Paragraph:
+    def _p(txt: str, header: bool = False) -> Paragraph:
         safe = str(txt).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        return Paragraph(safe, cell_b if bold else cell)
+        return Paragraph(safe, cell_hdr if header else cell)
 
     def _styled_table(rows: list[list[str]], col_fracs: list[float]) -> Table:
         widths = [f * doc.width for f in col_fracs]
-        data = [[_p(c, bold=(r_idx == 0)) for c in row] for r_idx, row in enumerate(rows)]
+        data = [[_p(c, header=(r_idx == 0)) for c in row] for r_idx, row in enumerate(rows)]
         tbl = Table(data, colWidths=widths, repeatRows=1)
         style_cmds = [
             ("BACKGROUND", (0, 0), (-1, 0), navy),

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "99635d1a8fd2e6fb4edba7779e5f92bace5c47bc",
+  "upstream_commit_sha": "40ce2e7ba7e8d2dd8f7b961dc3fe1750cbcc62f4",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
@@ -318,8 +318,8 @@
     },
     {
       "target_path": "SKILL.md",
-      "bytes": 7396,
-      "sha256": "a779147831ecb205cb9a108c037a8c90b2189237d0778892ef7f3d973aa29488"
+      "bytes": 7821,
+      "sha256": "d1fb23fa4fdf002f287bb37be63c68cd2094a7a869cd0e2b0d3cee6988df1acd"
     },
     {
       "target_path": "config/design_requirements.example.json",
@@ -518,18 +518,18 @@
     },
     {
       "target_path": "src/cad/__init__.py",
-      "bytes": 1176,
-      "sha256": "95c93d169b386f11bcf5012397a6d80f8b5b4a2ecbafa6b10cfe10ddf81e4391"
+      "bytes": 1286,
+      "sha256": "edb611e452932b746f3fe4965a8e2d5802fe33022e68dfdabf973f18face6169"
     },
     {
       "target_path": "src/cad/dxf_exporter.py",
-      "bytes": 22859,
-      "sha256": "f8d992bad9a8b11fffe38df7094cb60c396c72ec0a3ab15f08de577da89cc330"
+      "bytes": 27621,
+      "sha256": "7d4ce345e2bdfd58eab6b9f0705b542ad9fe51dd8ad98aa48a93da69a7d972e9"
     },
     {
       "target_path": "src/cad/geometry_model.py",
-      "bytes": 36059,
-      "sha256": "ce771a1d08be21f8100888a53f5538bbcf710511413815c574f004ea739675bc"
+      "bytes": 36691,
+      "sha256": "e48b8d206d8ecb735905ddc5100c37af3d1dedd5de1b02c65c2480afa1c2edbc"
     },
     {
       "target_path": "src/cad/step_exporter.py",
@@ -603,8 +603,8 @@
     },
     {
       "target_path": "src/postproc/bom_and_mass.py",
-      "bytes": 28738,
-      "sha256": "f4938d4a002b9d2258531dad52e26ba0041eb225097255b91c2473d6178930a3"
+      "bytes": 28748,
+      "sha256": "4fdd5587ede92e785e5c9bb25a631a52bd4ced9d9e40b1fe0f9a2308c15a339b"
     },
     {
       "target_path": "src/postproc/design_report.py",
@@ -643,8 +643,8 @@
     },
     {
       "target_path": "tests/test_cad_export.py",
-      "bytes": 16649,
-      "sha256": "18cab76678eccb2ac103b5b40515e26ec82ad325ecd5a02eaa56894fcf96cda9"
+      "bytes": 25371,
+      "sha256": "156628f52537c3664bffeeb14e0047008f6f3058ea9ddbd1952c2596086bdd3b"
     },
     {
       "target_path": "tests/test_config_loader.py",
@@ -653,8 +653,8 @@
     },
     {
       "target_path": "tests/test_deliverables_report.py",
-      "bytes": 37646,
-      "sha256": "9d82afdd0f909c35fbb30e88678579ab442ce7a84acd006c2c40c6539d82cd52"
+      "bytes": 47119,
+      "sha256": "bcac28a8a8a56c91d645ee91b283ed78a2b1c49cc8382f5cca0a154be0e0bd42"
     },
     {
       "target_path": "tests/test_electrical_analysis.py",

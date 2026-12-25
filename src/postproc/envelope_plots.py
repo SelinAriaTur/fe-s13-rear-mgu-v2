@@ -366,6 +366,7 @@ def plot_torque_power_speed_curves(
     max_operating_speed_rpm: float | None = None,
     comparison_curves: Sequence[TorquePowerSpeedCurve] | None = None,
     comparison_label: str = "Stage 5 Analytical",
+    caption: str | None = None,
     dpi: int = 160,
 ) -> Path:
     """Render stacked motor+regen Torque-Speed and Power-Speed PNG with target/mission overlays."""
@@ -378,7 +379,8 @@ def plot_torque_power_speed_curves(
     for c in curves:
         label_by_v.setdefault(c.v_dc_v, c.label)
 
-    fig = Figure(figsize=(10.5, 7.6), dpi=dpi)
+    fig_h = 8.3 if caption else 8.1
+    fig = Figure(figsize=(10.5, fig_h), dpi=dpi)
     FigureCanvasAgg(fig)
     ax_t, ax_p = fig.subplots(2, 1, sharex=True)
 
@@ -455,7 +457,7 @@ def plot_torque_power_speed_curves(
     ax_t.set_ylabel("Torque (N·m)")
     ax_p.set_ylabel("Shaft Power (kW)")
     ax_p.set_xlabel("Speed (RPM)")
-    ax_t.set_title(title)
+    fig.suptitle(title, fontsize=12.0, fontweight="semibold", y=0.985)
 
     legend_handles: list[Line2D] = [
         Line2D([0], [0], color=color_by_v[v], lw=2.0, label=f"{label_by_v[v]} ({v:.0f} V)")
@@ -486,8 +488,30 @@ def plot_torque_power_speed_curves(
             Line2D([0], [0], color="#1a1a1a", lw=0.9, linestyle="-.", label="Peak / Regen P target")
         )
 
-    ax_t.legend(handles=legend_handles, loc="upper right", fontsize=8, framealpha=0.92, ncol=2)
-    fig.tight_layout()
+    ncol = min(5, max(1, math.ceil(len(legend_handles) / 2))) if len(legend_handles) > 4 else len(legend_handles)
+    fig.legend(
+        handles=legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.945),
+        ncol=ncol,
+        fontsize=8.0,
+        frameon=True,
+        framealpha=0.95,
+    )
+    top_rect = 0.865 if len(legend_handles) > 4 else 0.905
+    bottom_rect = 0.048 if caption else 0.0
+    if caption:
+        fig.text(
+            0.5,
+            0.012,
+            caption,
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+            style="italic",
+            color="#2c3e50",
+        )
+    fig.tight_layout(rect=(0.0, bottom_rect, 1.0, top_rect))
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)

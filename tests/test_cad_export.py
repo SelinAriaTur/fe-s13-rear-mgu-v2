@@ -196,6 +196,12 @@ def test_step_export_roundtrip_and_volume_consistency(tmp_path: Path, geom_fn) -
     rel_err_mag = abs(cad_mag_vol - ana_vols["magnets"]) / ana_vols["magnets"]
     assert rel_err_mag < 0.02, f"Magnet volume mismatch: CAD={cad_mag_vol}, ana={ana_vols['magnets']}"
 
+    cad_hs_vol = manifest.cad_volumes_m3["housing_envelope"]
+    rel_err_hs = abs(cad_hs_vol - ana_vols["housing_envelope"]) / ana_vols["housing_envelope"]
+    assert rel_err_hs < 0.005, (
+        f"Housing envelope volume mismatch: CAD={cad_hs_vol}, ana={ana_vols['housing_envelope']}"
+    )
+
 
 def test_step_skewed_halbach_magnets_export(tmp_path: Path) -> None:
     pytest.importorskip("gmsh", reason="gmsh optional extra ('cad'/'fea') required for 3D STEP export")
@@ -385,3 +391,176 @@ def test_step_exporter_lazy_gmsh_error_message(monkeypatch: pytest.MonkeyPatch, 
     dummy_step.write_text("ISO-10303-21;\nSI_UNIT(.MILLI.,.METRE.);\nEND-ISO-10303-21;\n", encoding="utf-8")
     with pytest.raises(ImportError, match=r"\.\[cad\]"):
         se.verify_step_file(dummy_step)
+
+
+def _parse_dxf_entities(path: Path) -> list[dict[str, str]]:
+    """Parse ENTITIES section of either DXF_R12 or DXF_R2010 into simple group-code dicts."""
+    lines = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()]
+    in_entities = False
+    entities: list[dict[str, str]] = []
+    cur: dict[str, str] | None = None
+    idx = 0
+    while idx + 1 < len(lines):
+        code, val = lines[idx], lines[idx + 1]
+        idx += 2
+        if code == "2" and val == "ENTITIES":
+            in_entities = True
+            continue
+        if in_entities and code == "0" and val == "ENDSEC":
+            if cur is not None:
+                entities.append(cur)
+            break
+        if not in_entities:
+            continue
+        if code == "0":
+            if cur is not None:
+                entities.append(cur)
+            cur = {"type": val}
+        elif cur is not None and code in ("1", "8", "10", "20", "11", "21"):
+            cur[code] = val
+    return entities
+
+
+def test_rotor_core_diameters_and_dxf_annotations(tmp_path: Path) -> None:
+    """Rotor core OD/ID properties match drawn core circles, DXF text, and centerline bbox."""
+    # 1. Inner-rotor Halbach SPM: core OD excludes sleeve + magnet
+    g_in = _make_halbach_inner_geom()
+    assert g_in.rotor_core_outer_diameter_m == pytest.approx(0.084)
+    assert g_in.rotor_core_inner_diameter_m == pytest.approx(0.048)
+    d_in = tmp_path / "inner_spm"
+    export_dxf_package(g_in, d_in, project_name="Inner_SPM")
+    p_rot_in = d_in / "rotor_lamination_2d.dxf"
+    ents_in = _parse_dxf_entities(p_rot_in)
+    texts_in = [e["1"] for e in ents_in if e["type"] == "TEXT"]
+    assert any("OD=84.00mm" in t and "ID=48.00mm" in t for t in texts_in), texts_in
+    assert all("106.00mm" not in t for t in texts_in), texts_in
+    v_rot_in = verify_dxf_file(p_rot_in)
+    assert v_rot_in.passed, v_rot_in.errors
+    assert v_rot_in.bbox_max_mm[0] == pytest.approx(1.1 * 42.0, abs=1e-3)
+    assert v_rot_in.bbox_max_mm[0] < 53.0
+
+    # 2. Outer-rotor SPM: core ID excludes inner magnet ring
+    g_out = _make_outer_rotor_spm_geom()
+    assert g_out.rotor_core_outer_diameter_m == pytest.approx(0.160)
+    assert g_out.rotor_core_inner_diameter_m == pytest.approx(0.142)
+    d_out = tmp_path / "outer_spm"
+    export_dxf_package(g_out, d_out, project_name="Outer_SPM")
+    ents_out = _parse_dxf_entities(d_out / "rotor_lamination_2d.dxf")
+    texts_out = [e["1"] for e in ents_out if e["type"] == "TEXT"]
+    assert any("OD=160.00mm" in t and "ID=142.00mm" in t for t in texts_out), texts_out
+    assert all("ID=132.00mm" not in t for t in texts_out), texts_out
+
+    # 3. IPM V: core OD/ID retain rotor_outer_diameter_m / rotor_inner_diameter_m
+    g_ipm = _make_ipm_geom("ipm_v")
+    assert g_ipm.rotor_core_outer_diameter_m == pytest.approx(0.118)
+    assert g_ipm.rotor_core_inner_diameter_m == pytest.approx(0.040)
+    d_ipm = tmp_path / "ipm_v"
+    export_dxf_package(g_ipm, d_ipm, project_name="IPM_V")
+    ents_ipm = _parse_dxf_entities(d_ipm / "rotor_lamination_2d.dxf")
+    texts_ipm = [e["1"] for e in ents_ipm if e["type"] == "TEXT"]
+    assert any("OD=118.00mm" in t and "ID=40.00mm" in t for t in texts_ipm), texts_ipm
+
+
+def test_magnet_segment_dxf_chevrons_and_framing(tmp_path: Path) -> None:
+    """Magnet pole DXF draws 3 LINEs per magnetization arrow, SPM OD/ID labels, and left-aligned framing."""
+    # Inner-rotor Halbach SPM (3 segments per pole -> 9 LINE entities on ANNOTATIONS)
+    g_in = _make_halbach_inner_geom()
+    d_in = tmp_path / "mag_in"
+    export_dxf_package(g_in, d_in)
+    ents_in = _parse_dxf_entities(d_in / "magnet_segment_2d.dxf")
+    ann_lines_in = [e for e in ents_in if e["type"] == "LINE" and e.get("8") == "ANNOTATIONS"]
+    assert len(ann_lines_in) == 9
+    # Verify chevron wings meet arrow tip in groups of 3 (shaft end == wing1 start == wing2 start)
+    for i in range(0, len(ann_lines_in), 3):
+        shaft, w1, w2 = ann_lines_in[i : i + 3]
+        tip = (float(shaft["11"]), float(shaft["21"]))
+        assert (float(w1["10"]), float(w1["20"])) == pytest.approx(tip, abs=1e-4)
+        assert (float(w2["10"]), float(w2["20"])) == pytest.approx(tip, abs=1e-4)
+    mag_text_in = next(e for e in ents_in if e["type"] == "TEXT")
+    assert "OD=102.00mm ID=84.00mm" in mag_text_in["1"]
+    assert float(mag_text_in["10"]) == pytest.approx(-51.0, abs=1e-3)
+
+    # Outer-rotor SPM (1 segment per pole -> 3 LINE entities)
+    g_out = _make_outer_rotor_spm_geom()
+    d_out = tmp_path / "mag_out"
+    export_dxf_package(g_out, d_out)
+    ents_out = _parse_dxf_entities(d_out / "magnet_segment_2d.dxf")
+    ann_lines_out = [e for e in ents_out if e["type"] == "LINE" and e.get("8") == "ANNOTATIONS"]
+    assert len(ann_lines_out) == 3
+    mag_text_out = next(e for e in ents_out if e["type"] == "TEXT")
+    assert "OD=142.00mm ID=132.00mm" in mag_text_out["1"]
+    assert float(mag_text_out["10"]) == pytest.approx(-71.0, abs=1e-3)
+
+    # IPM V (2 bars per pole -> 6 LINE entities, no annular OD/ID)
+    g_ipm = _make_ipm_geom("ipm_v")
+    d_ipm = tmp_path / "mag_ipm"
+    export_dxf_package(g_ipm, d_ipm)
+    ents_ipm = _parse_dxf_entities(d_ipm / "magnet_segment_2d.dxf")
+    ann_lines_ipm = [e for e in ents_ipm if e["type"] == "LINE" and e.get("8") == "ANNOTATIONS"]
+    assert len(ann_lines_ipm) == 6
+    mag_text_ipm = next(e for e in ents_ipm if e["type"] == "TEXT")
+    assert "OD=" not in mag_text_ipm["1"] and "ID=" not in mag_text_ipm["1"]
+    assert float(mag_text_ipm["10"]) == pytest.approx(-59.0, abs=1e-3)
+
+
+def test_cross_section_dxf_bore_sleeve_label(tmp_path: Path) -> None:
+    """Assembly cross-section DXF appends t_slv and g_clear when a stator bore sleeve is present."""
+    g_slv = _make_halbach_inner_geom().model_copy(update={"stator_bore_sleeve_thickness_m": 0.0004})
+    d_slv = tmp_path / "with_bore_slv"
+    export_dxf_package(g_slv, d_slv)
+    ents_slv = _parse_dxf_entities(d_slv / "motor_cross_section_2d.dxf")
+    texts_slv = [e["1"] for e in ents_slv if e["type"] == "TEXT"]
+    assert any(
+        "g=1.000mm" in t and "t_slv=0.400mm" in t and "g_clear=0.600mm" in t for t in texts_slv
+    ), texts_slv
+
+    g_no_slv = _make_halbach_inner_geom().model_copy(update={"stator_bore_sleeve_thickness_m": 0.0})
+    d_no_slv = tmp_path / "no_bore_slv"
+    export_dxf_package(g_no_slv, d_no_slv)
+    ents_no_slv = _parse_dxf_entities(d_no_slv / "motor_cross_section_2d.dxf")
+    texts_no_slv = [e["1"] for e in ents_no_slv if e["type"] == "TEXT"]
+    assert any("g=1.000mm" in t and "t_slv=" not in t and "g_clear=" not in t for t in texts_no_slv), texts_no_slv
+
+
+def test_render_dxf_to_png_helper(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """render_dxf_to_png maps all layers, degrades gracefully without ezdxf, and never mutates the DXF."""
+    import builtins
+    import hashlib
+    from src.cad.dxf_exporter import DXF_LAYERS, DXF_PREVIEW_LAYER_COLORS, render_dxf_to_png
+
+    assert set(DXF_LAYERS).issubset(DXF_PREVIEW_LAYER_COLORS)
+
+    with pytest.raises(FileNotFoundError):
+        render_dxf_to_png(tmp_path / "missing.dxf", tmp_path / "out.png")
+
+    g = _make_halbach_inner_geom()
+    export_dxf_package(g, tmp_path)
+    dxf_path = tmp_path / "motor_cross_section_2d.dxf"
+    orig_sha = hashlib.sha256(dxf_path.read_bytes()).hexdigest()
+
+    # Verify graceful None return when ezdxf is unavailable
+    real_import = builtins.__import__
+
+    def _block_ezdxf(name: str, *args, **kwargs):
+        if name == "ezdxf" or name.startswith("ezdxf."):
+            raise ImportError("No module named 'ezdxf'")
+        return real_import(name, *args, **kwargs)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(builtins, "__import__", _block_ezdxf)
+        out_none = render_dxf_to_png(dxf_path, tmp_path / "blocked.png", dpi=150)
+        assert out_none is None
+        assert not (tmp_path / "blocked.png").exists()
+        assert hashlib.sha256(dxf_path.read_bytes()).hexdigest() == orig_sha
+
+    # If ezdxf is installed, verify actual PNG rendering leaves DXF bytes unchanged
+    try:
+        import ezdxf  # noqa: F401
+    except ImportError:
+        return
+    png_path = tmp_path / "preview.png"
+    res = render_dxf_to_png(dxf_path, png_path, dpi=150)
+    assert res == png_path
+    assert png_path.is_file()
+    assert png_path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert hashlib.sha256(dxf_path.read_bytes()).hexdigest() == orig_sha

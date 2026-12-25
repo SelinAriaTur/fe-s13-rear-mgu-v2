@@ -267,7 +267,7 @@ def build_bom_and_mass_rollup(
             quantity=1,
             unit="assy",
             key_dimensions_mm=(
-                f"OD {geom.rotor_outer_diameter_m*1e3:.2f} / ID {geom.rotor_inner_diameter_m*1e3:.2f} "
+                f"OD {geom.rotor_core_outer_diameter_m*1e3:.2f} / ID {geom.rotor_core_inner_diameter_m*1e3:.2f} "
                 f"/ L {l_stk*1e3:.2f}"
             ),
             manufacturing_process="Laminated stack" if cfg.rotor_core_and_shaft.is_magnetic else "5-axis CNC machined hub",

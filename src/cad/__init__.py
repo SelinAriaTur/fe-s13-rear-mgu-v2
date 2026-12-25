@@ -2,8 +2,10 @@
 
 from src.cad.dxf_exporter import (
     DXF_LAYERS,
+    DXF_PREVIEW_LAYER_COLORS,
     DxfVerificationResult,
     export_dxf_package,
+    render_dxf_to_png,
     verify_dxf_file,
 )
 from src.cad.geometry_model import (
@@ -34,6 +36,7 @@ __all__ = [
     "Circle2D",
     "ClosedLoop2D",
     "DXF_LAYERS",
+    "DXF_PREVIEW_LAYER_COLORS",
     "DxfVerificationResult",
     "LineSegment2D",
     "ManufacturingTolerances",
@@ -46,6 +49,7 @@ __all__ = [
     "compute_geometry_volumes_m3",
     "export_dxf_package",
     "export_step_package",
+    "render_dxf_to_png",
     "verify_dxf_file",
     "verify_step_file",
 ]

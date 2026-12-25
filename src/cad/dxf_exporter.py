@@ -6,7 +6,7 @@ import hashlib
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from src.cad.geometry_model import (
     ArcSegment2D,
@@ -32,6 +32,22 @@ DXF_LAYERS: dict[str, int] = {
     "WINDING_SLOT": 2,     # Yellow
     "CENTERLINES": 8,      # Grey
     "ANNOTATIONS": 7,      # White / Black
+}
+
+# High-contrast dark-on-white hex colors for white-background PNG previews
+# (authoritative DXF ACI layer colors in DXF_LAYERS remain unchanged).
+DXF_PREVIEW_LAYER_COLORS: dict[str, str] = {
+    "STATOR_LAM": "#006b76",     # Dark teal/cyan
+    "ROTOR_CORE": "#1b6e2d",     # Dark forest green
+    "MAGNETS": "#c62828",        # Crimson red
+    "ROTOR_SLEEVE": "#8e24aa",   # Deep purple/magenta
+    "SHAFT": "#1565c0",          # Strong cobalt blue
+    "BORE_SLEEVE": "#d84315",    # Burnt orange
+    "AIRGAP_REF": "#546e7a",     # Slate grey
+    "HOUSING_ENV": "#455a64",    # Charcoal grey (legible vs. pale ACI 9)
+    "WINDING_SLOT": "#b8860b",   # Dark goldenrod (legible vs. pale yellow ACI 2)
+    "CENTERLINES": "#78909c",    # Medium blue-grey
+    "ANNOTATIONS": "#111111",    # Near-black
 }
 
 
@@ -375,14 +391,14 @@ def export_dxf_package(
     c_rot.add_circle_2d(profiles.shaft_outer_circle, "SHAFT")
     if profiles.shaft_inner_circle is not None:
         c_rot.add_circle_2d(profiles.shaft_inner_circle, "SHAFT")
-    r_rot_max_mm = 0.5 * geom.rotor_outer_diameter_m * 1000.0
-    c_rot.add_centerlines(r_rot_max_mm)
+    r_rot_core_max_mm = 0.5 * geom.rotor_core_outer_diameter_m * 1000.0
+    c_rot.add_centerlines(r_rot_core_max_mm)
     c_rot.add_text(
-        -r_rot_max_mm,
-        -r_rot_max_mm - 10.0,
+        -r_rot_core_max_mm,
+        -r_rot_core_max_mm - 10.0,
         3.0,
-        f"{title_prefix}ROTOR CORE | {geom.rotor_type} | OD={geom.rotor_outer_diameter_m*1e3:.2f}mm "
-        f"ID={geom.rotor_inner_diameter_m*1e3:.2f}mm",
+        f"{title_prefix}ROTOR CORE | {geom.rotor_type} | OD={geom.rotor_core_outer_diameter_m*1e3:.2f}mm "
+        f"ID={geom.rotor_core_inner_diameter_m*1e3:.2f}mm",
     )
     p_rot = output_dir / "rotor_lamination_2d.dxf"
     fmt = c_rot.write(p_rot)
@@ -402,16 +418,46 @@ def export_dxf_package(
                 pts.append(seg.end)
             cx_mm = sum(p.x_m for p in pts) / len(pts) * 1000.0
             cy_mm = sum(p.y_m for p in pts) / len(pts) * 1000.0
+            ang = mloop.magnetization_angle_rad
             arr_len = max(geom.magnet_thickness_m * 1000.0 * 0.4, 1.5)
-            dx = arr_len * math.cos(mloop.magnetization_angle_rad)
-            dy = arr_len * math.sin(mloop.magnetization_angle_rad)
-            c_mag.add_line(cx_mm - 0.5 * dx, cy_mm - 0.5 * dy, cx_mm + 0.5 * dx, cy_mm + 0.5 * dy, "ANNOTATIONS")
-    c_mag.add_centerlines(r_rot_max_mm)
+            dx = arr_len * math.cos(ang)
+            dy = arr_len * math.sin(ang)
+            tail_x = cx_mm - 0.5 * dx
+            tail_y = cy_mm - 0.5 * dy
+            tip_x = cx_mm + 0.5 * dx
+            tip_y = cy_mm + 0.5 * dy
+            c_mag.add_line(tail_x, tail_y, tip_x, tip_y, "ANNOTATIONS")
+            head_len = 0.28 * arr_len
+            head_half_angle = math.radians(25.0)
+            for sign in (-1.0, 1.0):
+                wing_ang = ang + math.pi + sign * head_half_angle
+                c_mag.add_line(
+                    tip_x,
+                    tip_y,
+                    tip_x + head_len * math.cos(wing_ang),
+                    tip_y + head_len * math.sin(wing_ang),
+                    "ANNOTATIONS",
+                )
+    is_ipm = geom.rotor_type.startswith("ipm_")
+    if not is_ipm:
+        if geom.flux_direction == "radial_inner_rotor":
+            r_mag_out_m = 0.5 * geom.rotor_outer_diameter_m - geom.sleeve_thickness_m
+            r_mag_in_m = r_mag_out_m - geom.magnet_thickness_m
+        else:
+            r_mag_in_m = 0.5 * geom.rotor_inner_diameter_m
+            r_mag_out_m = r_mag_in_m + geom.magnet_thickness_m
+        r_mag_frame_mm = r_mag_out_m * 1000.0
+        mag_dims_prefix = f"OD={2.0 * r_mag_out_m * 1e3:.2f}mm ID={2.0 * r_mag_in_m * 1e3:.2f}mm "
+    else:
+        r_mag_frame_mm = 0.5 * geom.rotor_outer_diameter_m * 1000.0
+        mag_dims_prefix = ""
+    c_mag.add_centerlines(r_mag_frame_mm)
     c_mag.add_text(
-        0.0,
-        -r_rot_max_mm - 10.0,
+        -r_mag_frame_mm,
+        -r_mag_frame_mm - 10.0,
         3.0,
-        f"{title_prefix}MAGNET POLE | {geom.rotor_type} | t_mag={geom.magnet_thickness_m*1e3:.2f}mm "
+        f"{title_prefix}MAGNET POLE | {geom.rotor_type} | {mag_dims_prefix}"
+        f"t_mag={geom.magnet_thickness_m*1e3:.2f}mm "
         f"arc_ratio={geom.magnet_pole_arc_ratio:.3f} segs/pole={segs_per_pole}",
     )
     p_mag = output_dir / "magnet_segment_2d.dxf"
@@ -446,12 +492,20 @@ def export_dxf_package(
         c_full.add_circle_2d(profiles.shaft_inner_circle, "SHAFT")
     r_hs_mm = 0.5 * geom.housing_outer_diameter_m * 1000.0
     c_full.add_centerlines(r_hs_mm)
+    bore_slv_suffix = ""
+    if geom.stator_bore_sleeve_thickness_m > 0.0:
+        g_clear_mm = (geom.airgap_mechanical_m - geom.stator_bore_sleeve_thickness_m) * 1e3
+        bore_slv_suffix = (
+            f" t_slv={geom.stator_bore_sleeve_thickness_m*1e3:.3f}mm "
+            f"g_clear={g_clear_mm:.3f}mm"
+        )
     c_full.add_text(
         -r_hs_mm,
         -r_hs_mm - 12.0,
         3.5,
         f"{title_prefix}ASSEMBLY CROSS SECTION | {geom.flux_direction} / {geom.rotor_type} | "
-        f"L_stk={geom.active_stack_length_m*1e3:.2f}mm g={geom.airgap_mechanical_m*1e3:.3f}mm",
+        f"L_stk={geom.active_stack_length_m*1e3:.2f}mm g={geom.airgap_mechanical_m*1e3:.3f}mm"
+        f"{bore_slv_suffix}",
     )
     p_full = output_dir / "motor_cross_section_2d.dxf"
     fmt = c_full.write(p_full)
@@ -593,3 +647,58 @@ def verify_dxf_file(
         bbox_max_mm=bmax,
         errors=tuple(errors),
     )
+
+
+def render_dxf_to_png(
+    dxf_path: Path | str,
+    png_path: Path | str,
+    dpi: int = 300,
+    layer_colors: Mapping[str, str] | None = None,
+) -> Path | None:
+    """Render a 2D DXF to a high-contrast dark-on-white PNG preview if ezdxf + matplotlib are installed.
+
+    Returns the written PNG path, or None gracefully when optional drawing dependencies are unavailable.
+    Never modifies the source DXF file or its authoritative ACI layer colors.
+    """
+    src_path = Path(dxf_path)
+    out_path = Path(png_path)
+    if not src_path.is_file():
+        raise FileNotFoundError(f"DXF file not found: {src_path}")
+
+    try:
+        import ezdxf  # type: ignore[import-untyped]
+        from ezdxf.addons.drawing import Frontend, RenderContext  # type: ignore[import-untyped]
+        from ezdxf.addons.drawing.matplotlib import MatplotlibBackend  # type: ignore[import-untyped]
+        from matplotlib.backends.backend_agg import FigureCanvasAgg  # type: ignore[import-untyped]
+        from matplotlib.figure import Figure  # type: ignore[import-untyped]
+    except ImportError:
+        return None
+
+    doc = ezdxf.readfile(str(src_path))
+    ctx = RenderContext(doc)
+    palette = DXF_PREVIEW_LAYER_COLORS if layer_colors is None else layer_colors
+    for lname, hex_color in palette.items():
+        key = lname.lower()
+        if key in ctx.layers:
+            ctx.layers[key].color = hex_color
+        elif lname in ctx.layers:
+            ctx.layers[lname].color = hex_color
+
+    fig = Figure(figsize=(8.0, 8.0), dpi=dpi, facecolor="white")
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0.02, 0.02, 0.96, 0.96))
+    ax.set_facecolor("white")
+    backend = MatplotlibBackend(ax)
+    try:
+        from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration  # type: ignore[import-untyped]
+
+        cfg = Configuration(background_policy=BackgroundPolicy.WHITE)
+        Frontend(ctx, backend, config=cfg).draw_layout(doc.modelspace(), finalize=True)
+    except ImportError:
+        Frontend(ctx, backend).draw_layout(doc.modelspace(), finalize=True)
+    ax.set_aspect("equal", adjustable="box")
+    ax.autoscale_view()
+    ax.axis("off")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(str(out_path), dpi=dpi, facecolor="white", bbox_inches="tight")
+    return out_path

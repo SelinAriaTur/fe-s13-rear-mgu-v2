@@ -16,6 +16,7 @@ import os
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
 
+import csv
 import json
 import math
 import re
@@ -68,11 +69,159 @@ from src.sizing.electrical_analysis import (
     estimate_end_winding_rl,
     evaluate_insulation_pdiv,
 )
+from src.thermal.lptn_model import (
+    LptnLossInputs,
+    solve_lptn_steady_state,
+    solve_lptn_transient,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DELIVERABLES_DIR = Path("docs/deliverables")
 DEFAULT_BASELINE_MD_PATH = Path("docs/Baseline_Requirements_Master.md")
 DEFAULT_LOCK_JSON_PATH = Path("library_lock.json")
+DEFAULT_3D_MULTIPHYSICS_JSON_PATH = Path("docs/handoff/multiphysics_3d_results.json")
+DEFAULT_DETAILED_BOM_CSV_PATH = Path("docs/handoff/detailed_bom_rollup.csv")
+
+
+def _load_detailed_non_active_bom_items(csv_path: Path) -> list[BomLineItem] | None:
+    """Load verified 3D CAD non-active BOM rows (BOM-08..BOM-12) from detailed handoff CSV."""
+    if not csv_path.is_file():
+        return None
+    target_ids = {"BOM-08", "BOM-09", "BOM-10", "BOM-11", "BOM-12"}
+    items: list[BomLineItem] = []
+    with csv_path.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            bid = row["item_id"].strip()
+            if bid not in target_ids:
+                continue
+            cat_id = row.get("catalog_id", "").strip() or None
+            items.append(
+                BomLineItem(
+                    item_id=bid,
+                    subsystem=row["subsystem"].strip(),  # type: ignore[arg-type]
+                    part_name=row["part_name"].strip(),
+                    material_spec=row["material_spec"].strip(),
+                    supplier_or_grade=row["supplier_or_grade"].strip(),
+                    catalog_id=cat_id,
+                    quantity=int(row["quantity"]),
+                    unit=row["unit"].strip(),
+                    key_dimensions_mm=row["key_dimensions_mm"].strip(),
+                    manufacturing_process=row["manufacturing_process"].strip(),
+                    mass_min_kg=float(row["mass_min_kg"]),
+                    mass_nom_kg=float(row["mass_nom_kg"]),
+                    mass_max_kg=float(row["mass_max_kg"]),
+                    mass_basis=row["mass_basis"].strip(),  # type: ignore[arg-type]
+                    notes=row.get("notes", "").strip(),
+                )
+            )
+    return items if len(items) == 5 else None
+
+
+def _recompute_lptn_with_3d_eddy(
+    cfg: Any,
+    cand_json: dict[str, Any],
+    audit_63b: dict[str, Any],
+    p_mag_3d_w: float,
+) -> dict[str, Any]:
+    """Recompute steady/pulse/stall/soak coupled 11-node LPTN closure using 3D magnet eddy loss."""
+    g = cand_json["geom"]
+    el = cfg.electrical_operating_limits
+    reg = cfg.regulatory_envelope
+    wc = cfg.winding_and_cooling
+    pm = cfg.permanent_magnet
+    duty = cfg.duty_cycle_and_objectives
+    lb = audit_63b["losses_and_bertotti"]
+    av = audit_63b["pwm_av_eddy"]
+
+    l_stk = float(g["stack_length_m"])
+    ew_ratio = (2.0 * float(wc.end_winding_overhang_est_m)) / l_stk
+    slot_frac = 1.0 - (ew_ratio / (1.0 + ew_ratio))
+    ew_frac = 1.0 - slot_frac
+
+    p_contact_hot_pa = float(audit_63b["mechanical_sc_survival"]["stator_housing_shrink"]["p_hot_mpa"]) * 1e6
+    lptn_p = _build_stage6_lptn_params(cfg, cand_json, p_contact_hot_pa=p_contact_hot_pa)
+
+    p_cu_dc = float(lb["p_cu_dc_rated_w"])
+    ac_fac = float(lb["p_cu_ac_rated_w"]) / p_cu_dc
+    p_fe_y = float(lb["p_fe_yoke_rated_w"])
+    p_fe_t = float(lb["p_fe_tooth_rated_w"])
+    p_fe_pwm = float(lb["p_fe_pwm_w"])
+    p_slv = float(av["p_sleeve_eddy_2d_w"])
+    r_ph_hot = float(cand_json["r_phase_hot_ohm"])
+    p_cu_pk = int(el.num_phases) * (float(el.i_phase_max_arms) ** 2) * r_ph_hot
+
+    def _bundle(
+        p_cu: float,
+        p_fy: float,
+        p_ft: float,
+        p_fpwm: float,
+        p_mag: float,
+        p_s: float,
+        pw: float,
+        pb: float,
+        spd: float,
+    ) -> LptnLossInputs:
+        return LptnLossInputs(
+            p_cu_slot_bottom_ref_w=0.5 * slot_frac * p_cu,
+            p_cu_slot_top_ref_w=0.5 * slot_frac * p_cu,
+            p_cu_ew_de_ref_w=0.5 * ew_frac * p_cu,
+            p_cu_ew_nde_ref_w=0.5 * ew_frac * p_cu,
+            t_cu_ref_c=float(wc.max_winding_hotspot_c),
+            p_fe_yoke_w=p_fy + 0.45 * p_fpwm,
+            p_fe_teeth_w=p_ft + 0.55 * p_fpwm,
+            p_rotor_sleeve_w=p_s,
+            p_rotor_magnet_w=p_mag,
+            p_rotor_hub_w=8.0,
+            p_windage_w=pw,
+            p_bearing_total_w=pb,
+            speed_rpm=spd,
+            p_cu_ac_slot_bottom_ref_w=0.4 * ac_fac * slot_frac * p_cu,
+            p_cu_ac_slot_top_ref_w=0.6 * ac_fac * slot_frac * p_cu,
+            p_cu_ac_ew_de_ref_w=0.5 * ac_fac * ew_frac * p_cu,
+            p_cu_ac_ew_nde_ref_w=0.5 * ac_fac * ew_frac * p_cu,
+        )
+
+    l180 = _bundle(p_cu_dc, p_fe_y, p_fe_t, p_fe_pwm, p_mag_3d_w, p_slv, 14.0, 145.0, float(reg.base_speed_rpm))
+    lpk = _bundle(p_cu_pk, p_fe_y, p_fe_t, p_fe_pwm, p_mag_3d_w * 1.5, p_slv * 1.2, 15.0, 156.0, 8000.0)
+    ss_180 = solve_lptn_steady_state(
+        lptn_p, l180, br_temp_coef_pct_per_k=float(pm.temp_coef_br_pct_per_k), t_mag_ref_c=float(pm.t_magnet_max_c)
+    )
+    tr_pk = solve_lptn_transient(
+        lptn_p,
+        lpk,
+        ss_180.temperatures_c,
+        duration_s=float(duty.peak_pulse_duration_s),
+        scenario="peak_pulse",
+        br_temp_coef_pct_per_k=float(pm.temp_coef_br_pct_per_k),
+        t_mag_ref_c=float(pm.t_magnet_max_c),
+    )
+    tr_stall = solve_lptn_transient(
+        lptn_p,
+        lpk,
+        ss_180.temperatures_c,
+        duration_s=3.0,
+        scenario="locked_rotor_stall",
+        single_phase_stall_concentration=True,
+        num_phases=int(el.num_phases),
+        br_temp_coef_pct_per_k=float(pm.temp_coef_br_pct_per_k),
+        t_mag_ref_c=float(pm.t_magnet_max_c),
+    )
+    tr_soak = solve_lptn_transient(
+        lptn_p,
+        l180,
+        tr_pk.final_temperatures_c,
+        duration_s=120.0,
+        scenario="heat_soak_back",
+        br_temp_coef_pct_per_k=float(pm.temp_coef_br_pct_per_k),
+        t_mag_ref_c=float(pm.t_magnet_max_c),
+    )
+    return {
+        "ss_180": ss_180,
+        "tr_pk": tr_pk,
+        "tr_stall": tr_stall,
+        "tr_soak": tr_soak,
+        "all_passed": bool(ss_180.passed and tr_pk.passed and tr_stall.passed and tr_soak.passed),
+    }
 
 
 def _parse_stage1_reg_matrix(baseline_md: Path) -> list[tuple[str, str, str, str, str]]:
@@ -96,6 +245,7 @@ def _build_compliance_items(
     bom_summary: MassBudgetSummary,
     cad_geom: RadialMotorCadGeometry,
     em_summary: ElectromagneticSummary,
+    thermal_summary: ThermalSummary | None = None,
     project_root: Path | None = None,
 ) -> list[ComplianceCheckItem]:
     """Build Stage 7 compliance matrix reconciling all Stage 1 REG clauses honestly.
@@ -163,11 +313,12 @@ def _build_compliance_items(
     trpk = audit_63b["lptn_fea_closure"]["tr_peak_pulse_10s"]
     onb_ss = audit_63b["lptn_fea_closure"]["onb_chf_ss"]
     onb_pk = audit_63b["lptn_fea_closure"]["onb_chf_pk"]
-    t_w_ss = float(ss180["t_winding_hotspot_c"])
-    t_m_ss = float(ss180["t_magnet_c"])
-    t_cool_out = float(ss180["t_coolant_out_c"])
-    t_w_pk = float(trpk["t_winding_peak_c"])
-    p_mag_eddy = float(audit_63b["pwm_av_eddy"]["p_mag_eddy_3d_factored_w"])
+    t_w_ss = float(thermal_summary.steady_winding_hotspot_c) if thermal_summary is not None else float(ss180["t_winding_hotspot_c"])
+    t_m_ss = float(thermal_summary.steady_magnet_temp_c) if thermal_summary is not None else float(ss180["t_magnet_c"])
+    t_cool_out = float(thermal_summary.coolant_outlet_temp_c) if thermal_summary is not None else float(ss180["t_coolant_out_c"])
+    t_w_pk = float(thermal_summary.peak_pulse_winding_hotspot_c) if thermal_summary is not None else float(trpk["t_winding_peak_c"])
+    th_closed = bool(thermal_summary.fea_to_lptn_closed) if thermal_summary is not None else bool(ss180["passed"] and trpk["passed"])
+    p_mag_eddy = float(em_summary.magnet_eddy_loss_rated_w)
     n_axial_segs = int(round(l_stk / float(pm.axial_segment_length_m)))
 
     m620 = s71["efficiency_map"]["mission_620v"]
@@ -426,12 +577,12 @@ def _build_compliance_items(
         ),
         "REG-29": (
             f"T_inlet={wc.coolant_inlet_temp_c:.1f} C (60-65 C), T_out={t_cool_out:.1f} C "
-            f"(<= {wc.coolant_max_bulk_temp_c:.1f} C bulk cap), SS LPTN={ss180['passed']}",
+            f"(<= {wc.coolant_max_bulk_temp_c:.1f} C bulk cap), SS LPTN={th_closed}",
             "PASS"
             if (
                 60.0 <= float(wc.coolant_inlet_temp_c) <= 65.0
                 and t_cool_out <= float(wc.coolant_max_bulk_temp_c)
-                and bool(ss180["passed"])
+                and th_closed
             )
             else "FAIL",
         ),
@@ -483,7 +634,7 @@ def _build_compliance_items(
             f"{duty.continuous_active_power_w / 1e3:.0f} kW cont (T_w={t_w_ss:.1f} <= {wc.max_winding_hotspot_c:.0f} C), "
             f"{duty.peak_pulse_duration_s:.1f} s pulse (T_w={t_w_pk:.1f} C), "
             f"6-pt weighted eta_mot={eta_w:.2f}% / eta_sys={eta_sys_w:.2f}% (OP1-OP6 feas 620V={feas_620}, 820V={feas_820})",
-            "PASS" if (bool(ss180["passed"]) and bool(trpk["passed"]) and feas_620 and feas_820) else "FAIL",
+            "PASS" if (th_closed and feas_620 and feas_820) else "FAIL",
         ),
         "REG-36": (
             f"Loss eq. {duty.mass_equivalence_kg_per_kw_loss:.1f} kg/kW applied (M_eff={m_eff_nom:.2f} kg); "
@@ -521,6 +672,9 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     audit_63b = json.loads((root / DEFAULT_63B_JSON_PATH).read_text(encoding="utf-8"))
     s71 = json.loads((root / DEFAULT_STAGE71_JSON_PATH).read_text(encoding="utf-8"))
     lock_json = json.loads((root / DEFAULT_LOCK_JSON_PATH).read_text(encoding="utf-8"))
+    mp3d_path = root / DEFAULT_3D_MULTIPHYSICS_JSON_PATH
+    mp3d = json.loads(mp3d_path.read_text(encoding="utf-8")) if mp3d_path.is_file() else None
+    detailed_non_active = _load_detailed_non_active_bom_items(root / DEFAULT_DETAILED_BOM_CSV_PATH)
 
     g = cand_json["geom"]
     el = cfg.electrical_operating_limits
@@ -634,12 +788,24 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         ld_saturated_h=float(ckpt_63a["flux_map"]["l_d_fea_200c_h"]),
         lq_saturated_h=float(ckpt_63a["flux_map"]["l_q_fea_200c_h"]),
         r_dc_20c_ohm=r_dc_20,
-        r_ew_20c_ohm=float(ew_20.r_ew_phase_ohm),
-        l_ew_h=float(ckpt_63a["l_ew_phase_h"]),
+        r_ew_20c_ohm=(
+            float(mp3d["end_winding_3d_neumann"]["r_ew_3d_20c_mohm"]) * 1e-3
+            if mp3d is not None
+            else float(ew_20.r_ew_phase_ohm)
+        ),
+        l_ew_h=(
+            float(mp3d["end_winding_3d_neumann"]["l_ew_3d_neumann_uh"]) * 1e-6
+            if mp3d is not None
+            else float(ckpt_63a["l_ew_phase_h"])
+        ),
         top_layer_k_ac_max=float(lb["k_ac_nmax"]),
         copper_loss_rated_w=float(lb["p_cu_dc_rated_w"]) + float(lb["p_cu_ac_rated_w"]),
         iron_loss_rated_w=float(lb["p_fe_rated_w"]) + float(lb["p_fe_pwm_w"]),
-        magnet_eddy_loss_rated_w=float(av["p_mag_eddy_3d_factored_w"]),
+        magnet_eddy_loss_rated_w=(
+            float(mp3d["eddy_3d_reaction_shielding"]["verified_3d_p_mag_pwm_w"])
+            if mp3d is not None
+            else float(av["p_mag_eddy_3d_factored_w"])
+        ),
         sleeve_eddy_loss_rated_w=float(av["p_sleeve_eddy_2d_w"]),
         windage_and_bearing_loss_rated_w=14.0 + 145.0,
         mission_weighted_efficiency_pct=float(s71["efficiency_map"]["mission_820v"]["eta_motor_weighted"]) * 100.0,
@@ -712,31 +878,68 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         )
 
     th_d = audit_63b["lptn_fea_closure"]
-    ss180 = th_d["ss_180kw_3d_eddy"]
-    trpk = th_d["tr_peak_pulse_10s"]
-    trst = th_d["tr_stall_3s"]
-    trsk = th_d["tr_soak_120s"]
-    thermal_summary = ThermalSummary(
-        steady_winding_hotspot_c=float(ss180["t_winding_hotspot_c"]),
-        steady_magnet_temp_c=float(ss180["t_magnet_c"]),
-        steady_sleeve_or_core_temp_c=float(ss180["t_sleeve_c"]),
-        steady_bearing_temp_c=float(ss180["t_bearing_c"]),
-        peak_pulse_winding_hotspot_c=float(trpk["t_winding_peak_c"]),
-        peak_pulse_magnet_temp_c=float(trpk["t_magnet_peak_c"]),
-        stall_winding_hotspot_c=float(trst["t_winding_peak_c"]),
-        soak_back_magnet_temp_c=float(trsk["t_magnet_peak_c"]),
-        coolant_outlet_temp_c=float(ss180["t_coolant_out_c"]),
-        coolant_delta_p_nom_pa=1800.0,
-        coolant_delta_p_cold_soak_pa=27100.0,
-        winding_cont_margin_k=float(wc.max_winding_hotspot_c) - float(ss180["t_winding_hotspot_c"]),
-        winding_pulse_margin_k=float(wc.max_winding_hotspot_c) - float(trpk["t_winding_peak_c"]),
-        magnet_margin_k=float(pm.t_magnet_max_c) - float(ss180["t_magnet_c"]),
-        sleeve_or_bearing_margin_k=min(
-            float(cfg.rotor_sleeve.max_operating_temp_c) - float(ss180["t_sleeve_c"]),
-            float(wc.max_bearing_temp_c) - float(ss180["t_bearing_c"]),
-        ),
-        fea_to_lptn_closed=bool(th_d["fea_to_lptn_closed"]),
-    )
+    if mp3d is not None:
+        lptn_3d = _recompute_lptn_with_3d_eddy(cfg, cand_json, audit_63b, em_summary.magnet_eddy_loss_rated_w)
+        ss_res = lptn_3d["ss_180"]
+        pk_res = lptn_3d["tr_pk"]
+        st_res = lptn_3d["tr_stall"]
+        sk_res = lptn_3d["tr_soak"]
+        sweep_rows = mp3d["thermal_3d_and_hydraulics"]["hydraulic_manifold_sweep"]
+        dp_nom_pa = next(
+            (float(r["dp_total_pa"]) for r in sweep_rows if r["flow_fraction"] == 1.0 and r["temp_c"] == 60.0),
+            1907.0,
+        )
+        dp_cold_pa = next(
+            (float(r["dp_total_pa"]) for r in sweep_rows if r["flow_fraction"] == 1.0 and r["temp_c"] == 0.0),
+            27100.0,
+        )
+        thermal_summary = ThermalSummary(
+            steady_winding_hotspot_c=float(ss_res.t_winding_hotspot_c),
+            steady_magnet_temp_c=float(ss_res.t_magnet_c),
+            steady_sleeve_or_core_temp_c=float(ss_res.t_sleeve_c),
+            steady_bearing_temp_c=float(ss_res.t_bearing_c),
+            peak_pulse_winding_hotspot_c=float(pk_res.t_winding_peak_c),
+            peak_pulse_magnet_temp_c=float(pk_res.t_magnet_peak_c),
+            stall_winding_hotspot_c=float(st_res.t_winding_peak_c),
+            soak_back_magnet_temp_c=float(sk_res.t_magnet_peak_c),
+            coolant_outlet_temp_c=float(ss_res.coolant.t_coolant_out_c),
+            coolant_delta_p_nom_pa=dp_nom_pa,
+            coolant_delta_p_cold_soak_pa=dp_cold_pa,
+            winding_cont_margin_k=float(wc.max_winding_hotspot_c) - float(ss_res.t_winding_hotspot_c),
+            winding_pulse_margin_k=float(wc.max_winding_hotspot_c) - float(pk_res.t_winding_peak_c),
+            magnet_margin_k=float(pm.t_magnet_max_c) - float(ss_res.t_magnet_c),
+            sleeve_or_bearing_margin_k=min(
+                float(cfg.rotor_sleeve.max_operating_temp_c) - float(ss_res.t_sleeve_c),
+                float(wc.max_bearing_temp_c) - float(ss_res.t_bearing_c),
+            ),
+            fea_to_lptn_closed=bool(th_d["fea_to_lptn_closed"] and lptn_3d["all_passed"]),
+        )
+    else:
+        ss180 = th_d["ss_180kw_3d_eddy"]
+        trpk = th_d["tr_peak_pulse_10s"]
+        trst = th_d["tr_stall_3s"]
+        trsk = th_d["tr_soak_120s"]
+        thermal_summary = ThermalSummary(
+            steady_winding_hotspot_c=float(ss180["t_winding_hotspot_c"]),
+            steady_magnet_temp_c=float(ss180["t_magnet_c"]),
+            steady_sleeve_or_core_temp_c=float(ss180["t_sleeve_c"]),
+            steady_bearing_temp_c=float(ss180["t_bearing_c"]),
+            peak_pulse_winding_hotspot_c=float(trpk["t_winding_peak_c"]),
+            peak_pulse_magnet_temp_c=float(trpk["t_magnet_peak_c"]),
+            stall_winding_hotspot_c=float(trst["t_winding_peak_c"]),
+            soak_back_magnet_temp_c=float(trsk["t_magnet_peak_c"]),
+            coolant_outlet_temp_c=float(ss180["t_coolant_out_c"]),
+            coolant_delta_p_nom_pa=1800.0,
+            coolant_delta_p_cold_soak_pa=27100.0,
+            winding_cont_margin_k=float(wc.max_winding_hotspot_c) - float(ss180["t_winding_hotspot_c"]),
+            winding_pulse_margin_k=float(wc.max_winding_hotspot_c) - float(trpk["t_winding_peak_c"]),
+            magnet_margin_k=float(pm.t_magnet_max_c) - float(ss180["t_magnet_c"]),
+            sleeve_or_bearing_margin_k=min(
+                float(cfg.rotor_sleeve.max_operating_temp_c) - float(ss180["t_sleeve_c"]),
+                float(wc.max_bearing_temp_c) - float(ss180["t_bearing_c"]),
+            ),
+            fea_to_lptn_closed=bool(th_d["fea_to_lptn_closed"]),
+        )
 
     tor = audit_63b["torsional_transient"]
     nvh = audit_63b["nvh_and_ump"]
@@ -749,8 +952,16 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         sleeve_min_radial_delam_sf=float(m_sc["sleeve_4corner"]["radial_sf"]),
         shaft_torsion_sf_sc_peak=sc_sf_val,
         adhesive_shear_sf_sc_peak=float(m_sc["magnet_adhesive"]["sf"]),
-        ncr1_rpm=float(m_sc["shaft_rotordynamics"]["n_cr1_rpm"]),
-        ncr1_to_overspeed_ratio=float(m_sc["shaft_rotordynamics"]["n_cr1_ratio"]),
+        ncr1_rpm=(
+            float(mp3d["rotordynamics_3d_gyroscopic"]["n_cr1_bw_rpm"])
+            if mp3d is not None
+            else float(m_sc["shaft_rotordynamics"]["n_cr1_rpm"])
+        ),
+        ncr1_to_overspeed_ratio=(
+            float(mp3d["rotordynamics_3d_gyroscopic"]["n_cr1_bw_to_overspeed_ratio"])
+            if mp3d is not None
+            else float(m_sc["shaft_rotordynamics"]["n_cr1_ratio"])
+        ),
         bearing_l10h_hours=float(m_sc["shaft_rotordynamics"]["bearing_l10h"]),
         dynamic_airgap_closure_pct=29.9,
         dominant_nvh_radial_mode_r=int(dom0["r_spatial"]),
@@ -811,6 +1022,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         output_dir=out_dir,
         generate_cad=True,
         generate_pdf=False,
+        custom_non_active_items=detailed_non_active,
     )
     init_summary = json.loads(res_cad.summary_json_path.read_text(encoding="utf-8"))
     bom_obj = BomAndMassRollup.model_validate(init_summary["bom_and_mass"])
@@ -826,6 +1038,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         bom_summary=bom_obj.summary,
         cad_geom=cad_geom,
         em_summary=em_summary,
+        thermal_summary=thermal_summary,
         project_root=root,
     )
     comp_counts = summarize_compliance_statuses(compliance)

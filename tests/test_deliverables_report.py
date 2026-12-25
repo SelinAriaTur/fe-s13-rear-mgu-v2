@@ -1036,3 +1036,96 @@ def test_core_magnetic_saturation_gate7_and_recommendation(tmp_path: Path) -> No
         r["domain"] == "Electromagnetics / Magnetic Saturation"
         for r in summary_conf["recommendations"]
     )
+
+def test_bom02_reports_rotor_core_diameters_all_topologies() -> None:
+    """BOM-02 reports rotor_core_outer/inner_diameter_m while BOM-04 sleeve keeps rotor_outer_diameter_m."""
+    from src.cad.geometry_model import RadialMotorCadGeometry
+
+    # 1. Inner-rotor SPM: envelope OD=98, sleeve=2, magnet=8 -> core OD=78, core ID=54
+    pkg = _synthetic_package()
+    rollup_in = build_bom_and_mass_rollup(
+        cfg=pkg.requirements,
+        geom=pkg.geometry,
+        k_cu_net=0.58,
+        peak_torque_nm=480.0,
+        weighted_loss_kw=5.0,
+    )
+    bom02_in = next(i for i in rollup_in.items if i.item_id == "BOM-02")
+    bom04_in = next(i for i in rollup_in.items if i.item_id == "BOM-04")
+    assert "OD 78.00 / ID 54.00" in bom02_in.key_dimensions_mm
+    assert "OD 98.00" not in bom02_in.key_dimensions_mm
+    assert "OD 98.00" in bom04_in.key_dimensions_mm
+
+    # 2. Outer-rotor SPM: envelope ID=132, magnet=5 -> core OD=160, core ID=142
+    g_out = RadialMotorCadGeometry(
+        flux_direction="radial_outer_rotor",
+        rotor_type="spm_radial",
+        pole_pairs=5,
+        num_slots=30,
+        shaft_inner_diameter_m=0.010,
+        shaft_outer_diameter_m=0.030,
+        stator_inner_diameter_m=0.050,
+        stator_outer_diameter_m=0.130,
+        airgap_mechanical_m=0.001,
+        rotor_inner_diameter_m=0.132,
+        rotor_outer_diameter_m=0.160,
+        housing_outer_diameter_m=0.172,
+        active_stack_length_m=0.100,
+        slot_opening_m=0.0025,
+        tooth_tip_height_m=0.0012,
+        slot_wedge_height_m=0.0008,
+        slot_depth_m=0.022,
+        tooth_width_m=0.0055,
+        magnet_thickness_m=0.005,
+        magnet_pole_arc_ratio=0.85,
+        halbach_segments_per_pole=1,
+        sleeve_thickness_m=0.0,
+    )
+    cfg_no_slv = pkg.requirements.model_copy(update={"rotor_sleeve": None})
+    rollup_out = build_bom_and_mass_rollup(
+        cfg=cfg_no_slv,
+        geom=g_out,
+        k_cu_net=0.55,
+        peak_torque_nm=200.0,
+        weighted_loss_kw=2.0,
+    )
+    bom02_out = next(i for i in rollup_out.items if i.item_id == "BOM-02")
+    assert "OD 160.00 / ID 142.00" in bom02_out.key_dimensions_mm
+
+    # 3. IPM: core OD/ID retain rotor_outer_diameter_m / rotor_inner_diameter_m
+    g_ipm = RadialMotorCadGeometry(
+        flux_direction="radial_inner_rotor",
+        rotor_type="ipm_v",
+        pole_pairs=4,
+        num_slots=48,
+        shaft_inner_diameter_m=0.016,
+        shaft_outer_diameter_m=0.040,
+        rotor_inner_diameter_m=0.040,
+        rotor_outer_diameter_m=0.118,
+        airgap_mechanical_m=0.001,
+        stator_inner_diameter_m=0.120,
+        stator_outer_diameter_m=0.190,
+        housing_outer_diameter_m=0.210,
+        active_stack_length_m=0.180,
+        slot_opening_m=0.0022,
+        tooth_tip_height_m=0.001,
+        slot_wedge_height_m=0.001,
+        slot_depth_m=0.022,
+        tooth_width_m=0.0045,
+        magnet_thickness_m=0.004,
+        magnet_pole_arc_ratio=0.80,
+        sleeve_thickness_m=0.0,
+        ipm_magnet_width_m=0.014,
+        ipm_v_angle_deg=115.0,
+        ipm_bridge_thickness_m=0.0015,
+        ipm_center_post_thickness_m=0.002,
+    )
+    rollup_ipm = build_bom_and_mass_rollup(
+        cfg=cfg_no_slv,
+        geom=g_ipm,
+        k_cu_net=0.55,
+        peak_torque_nm=300.0,
+        weighted_loss_kw=3.0,
+    )
+    bom02_ipm = next(i for i in rollup_ipm.items if i.item_id == "BOM-02")
+    assert "OD 118.00 / ID 40.00" in bom02_ipm.key_dimensions_mm

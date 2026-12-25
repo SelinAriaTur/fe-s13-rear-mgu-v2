@@ -1,0 +1,200 @@
+{
+  "project_name": "FE_S13_Rear_MGU_v2",
+  "step_files": [
+    {
+      "filename": "housing_detailed.step",
+      "relative_path": "docs/handoff/cad_detailed/housing_detailed.step",
+      "passed": true,
+      "solid_count": 1,
+      "volume_m3": 0.000910594,
+      "bbox_min_mm": [
+        -107.0,
+        -107.0,
+        -110.0
+      ],
+      "bbox_max_mm": [
+        107.0,
+        107.0,
+        110.0
+      ],
+      "bytes": 577809,
+      "sha256": "77aa329fb1eb04f72ce779531734324aab8e8f7d1710569bd7902edfae54b8b2"
+    },
+    {
+      "filename": "endbells_detailed.step",
+      "relative_path": "docs/handoff/cad_detailed/endbells_detailed.step",
+      "passed": true,
+      "solid_count": 14,
+      "volume_m3": 0.000656887,
+      "bbox_min_mm": [
+        -104.5,
+        -103.0,
+        -138.0
+      ],
+      "bbox_max_mm": [
+        104.5,
+        103.0,
+        138.0
+      ],
+      "bytes": 314556,
+      "sha256": "c2514cc18a55edbe47155536cae2d47c26a96fc453449f84855ca73a3d726058"
+    },
+    {
+      "filename": "bearings_and_oil_jets_detailed.step",
+      "relative_path": "docs/handoff/cad_detailed/bearings_and_oil_jets_detailed.step",
+      "passed": true,
+      "solid_count": 4,
+      "volume_m3": 0.000206381,
+      "bbox_min_mm": [
+        -84.0,
+        -84.0,
+        -114.5
+      ],
+      "bbox_max_mm": [
+        84.0,
+        84.0,
+        114.5
+      ],
+      "bytes": 40680,
+      "sha256": "0fbc865b7ed155e24a00f3d03098dd582ce89172b050d3273e5776a46e3fc07a"
+    },
+    {
+      "filename": "hv_busbar_sensors_detailed.step",
+      "relative_path": "docs/handoff/cad_detailed/hv_busbar_sensors_detailed.step",
+      "passed": true,
+      "solid_count": 5,
+      "volume_m3": 0.000129745,
+      "bbox_min_mm": [
+        -80.0,
+        -80.0,
+        -133.5
+      ],
+      "bbox_max_mm": [
+        80.0,
+        100.0,
+        119.0
+      ],
+      "bytes": 48351,
+      "sha256": "09466df98d0dc90d903daea135b048d8e87b805c08772e893300e0be460d8c83"
+    },
+    {
+      "filename": "non_active_assembly_detailed.step",
+      "relative_path": "docs/handoff/cad_detailed/non_active_assembly_detailed.step",
+      "passed": true,
+      "solid_count": 24,
+      "volume_m3": 0.001903606,
+      "bbox_min_mm": [
+        -107.0,
+        -107.0,
+        -138.0
+      ],
+      "bbox_max_mm": [
+        107.0,
+        107.0,
+        138.0
+      ],
+      "bytes": 999626,
+      "sha256": "9d0521a9edc68a8d2d4057bd0959ecef1b31749f627fe2693aba8e77eebef7bb"
+    }
+  ],
+  "all_steps_verified": true,
+  "detailed_masses_kg": {
+    "BOM-08_shaft": 3.4896,
+    "BOM-09_housing": 2.5588,
+    "BOM-10_endbells_and_m6_bolts": 1.9207,
+    "BOM-11_bearings_and_oil_jets": 0.5304,
+    "BOM-12_hv_busbar_and_sensors": 0.805,
+    "prev_overhead_estimate_bom09_12_kg": 7.221,
+    "new_cad_solid_bom09_12_kg": 5.8149
+  },
+  "bom_summary": {
+    "active_em_rss_kg": {
+      "min_kg": 23.09442,
+      "nom_kg": 23.44564,
+      "max_kg": 23.89263
+    },
+    "active_em_worst_case_kg": {
+      "min_kg": 22.77153,
+      "nom_kg": 23.44564,
+      "max_kg": 24.32365
+    },
+    "active_plus_insulation_rss_kg": {
+      "min_kg": 23.44606,
+      "nom_kg": 23.80131,
+      "max_kg": 24.25705
+    },
+    "active_plus_insulation_worst_case_kg": {
+      "min_kg": 23.07385,
+      "nom_kg": 23.80131,
+      "max_kg": 24.76824
+    },
+    "dry_assembly_rss_kg": {
+      "min_kg": 32.7393,
+      "nom_kg": 33.10581,
+      "max_kg": 33.57038
+    },
+    "dry_assembly_worst_case_kg": {
+      "min_kg": 32.1883,
+      "nom_kg": 33.10581,
+      "max_kg": 34.26278
+    },
+    "wet_assembly_rss_kg": {
+      "min_kg": 32.88623,
+      "nom_kg": 33.25303,
+      "max_kg": 33.71784
+    },
+    "wet_assembly_worst_case_kg": {
+      "min_kg": 32.3208,
+      "nom_kg": 33.25303,
+      "max_kg": 34.42472
+    },
+    "vehicle_effective_mass_kg": {
+      "min_kg": 54.80361,
+      "nom_kg": 55.17012,
+      "max_kg": 55.63469
+    },
+    "regulatory_active_mass_limit_kg": 24.0,
+    "active_mass_margin_nom_kg": 0.1987,
+    "active_mass_margin_worst_max_kg": -0.7682,
+    "passes_active_mass_nom": true,
+    "passes_active_mass_worst_case": false,
+    "mass_declaration_band_pct": 1.403,
+    "overhead_estimate_fraction_of_dry": 0.0,
+    "specific_power_peak_kw_kg_active": 14.705,
+    "specific_power_cont_kw_kg_active": 7.563,
+    "specific_power_peak_kw_kg_dry": 10.572,
+    "torque_density_peak_nm_l_active": 110.188,
+    "torque_density_peak_nm_l_package": 48.999
+  },
+  "rec08_closed": true,
+  "reg21_non_ti_m6_bolts_verified": true,
+  "reg24_sensor_count": 2,
+  "reg33_bore_sleeve_trade": {
+    "current_iron_to_sleeve_gap_mm": 1.25,
+    "stator_bore_sleeve_thickness_mm": 0.4,
+    "current_net_clear_fluid_gap_mm": 0.85,
+    "min_required_clear_gap_mm": 1.0,
+    "passes_1mm_on_net_clear_gap": false,
+    "estimated_dynamic_radial_closure_mm": 0.374,
+    "dynamic_closure_pct_of_1p25mm": 29.9,
+    "dynamic_closure_pct_of_0p85mm": 44.0,
+    "option_a_widen_stator_bore": {
+      "change": "D_g: 122.00 -> 122.30 mm (+0.15 mm radial)",
+      "net_clear_fluid_gap_mm": 1.0,
+      "dynamic_closure_pct": 37.4,
+      "approx_torque_impact_pct": -1.2,
+      "impact_on_rotor": "None (reuses rotor tooling & CFRP sleeve)"
+    },
+    "option_b_reduce_rotor_od": {
+      "change": "D_ro: 119.50 -> 119.20 mm (-0.15 mm radial)",
+      "net_clear_fluid_gap_mm": 1.0,
+      "dynamic_closure_pct": 37.4,
+      "approx_torque_impact_pct": -1.6,
+      "impact_on_stator": "None (reuses stator laminations & windings)"
+    },
+    "option_c_accept_0p85mm_fluid_gap": {
+      "change": "Keep current geometry; record REG-33 as iron-to-sleeve gap (1.25 mm)",
+      "risk": "Dynamic radial closure on clear 0.85 mm gap is 44.0% (> 35% guideline) \u2014 requires tight eccentricity/runout stack-up & spin-pit verification."
+    }
+  }
+}
