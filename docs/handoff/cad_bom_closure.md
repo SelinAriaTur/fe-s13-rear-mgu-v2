@@ -21,11 +21,11 @@
 
 | File | Solids | Volume (cm^3) | BBox (mm) | Verified | SHA-256 (12) |
 | :--- | :---: | ---: | :--- | :---: | :--- |
-| `housing_detailed.step` | 1 | 937.68 | `[-107..107, -107..107, -110..110]` | **PASS** | `8863db28a503` |
-| `endbells_detailed.step` | 14 | 711.26 | `[-108..108, -107..107, -138..138]` | **PASS** | `82edbae80074` |
-| `bearings_and_oil_jets_detailed.step` | 4 | 124.32 | `[-92..92, -92..92, -114..114]` | **PASS** | `5e5a04423641` |
-| `hv_busbar_sensors_detailed.step` | 5 | 91.11 | `[-82..82, -82..82, -128..129]` | **PASS** | `3e69cfc9ab5b` |
-| `non_active_assembly_detailed.step` | 24 | 1864.36 | `[-108..108, -107..107, -138..138]` | **PASS** | `63cd24ebc16f` |
+| `housing_detailed.step` | 1 | 937.68 | `[-107..107, -107..107, -110..110]` | **PASS** | `c739656b3d60` |
+| `endbells_detailed.step` | 14 | 711.26 | `[-108..108, -107..107, -138..138]` | **PASS** | `c033a5c3714e` |
+| `bearings_and_oil_jets_detailed.step` | 4 | 124.32 | `[-92..92, -92..92, -114..114]` | **PASS** | `ee4cfabca61b` |
+| `hv_busbar_sensors_detailed.step` | 5 | 91.11 | `[-82..82, -82..82, -128..129]` | **PASS** | `77129081b203` |
+| `non_active_assembly_detailed.step` | 24 | 1864.36 | `[-108..108, -107..107, -138..138]` | **PASS** | `face55187760` |
 
 ## 3. `REG-33` Net Bore-Sleeve Running-Clearance Trade (`0.85 mm` vs. `1.00 mm`)
 

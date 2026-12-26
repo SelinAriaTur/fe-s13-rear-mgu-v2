@@ -1322,7 +1322,7 @@ def build_shaft_hub_shrink_fit_kwargs(
         resolved_fit_len = (
             fit_length_m
             if fit_length_m is not None
-            else float(geom.hub_web_axial_thickness_m or geom.active_stack_length_m)
+            else float(geom.hub_web_total_axial_thickness_m or geom.active_stack_length_m)
         )
     else:
         r_outer_od_m = 0.5 * geom.rotor_core_outer_diameter_m
@@ -1356,3 +1356,84 @@ def build_shaft_hub_shrink_fit_kwargs(
         "mu_friction": mu_friction,
         "max_assembly_temp_c": max_assembly_temp_c,
     }
+
+
+def build_hub_web_rotordynamics_kwargs(
+    cfg: DesignRequirements,
+    geom: object,
+    *,
+    rotor_body_mass_kg: float,
+    rotor_polar_inertia_kg_m2: float,
+    rotor_transverse_inertia_kg_m2: float,
+    bearing_span_m: float | None = None,
+    bearing_radial_stiffness_n_m: float | None = None,
+    web_poisson: float = 0.30,
+    shaft_poisson: float | None = None,
+) -> tuple[dict[str, object], dict[str, object], list[AssumedProperty]]:
+    """Build (web_stiffness_kwargs, coupled_rotordynamics_kwargs, assumptions) from config & CAD."""
+    from src.cad.geometry_model import RadialMotorCadGeometry
+
+    if not isinstance(geom, RadialMotorCadGeometry):
+        raise TypeError("geom must be a RadialMotorCadGeometry instance.")
+    if not geom.has_hub_web or geom.hub_web_axial_thickness_m is None:
+        raise ValueError(
+            "build_hub_web_rotordynamics_kwargs requires a hub_web RadialMotorCadGeometry "
+            "(has_hub_web=True and hub_web_axial_thickness_m set)."
+        )
+
+    rot = cfg.rotor_core_and_shaft
+    env = cfg.regulatory_envelope
+    assumptions: list[AssumedProperty] = []
+
+    span_eff = (
+        bearing_span_m
+        if bearing_span_m is not None
+        else (geom.bearing_span_m if geom.bearing_span_m is not None else rot.bearing_span_m)
+    )
+    if span_eff is None:
+        raise ValueError("bearing_span_m must be set in config, CAD geometry, or arguments.")
+    stiff_eff = (
+        bearing_radial_stiffness_n_m
+        if bearing_radial_stiffness_n_m is not None
+        else rot.bearing_radial_stiffness_n_m
+    )
+    if stiff_eff is None:
+        raise ValueError("bearing_radial_stiffness_n_m must be set in config or arguments.")
+
+    if shaft_poisson is None:
+        sh_nu, a_nu = assumed_constant("shaft_poisson")
+        assumptions.append(a_nu)
+    else:
+        sh_nu = shaft_poisson
+
+    sh_rho = (
+        rot.shaft_mass_density_kg_m3
+        if rot.shaft_mass_density_kg_m3 is not None
+        else rot.mass_density_kg_m3
+    )
+    web_kw: dict[str, object] = {
+        "r_shaft_out_m": 0.5 * geom.shaft_outer_diameter_m,
+        "r_hub_in_m": 0.5 * geom.rotor_inner_diameter_m,
+        "web_thickness_m": float(geom.hub_web_axial_thickness_m),
+        "web_youngs_modulus_pa": rot.youngs_modulus_pa,
+        "web_poisson": web_poisson,
+        "web_count": geom.hub_web_count,
+        "web_axial_spacing_m": float(geom.hub_web_axial_spacing_m or 0.0),
+        "lighten_fraction": geom.hub_web_lighten_fraction,
+    }
+    rotor_kw: dict[str, object] = {
+        "bearing_span_m": span_eff,
+        "bearing_radial_stiffness_n_m": stiff_eff,
+        "shaft_outer_diameter_m": geom.shaft_outer_diameter_m,
+        "shaft_inner_diameter_m": geom.shaft_inner_diameter_m,
+        "shaft_youngs_modulus_pa": rot.shaft_youngs_modulus_pa,
+        "shaft_density_kg_m3": sh_rho,
+        "shaft_poisson": sh_nu,
+        "rotor_body_mass_kg": rotor_body_mass_kg,
+        "rotor_polar_inertia_kg_m2": rotor_polar_inertia_kg_m2,
+        "rotor_transverse_inertia_kg_m2": rotor_transverse_inertia_kg_m2,
+        "n_overspeed_rpm": env.max_operating_speed_rpm * env.overspeed_factor,
+        "bearing_journal_diameter_m": geom.bearing_journal_diameter_m,
+        "hub_length_m": geom.active_stack_length_m,
+    }
+    return web_kw, rotor_kw, assumptions

@@ -40,6 +40,7 @@ from src.cad.geometry_model import (
     _build_single_slot_points,
     build_motor_2d_profiles,
     compute_geometry_volumes_m3,
+    resolve_hub_web_lighten_geometry,
 )
 
 
@@ -222,32 +223,42 @@ def _build_stator_core_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, i
 
 
 def _build_hub_web_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, int]]:
-    """Build annular bridging web (with optional lightening holes) connecting shaft OD to hub ID."""
+    """Build annular bridging web(s) (with optional lightening holes) connecting shaft OD to hub ID."""
     if not geom.has_hub_web or geom.hub_web_axial_thickness_m is None:
         return []
     r_in_mm = 0.5 * geom.shaft_outer_diameter_m * 1000.0
     r_out_mm = 0.5 * geom.rotor_inner_diameter_m * 1000.0
     t_mm = geom.hub_web_axial_thickness_m * 1000.0
-    web_faces = _occ_annulus_face(r_in_mm, r_out_mm)
-    web_solids = _occ_extrude_faces_z(web_faces, -0.5 * t_mm, t_mm)
+    achieved_frac = 0.0
+    r_hole_mm = 0.0
+    n_holes = 0
     if geom.hub_web_lighten_fraction > 0.0:
-        n_holes = 6
-        annulus_area = math.pi * (r_out_mm**2 - r_in_mm**2)
-        hole_area_each = (annulus_area * geom.hub_web_lighten_fraction) / n_holes
-        r_hole_max = max(0.0, 0.5 * (r_out_mm - r_in_mm) - 1.5)
-        r_hole = min(math.sqrt(hole_area_each / math.pi), r_hole_max)
-        if r_hole > 0.25:
-            r_mid = 0.5 * (r_in_mm + r_out_mm)
+        achieved_frac, r_hole_m, n_holes = resolve_hub_web_lighten_geometry(
+            geom.shaft_outer_diameter_m,
+            geom.rotor_inner_diameter_m,
+            geom.hub_web_lighten_fraction,
+        )
+        r_hole_mm = r_hole_m * 1000.0
+    r_mid = 0.5 * (r_in_mm + r_out_mm)
+    all_webs: list[tuple[int, int]] = []
+    for z_c_m in geom.hub_web_z_centers_m:
+        z_c_mm = z_c_m * 1000.0
+        web_faces = _occ_annulus_face(r_in_mm, r_out_mm)
+        web_solids = _occ_extrude_faces_z(web_faces, z_c_mm - 0.5 * t_mm, t_mm)
+        if achieved_frac > 0.0:
             hole_tools: list[tuple[int, int]] = []
             for k in range(n_holes):
                 ang = k * (2.0 * math.pi / n_holes)
                 cx = r_mid * math.cos(ang)
                 cy = r_mid * math.sin(ang)
-                cyl = gmsh.model.occ.addCylinder(cx, cy, -0.5 * t_mm - 1.0, 0.0, 0.0, t_mm + 2.0, r_hole)
+                cyl = gmsh.model.occ.addCylinder(
+                    cx, cy, z_c_mm - 0.5 * t_mm - 1.0, 0.0, 0.0, t_mm + 2.0, r_hole_mm
+                )
                 hole_tools.append((3, cyl))
             cut_web, _ = gmsh.model.occ.cut(web_solids, hole_tools)
             web_solids = [dt for dt in cut_web if dt[0] == 3]
-    return web_solids
+        all_webs.extend(web_solids)
+    return all_webs
 
 
 def _build_rotor_core_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, int]]:

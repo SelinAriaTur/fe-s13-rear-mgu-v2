@@ -7,6 +7,10 @@ from dataclasses import dataclass, field
 from typing import Literal, Sequence
 
 import numpy as np
+from scipy.linalg import eig as scipy_eig
+from scipy.optimize import brentq
+
+from src.materials.material_defaults import AssumedProperty, assumed_constant
 
 
 @dataclass(frozen=True)
@@ -1673,4 +1677,1673 @@ def compute_rotor_inertias_kg_m2(
         j_polar_kg_m2=jp_s + jp_h + jp_m + jp_sl,
         i_transverse_kg_m2=id_s + id_h + id_m + id_sl,
         total_rotor_mass_kg=m_s + m_h + m_m + m_sl,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Hub-Web Flexibility, Multi-Body Gyroscopic Rotordynamics, Unbalance,
+# Axial Hub Growth ("Belling") & Combined-Load Shrink-Fit Audits
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class HubWebStiffnessResult:
+    """Analytical elastic stiffness of single or twin annular rotor-to-shaft hub webs."""
+
+    web_count: int
+    web_thickness_m: float
+    web_axial_spacing_m: float
+    lighten_fraction: float
+    k_radial_n_m: float
+    k_tilting_nm_rad: float
+    k_axial_n_m: float
+    k_torsional_nm_rad: float
+    single_web_k_radial_n_m: float
+    single_web_k_tilting_nm_rad: float
+    single_web_k_axial_n_m: float
+    single_web_k_torsional_nm_rad: float
+    k_tilting_bending_only_nm_rad: float
+    k_tilting_shear_only_nm_rad: float
+
+
+@dataclass(frozen=True)
+class BearingStiffnessSweepPoint:
+    """Synchronous 1X critical speeds at one bearing radial stiffness value."""
+
+    bearing_stiffness_n_m: float
+    n_cr1_bw_rpm: float | None
+    n_cr1_fw_rpm: float | None
+    n_cr_tilting_bw_rpm: float | None
+    n_cr_tilting_fw_rpm: float | None
+    n_cr_min_rpm: float | None
+
+
+@dataclass(frozen=True)
+class CoupledRotordynamicsAudit:
+    """Stepped Timoshenko shaft + gyroscopic rigid rotor coupled via flexible hub web(s)."""
+
+    n_cr_trans_bw_rpm: float | None
+    n_cr_trans_fw_rpm: float | None
+    n_cr_tilting_bw_rpm: float | None
+    n_cr_tilting_fw_rpm: float | None
+    n_cr_trans_min_rpm: float | None
+    n_cr_tilting_min_rpm: float | None
+    n_cr_min_rpm: float
+    n_cr_min_margin_ratio: float
+    n_cr_tilting_margin_ratio: float | None
+    governing_mode_label: str
+    campbell_speeds_rpm: tuple[float, ...]
+    campbell_modes_hz: dict[str, tuple[float, ...]]
+    bearing_sweep_results: tuple[BearingStiffnessSweepPoint, ...]
+    web_k_radial_total_n_m: float
+    web_k_tilting_total_nm_rad: float
+    violations: tuple[str, ...]
+    passed: bool
+
+
+@dataclass(frozen=True)
+class UnbalanceLoadCaseResult:
+    """Synchronous unbalance response metrics for one balance grade and load type."""
+
+    balance_grade_g_mm_s: float
+    load_case: Literal["static", "couple", "combined"]
+    speed_rpm: float
+    unbalance_static_kg_m: float
+    unbalance_couple_kg_m2: float
+    bearing_load_max_n: float
+    hub_end_runout_m: float
+    rotor_tilt_rad: float
+    web_radial_force_n: float
+    web_tilting_moment_nm: float
+    web_von_mises_stress_pa: float
+    web_safety_factor: float
+
+
+@dataclass(frozen=True)
+class UnbalanceResponseAudit:
+    """Static, couple, and combined synchronous unbalance audit with 2-plane balance validity."""
+
+    cases: tuple[UnbalanceLoadCaseResult, ...]
+    max_bearing_load_n: float
+    max_hub_end_runout_m: float
+    max_web_von_mises_stress_pa: float
+    min_web_safety_factor: float
+    max_couple_moment_nm: float
+    dynamic_amplification_ratio: float
+    n_cr_min_rpm: float
+    low_speed_two_plane_valid: bool
+    balance_validity_notes: tuple[str, ...]
+    assumptions: tuple[AssumedProperty, ...]
+    violations: tuple[str, ...]
+    passed: bool
+
+
+@dataclass(frozen=True)
+class InitialUnbalanceBudget:
+    """Tolerance-stack estimate of as-built static and couple rotor unbalance."""
+
+    static_rss_kg_m: float
+    static_worst_case_kg_m: float
+    couple_rss_kg_m2: float
+    couple_worst_case_kg_m2: float
+    equiv_iso_g_rss_mm_s: float
+    equiv_iso_g_worst_mm_s: float
+    correction_mass_per_plane_rss_kg: float
+    correction_mass_per_plane_worst_kg: float
+    contributors_static_kg_m: dict[str, float]
+    contributors_couple_kg_m2: dict[str, float]
+    assumptions: tuple[AssumedProperty, ...]
+
+
+@dataclass(frozen=True)
+class HubAxialGrowthCorner:
+    """Axial hub radial-growth ("belling") profile and interface pressures at one (T, N) corner."""
+
+    corner_name: str
+    temp_c: float
+    speed_rpm: float
+    z_m: tuple[float, ...]
+    u_hub_m: tuple[float, ...]
+    u_hub_web_m: float
+    u_hub_end_m: float
+    belling_delta_m: float
+    u_sleeve_out_web_m: float
+    u_sleeve_out_end_m: float
+    p_hub_magnet_web_pa: float
+    p_hub_magnet_end_pa: float
+    p_sleeve_contact_web_pa: float
+    p_sleeve_contact_end_pa: float
+    hub_axial_bend_stress_max_pa: float
+    g_running_end_min_m: float | None
+    end_dynamic_closure_pct: float | None
+
+
+@dataclass(frozen=True)
+class HubAxialGrowthAudit:
+    """Axisymmetric cylindrical-shell hub radial-growth profile across cold/hot & speed corners."""
+
+    corners: tuple[HubAxialGrowthCorner, ...]
+    max_belling_delta_m: float
+    max_u_sleeve_out_end_m: float
+    min_p_hub_magnet_web_pa: float
+    min_p_sleeve_contact_pa: float
+    max_hub_axial_bend_stress_pa: float
+    min_g_running_end_m: float | None
+    max_dynamic_closure_pct: float | None
+    violations: tuple[str, ...]
+    passed: bool
+
+
+@dataclass(frozen=True)
+class ShrinkFitCombinedAudit:
+    """Axisymmetric shrink-fit audit extended with couple bending, edge peaks & fretting check."""
+
+    axisymmetric_audit: ShrinkFitAudit
+    p_edge_max_pa: float
+    p_edge_min_pa: float
+    delta_p_bend_edge_pa: float
+    tau_torsion_pa: float
+    tau_radial_shear_pa: float
+    slip_torque_min_nm: float
+    slip_sf_combined: float
+    edge_gapping: bool
+    edge_slip_ratio: float
+    fretting_risk_flagged: bool
+    fretting_notes: tuple[str, ...]
+    assumptions: tuple[AssumedProperty, ...]
+    violations: tuple[str, ...]
+    passed: bool
+
+
+def _hub_web_z_centers(web_count: int, web_axial_spacing_m: float) -> tuple[float, ...]:
+    """Return axial center coordinates (m) for equally spaced hub webs across outermost span."""
+    if web_count == 1:
+        return (0.0,)
+    pitch = web_axial_spacing_m / (web_count - 1)
+    return tuple(-0.5 * web_axial_spacing_m + i * pitch for i in range(web_count))
+
+
+def evaluate_hub_web_stiffness(
+    r_shaft_out_m: float,
+    r_hub_in_m: float,
+    web_thickness_m: float,
+    web_youngs_modulus_pa: float,
+    web_poisson: float = 0.30,
+    web_count: int = 1,
+    web_axial_spacing_m: float = 0.0,
+    lighten_fraction: float = 0.0,
+    include_shear_deformation: bool = True,
+) -> HubWebStiffnessResult:
+    """Compute exact analytical radial, tilting, axial, and torsional stiffness of hub web(s).
+
+    Single-web radial stiffness uses the exact Kolosov-Muskhelishvili plane-stress ring
+    solution for a rigid inner boundary translated relative to a rigid outer boundary.
+    Tilting and axial stiffnesses use exact clamped-clamped Kirchhoff annular plate
+    formulas in series with Mindlin transverse shear deformation (ks = 5/6).
+    """
+    if not (0.0 < r_shaft_out_m < r_hub_in_m):
+        raise ValueError("Radii must satisfy 0 < r_shaft_out_m < r_hub_in_m.")
+    if web_thickness_m <= 0.0 or web_youngs_modulus_pa <= 0.0:
+        raise ValueError("web_thickness_m and web_youngs_modulus_pa must be > 0.")
+    if not (0.0 <= web_poisson < 0.5):
+        raise ValueError("web_poisson must be in [0, 0.5).")
+    if web_count < 1:
+        raise ValueError("web_count must be >= 1.")
+    if not (0.0 <= lighten_fraction < 0.85):
+        raise ValueError("lighten_fraction must be in [0, 0.85).")
+    if web_count >= 2:
+        pitch = web_axial_spacing_m / (web_count - 1)
+        if pitch <= web_thickness_m:
+            raise ValueError(
+                f"Adjacent web center pitch ({pitch:.5f} m for web_count={web_count}, "
+                f"span={web_axial_spacing_m:.5f} m) must exceed web_thickness_m "
+                f"({web_thickness_m:.5f} m)."
+            )
+
+    a = r_shaft_out_m
+    b = r_hub_in_m
+    t = web_thickness_m
+    e_mod = web_youngs_modulus_pa
+    nu = web_poisson
+    g_mod = e_mod / (2.0 * (1.0 + nu))
+    d_plate = e_mod * (t**3) / (12.0 * (1.0 - nu**2))
+    kappa = (3.0 - nu) / (1.0 + nu)
+    ks = 5.0 / 6.0
+    ln_ba = math.log(b / a)
+    b2_minus_a2 = b**2 - a**2
+    b2_plus_a2 = b**2 + a**2
+
+    # Lightening hole knockdown factors: membrane/shear ~ (1 - f), plate bending ~ (1 - f)^1.5
+    kd_mem = 1.0 - lighten_fraction
+    kd_bend = (1.0 - lighten_fraction) ** 1.5
+
+    # 1. Kolosov-Muskhelishvili exact plane-stress radial translation stiffness
+    denom_r = kappa * ln_ba - (1.0 / kappa) * (b2_minus_a2 / b2_plus_a2)
+    k_r1 = kd_mem * (2.0 * math.pi * g_mod * t * (1.0 + kappa) / denom_r)
+
+    # 2. Clamped-clamped Kirchhoff tilting + Mindlin shear
+    denom_th_b = ln_ba - (b2_minus_a2 / b2_plus_a2)
+    k_th_bend = kd_bend * (4.0 * math.pi * d_plate / denom_th_b)
+    k_th_shear = kd_mem * (2.0 * math.pi * ks * g_mod * t * (a**2 * b**2) / b2_minus_a2)
+    k_th1 = (
+        1.0 / ((1.0 / k_th_bend) + (1.0 / k_th_shear))
+        if include_shear_deformation
+        else k_th_bend
+    )
+
+    # 3. Clamped-clamped Kirchhoff axial + Mindlin shear
+    denom_z_b = b2_minus_a2 - (4.0 * a**2 * b**2 / b2_minus_a2) * (ln_ba**2)
+    k_z_bend = kd_bend * (16.0 * math.pi * d_plate / denom_z_b)
+    k_z_shear = kd_mem * (2.0 * math.pi * ks * g_mod * t / ln_ba)
+    k_z1 = (
+        1.0 / ((1.0 / k_z_bend) + (1.0 / k_z_shear))
+        if include_shear_deformation
+        else k_z_bend
+    )
+
+    # 4. Exact annular disc torsional stiffness
+    k_tor1 = kd_mem * (4.0 * math.pi * g_mod * t * (a**2 * b**2) / b2_minus_a2)
+
+    if web_count == 1:
+        k_r_tot = k_r1
+        k_th_tot = k_th1
+        k_z_tot = k_z1
+        k_tor_tot = k_tor1
+        spacing_eff = 0.0
+    else:
+        spacing_eff = web_axial_spacing_m
+        z_centers = _hub_web_z_centers(web_count, spacing_eff)
+        k_r_tot = float(web_count) * k_r1
+        k_z_tot = float(web_count) * k_z1
+        k_tor_tot = float(web_count) * k_tor1
+        # Exact parallel-axis couple sum across equally spaced webs (reduces to 0.5*K_r1*s^2 for n=2)
+        k_th_tot = float(web_count) * k_th1 + k_r1 * sum(zc**2 for zc in z_centers)
+
+    return HubWebStiffnessResult(
+        web_count=web_count,
+        web_thickness_m=t,
+        web_axial_spacing_m=spacing_eff,
+        lighten_fraction=lighten_fraction,
+        k_radial_n_m=k_r_tot,
+        k_tilting_nm_rad=k_th_tot,
+        k_axial_n_m=k_z_tot,
+        k_torsional_nm_rad=k_tor_tot,
+        single_web_k_radial_n_m=k_r1,
+        single_web_k_tilting_nm_rad=k_th1,
+        single_web_k_axial_n_m=k_z1,
+        single_web_k_torsional_nm_rad=k_tor1,
+        k_tilting_bending_only_nm_rad=k_th_bend,
+        k_tilting_shear_only_nm_rad=k_th_shear,
+    )
+
+
+def _timoshenko_beam_element_matrices(
+    length_m: float,
+    d_out_m: float,
+    d_in_m: float,
+    e_pa: float,
+    rho_kg_m3: float,
+    nu: float,
+    include_shear: bool = True,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Build 4x4 Timoshenko beam element (K_e, M_e, G_e) for complex DOFs [u1, phi1, u2, phi2]."""
+    ell = length_m
+    area = 0.25 * math.pi * (d_out_m**2 - d_in_m**2)
+    i_area = (math.pi / 64.0) * (d_out_m**4 - d_in_m**4)
+    g_pa = e_pa / (2.0 * (1.0 + nu))
+    m_ratio = d_in_m / d_out_m
+    kappa = (
+        6.0
+        * (1.0 + nu)
+        * ((1.0 + m_ratio**2) ** 2)
+        / (
+            (7.0 + 6.0 * nu) * ((1.0 + m_ratio**2) ** 2)
+            + (20.0 + 12.0 * nu) * (m_ratio**2)
+        )
+    )
+    phi = (12.0 * e_pa * i_area) / (kappa * g_pa * area * ell**2) if include_shear else 0.0
+    ei = e_pa * i_area
+    p1 = 1.0 + phi
+
+    # Stiffness matrix K_e
+    k_fac = ei / (p1 * ell**3)
+    k_e = k_fac * np.array(
+        [
+            [12.0, 6.0 * ell, -12.0, 6.0 * ell],
+            [6.0 * ell, (4.0 + phi) * ell**2, -6.0 * ell, (2.0 - phi) * ell**2],
+            [-12.0, -6.0 * ell, 12.0, -6.0 * ell],
+            [6.0 * ell, (2.0 - phi) * ell**2, -6.0 * ell, (4.0 + phi) * ell**2],
+        ],
+        dtype=float,
+    )
+
+    # Consistent translational mass matrix M_t (Przemieniecki / Friswell et al.)
+    mt_fac = (rho_kg_m3 * area * ell) / (840.0 * p1**2)
+    mt_11 = 312.0 + 588.0 * phi + 280.0 * phi**2
+    mt_12 = (44.0 + 77.0 * phi + 35.0 * phi**2) * ell
+    mt_13 = 108.0 + 252.0 * phi + 140.0 * phi**2
+    mt_14 = -(26.0 + 63.0 * phi + 35.0 * phi**2) * ell
+    mt_22 = (8.0 + 14.0 * phi + 7.0 * phi**2) * ell**2
+    mt_24 = -(6.0 + 14.0 * phi + 7.0 * phi**2) * ell**2
+    m_t = mt_fac * np.array(
+        [
+            [mt_11, mt_12, mt_13, mt_14],
+            [mt_12, mt_22, -mt_14, mt_24],
+            [mt_13, -mt_14, mt_11, -mt_12],
+            [mt_14, mt_24, -mt_12, mt_22],
+        ],
+        dtype=float,
+    )
+
+    # Consistent rotary inertia matrix M_r (and gyroscopic matrix G_e = 2 * M_r for circular shaft)
+    mr_fac = (rho_kg_m3 * i_area) / (30.0 * ell * p1**2)
+    mr_11 = 36.0
+    mr_12 = (3.0 - 15.0 * phi) * ell
+    mr_22 = (4.0 + 5.0 * phi + 10.0 * phi**2) * ell**2
+    mr_24 = (-1.0 - 5.0 * phi + 5.0 * phi**2) * ell**2
+    m_r = mr_fac * np.array(
+        [
+            [mr_11, mr_12, -mr_11, mr_12],
+            [mr_12, mr_22, -mr_12, mr_24],
+            [-mr_11, -mr_12, mr_11, -mr_12],
+            [mr_12, mr_24, -mr_12, mr_22],
+        ],
+        dtype=float,
+    )
+    m_e = m_t + m_r
+    g_e = 2.0 * m_r
+    return k_e, m_e, g_e
+
+
+def _assemble_coupled_rotor_system(
+    *,
+    bearing_span_m: float,
+    bearing_radial_stiffness_n_m: float,
+    shaft_outer_diameter_m: float,
+    shaft_inner_diameter_m: float,
+    shaft_youngs_modulus_pa: float,
+    shaft_density_kg_m3: float,
+    rotor_body_mass_kg: float,
+    rotor_polar_inertia_kg_m2: float,
+    rotor_transverse_inertia_kg_m2: float,
+    web_z_positions_m: Sequence[float],
+    web_k_radial_each_n_m: float,
+    web_k_tilting_each_nm_rad: float,
+    shaft_poisson: float = 0.30,
+    bearing_journal_diameter_m: float | None = None,
+    center_section_length_m: float | None = None,
+    hub_length_m: float | None = None,
+    include_timoshenko_shear: bool = True,
+    n_elem_min: int = 12,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, object]]:
+    """Assemble real symmetric (M, K, G) for complex isotropic Timoshenko shaft + rigid rotor body.
+
+    Equation of motion in complex coordinate q = q_x + j*q_y (free whirl q = v*exp(j*omega*t)):
+        M * q_ddot - j * Omega * G * q_dot + K * q = F
+    Substituting q = v*exp(j*omega*t) yields quadratic eigenproblem:
+        (-omega^2 * M + omega * Omega * G + K) * v = 0
+    where omega > 0 is forward whirl (FW) and omega < 0 is backward whirl (BW).
+    """
+    half_span = 0.5 * bearing_span_m
+    is_stepped = (
+        bearing_journal_diameter_m is not None
+        and bearing_journal_diameter_m < shaft_outer_diameter_m - 1e-9
+    )
+    if is_stepped:
+        assert bearing_journal_diameter_m is not None
+        if bearing_journal_diameter_m <= shaft_inner_diameter_m:
+            raise ValueError("bearing_journal_diameter_m must exceed shaft_inner_diameter_m.")
+        l_center = (
+            center_section_length_m
+            if center_section_length_m is not None
+            else min(bearing_span_m, (hub_length_m if hub_length_m is not None else 0.5 * bearing_span_m) + 0.02)
+        )
+        half_c = 0.5 * min(l_center, bearing_span_m)
+    else:
+        half_c = half_span
+
+    # Key axial coordinates that must appear as exact nodes
+    key_pts = {-half_span, 0.0, half_span}
+    if is_stepped and 1e-5 < half_c < half_span - 1e-5:
+        key_pts.add(-half_c)
+        key_pts.add(half_c)
+    for zw in web_z_positions_m:
+        if not (-half_span + 1e-6 <= zw <= half_span - 1e-6):
+            raise ValueError(f"Web axial position {zw:.5f} m lies outside bearing span.")
+        key_pts.add(float(zw))
+
+    sorted_keys = sorted(key_pts)
+    dz_max = bearing_span_m / max(n_elem_min, 4)
+    z_list: list[float] = [sorted_keys[0]]
+    for z0, z1 in zip(sorted_keys[:-1], sorted_keys[1:]):
+        seg = z1 - z0
+        if seg < 1e-9:
+            continue
+        n_sub = max(1, int(math.ceil(seg / dz_max)))
+        for s_idx in range(1, n_sub + 1):
+            z_list.append(z0 + seg * (s_idx / n_sub))
+    z_nodes = np.array(z_list, dtype=float)
+    n_nodes = len(z_nodes)
+    # Append 2 DOFs for the separate rigid rotor body: [u_rotor, phi_rotor]
+    idx_rotor_u = 2 * n_nodes
+    idx_rotor_phi = 2 * n_nodes + 1
+    n_dof = 2 * n_nodes + 2
+
+    m_mat = np.zeros((n_dof, n_dof), dtype=float)
+    k_mat = np.zeros((n_dof, n_dof), dtype=float)
+    g_mat = np.zeros((n_dof, n_dof), dtype=float)
+
+    for e_idx in range(n_nodes - 1):
+        z0 = float(z_nodes[e_idx])
+        z1 = float(z_nodes[e_idx + 1])
+        z_mid = 0.5 * (z0 + z1)
+        d_out = (
+            float(bearing_journal_diameter_m)
+            if (is_stepped and bearing_journal_diameter_m is not None and abs(z_mid) > half_c + 1e-9)
+            else shaft_outer_diameter_m
+        )
+        k_e, m_e, g_e = _timoshenko_beam_element_matrices(
+            length_m=z1 - z0,
+            d_out_m=d_out,
+            d_in_m=shaft_inner_diameter_m,
+            e_pa=shaft_youngs_modulus_pa,
+            rho_kg_m3=shaft_density_kg_m3,
+            nu=shaft_poisson,
+            include_shear=include_timoshenko_shear,
+        )
+        dofs = [2 * e_idx, 2 * e_idx + 1, 2 * e_idx + 2, 2 * e_idx + 3]
+        for a in range(4):
+            for b in range(4):
+                m_mat[dofs[a], dofs[b]] += m_e[a, b]
+                k_mat[dofs[a], dofs[b]] += k_e[a, b]
+                g_mat[dofs[a], dofs[b]] += g_e[a, b]
+
+    # Bearings at ends
+    brg_nodes = (0, n_nodes - 1)
+    for bn in brg_nodes:
+        k_mat[2 * bn, 2 * bn] += bearing_radial_stiffness_n_m
+
+    # Separate rigid rotor body mass, transverse inertia I_d, and polar inertia I_p
+    m_mat[idx_rotor_u, idx_rotor_u] += rotor_body_mass_kg
+    m_mat[idx_rotor_phi, idx_rotor_phi] += rotor_transverse_inertia_kg_m2
+    g_mat[idx_rotor_phi, idx_rotor_phi] += rotor_polar_inertia_kg_m2
+
+    # Web spring couplings: 0.5 * K_r * (u_s - (u_r + z_w * phi_r))^2 + 0.5 * K_th * (phi_s - phi_r)^2
+    web_node_indices: list[int] = []
+    for zw in web_z_positions_m:
+        ni = int(np.argmin(np.abs(z_nodes - float(zw))))
+        web_node_indices.append(ni)
+        zw_exact = float(z_nodes[ni])
+        idx_su = 2 * ni
+        idx_sp = 2 * ni + 1
+        # Radial spring vector c_r: c_r^T q = u_s - u_r - z_w * phi_r
+        c_r = np.zeros(n_dof, dtype=float)
+        c_r[idx_su] = 1.0
+        c_r[idx_rotor_u] = -1.0
+        c_r[idx_rotor_phi] = -zw_exact
+        k_mat += web_k_radial_each_n_m * np.outer(c_r, c_r)
+        # Tilting spring vector c_th: c_th^T q = phi_s - phi_r
+        c_th = np.zeros(n_dof, dtype=float)
+        c_th[idx_sp] = 1.0
+        c_th[idx_rotor_phi] = -1.0
+        k_mat += web_k_tilting_each_nm_rad * np.outer(c_th, c_th)
+
+    meta: dict[str, object] = {
+        "z_nodes": z_nodes,
+        "n_nodes": n_nodes,
+        "brg_nodes": brg_nodes,
+        "web_node_indices": tuple(web_node_indices),
+        "web_z_positions_m": tuple(float(z_nodes[i]) for i in web_node_indices),
+        "idx_rotor_u": idx_rotor_u,
+        "idx_rotor_phi": idx_rotor_phi,
+        "n_dof": n_dof,
+    }
+    return m_mat, k_mat, g_mat, meta
+
+
+def _solve_whirl_modes(
+    m_mat: np.ndarray,
+    k_mat: np.ndarray,
+    g_mat: np.ndarray,
+    omega_spin_rad_s: float,
+    idx_rotor_phi: int,
+    n_pairs: int = 2,
+) -> list[tuple[float, str, str]]:
+    """Solve lowest BW/FW whirl modes returning sorted list of (freq_rad_s, whirl_dir, mode_kind)."""
+    n_dof = m_mat.shape[0]
+    # (-omega^2 M + omega Omega G + K) v = 0 -> linearize with w = omega * v:
+    # [[0, I], [K, Omega G]] [v; w] = omega [[I, 0], [0, M]] [v; w]
+    a_mat = np.zeros((2 * n_dof, 2 * n_dof), dtype=float)
+    b_mat = np.zeros((2 * n_dof, 2 * n_dof), dtype=float)
+    eye = np.eye(n_dof, dtype=float)
+    a_mat[:n_dof, n_dof:] = eye
+    a_mat[n_dof:, :n_dof] = k_mat
+    a_mat[n_dof:, n_dof:] = omega_spin_rad_s * g_mat
+    b_mat[:n_dof, :n_dof] = eye
+    b_mat[n_dof:, n_dof:] = m_mat
+
+    eigvals, eigvecs = scipy_eig(a_mat, b_mat)
+    modes: list[tuple[float, str, str]] = []
+    # Mask of rotational vs translational DOFs
+    rot_mask = np.zeros(n_dof, dtype=bool)
+    rot_mask[1::2] = True  # all phi DOFs including idx_rotor_phi
+    trans_mask = ~rot_mask
+
+    for idx, lam in enumerate(eigvals):
+        if not np.isfinite(lam):
+            continue
+        omega_r = float(np.real(lam))
+        if abs(omega_r) < 1e-3:
+            continue
+        v = np.real(eigvecs[:n_dof, idx])
+        # Classify translational vs tilting using weighted KE fraction
+        diag_m = np.diag(m_mat)
+        ke_rot = float(np.sum(diag_m[rot_mask] * (v[rot_mask] ** 2)))
+        ke_trans = float(np.sum(diag_m[trans_mask] * (v[trans_mask] ** 2)))
+        # Also detect rotor-tilting dominated modes directly via phi_r * L_char vs u_r
+        kind = "tilting" if ke_rot >= ke_trans else "translational"
+        whirl = "FW" if omega_r > 0.0 else "BW"
+        modes.append((abs(omega_r), whirl, kind))
+
+    modes.sort(key=lambda item: item[0])
+    return modes[: max(2 * n_pairs, 8)]
+
+
+def _find_1x_critical_speeds(
+    m_mat: np.ndarray,
+    k_mat: np.ndarray,
+    g_mat: np.ndarray,
+    idx_rotor_phi: int,
+    max_rpm: float,
+) -> tuple[float | None, float | None, float | None, float | None]:
+    """Compute exact 1X synchronous critical speeds: (trans_bw, trans_fw, tilt_bw, tilt_fw)."""
+    # At synchronous whirl omega = s * Omega (s = +1 FW, s = -1 BW):
+    # (-Omega^2 * (M - s * G) + K) v = 0 -> generalized symmetric eigenproblem K v = Omega^2 (M - s * G) v
+    n_dof = m_mat.shape[0]
+    rot_mask = np.zeros(n_dof, dtype=bool)
+    rot_mask[1::2] = True
+    trans_mask = ~rot_mask
+    diag_m = np.diag(m_mat)
+
+    def _sync_modes(sign: float) -> tuple[float | None, float | None]:
+        m_eff = m_mat - sign * g_mat
+        eigvals, eigvecs = scipy_eig(k_mat, m_eff)
+        trans_list: list[float] = []
+        tilt_list: list[float] = []
+        for idx, lam in enumerate(eigvals):
+            if not np.isfinite(lam) or abs(np.imag(lam)) > 1e-4 * max(1.0, abs(np.real(lam))):
+                continue
+            lr = float(np.real(lam))
+            if lr <= 1e-3:
+                continue
+            rpm = math.sqrt(lr) * 60.0 / (2.0 * math.pi)
+            if rpm > max(max_rpm * 5.0, 2.0e5):
+                continue
+            v = np.real(eigvecs[:, idx])
+            ke_rot = float(np.sum(diag_m[rot_mask] * (v[rot_mask] ** 2)))
+            ke_trans = float(np.sum(diag_m[trans_mask] * (v[trans_mask] ** 2)))
+            if ke_rot >= ke_trans:
+                tilt_list.append(rpm)
+            else:
+                trans_list.append(rpm)
+        return (min(trans_list) if trans_list else None, min(tilt_list) if tilt_list else None)
+
+    trans_bw, tilt_bw = _sync_modes(-1.0)
+    trans_fw, tilt_fw = _sync_modes(+1.0)
+    return trans_bw, trans_fw, tilt_bw, tilt_fw
+
+
+def evaluate_coupled_rotor_rotordynamics(
+    *,
+    bearing_span_m: float,
+    bearing_radial_stiffness_n_m: float,
+    shaft_outer_diameter_m: float,
+    shaft_inner_diameter_m: float,
+    shaft_youngs_modulus_pa: float,
+    shaft_density_kg_m3: float,
+    rotor_body_mass_kg: float,
+    rotor_polar_inertia_kg_m2: float,
+    rotor_transverse_inertia_kg_m2: float,
+    n_overspeed_rpm: float,
+    web_stiffness: HubWebStiffnessResult | None = None,
+    web_k_radial_n_m: float | None = None,
+    web_k_tilting_nm_rad: float | None = None,
+    web_count: int = 1,
+    web_axial_spacing_m: float = 0.0,
+    shaft_poisson: float = 0.30,
+    bearing_journal_diameter_m: float | None = None,
+    center_section_length_m: float | None = None,
+    hub_length_m: float | None = None,
+    include_timoshenko_shear: bool = True,
+    rigid_attachment: bool = False,
+    critical_speed_margin_min: float = 1.30,
+    max_campbell_rpm: float | None = None,
+    n_campbell_points: int = 13,
+    bearing_stiffness_sweep_n_m: Sequence[float] | None = None,
+) -> CoupledRotordynamicsAudit:
+    """Evaluate Campbell diagram, 1X BW/FW translational & tilting critical speeds, and bearing sweep."""
+    if bearing_span_m <= 0.0 or bearing_radial_stiffness_n_m <= 0.0 or n_overspeed_rpm <= 0.0:
+        raise ValueError("bearing_span_m, bearing_radial_stiffness_n_m, and n_overspeed_rpm must be > 0.")
+    if rotor_body_mass_kg <= 0.0 or rotor_polar_inertia_kg_m2 <= 0.0 or rotor_transverse_inertia_kg_m2 <= 0.0:
+        raise ValueError("Rotor body mass and moments of inertia must be > 0.")
+
+    if rigid_attachment:
+        wc_eff = 1
+        zw_positions: tuple[float, ...] = (0.0,)
+        # High penalty relative to typical shaft/bearing stiffness without causing QZ ill-conditioning
+        k_scale = max(1.0, bearing_radial_stiffness_n_m / 1.0e8)
+        kr_each = 1.0e12 * k_scale
+        kth_each = 1.0e10 * k_scale
+        kr_tot = kr_each
+        kth_tot = kth_each
+    elif web_stiffness is not None:
+        wc_eff = int(web_stiffness.web_count)
+        zw_positions = _hub_web_z_centers(wc_eff, web_stiffness.web_axial_spacing_m)
+        kr_each = web_stiffness.single_web_k_radial_n_m
+        kth_each = web_stiffness.single_web_k_tilting_nm_rad
+        kr_tot = web_stiffness.k_radial_n_m
+        kth_tot = web_stiffness.k_tilting_nm_rad
+    else:
+        if web_k_radial_n_m is None or web_k_tilting_nm_rad is None:
+            raise ValueError(
+                "Provide web_stiffness, explicit (web_k_radial_n_m, web_k_tilting_nm_rad), "
+                "or set rigid_attachment=True."
+            )
+        wc_eff = int(web_count)
+        if wc_eff < 1:
+            raise ValueError("web_count must be >= 1.")
+        if wc_eff >= 2:
+            if web_axial_spacing_m <= 0.0:
+                raise ValueError(f"web_axial_spacing_m > 0 required for web_count={wc_eff}.")
+            zw_positions = _hub_web_z_centers(wc_eff, web_axial_spacing_m)
+            kr_each = web_k_radial_n_m / float(wc_eff)
+            kth_each = web_k_tilting_nm_rad / float(wc_eff)
+        else:
+            zw_positions = (0.0,)
+            kr_each = web_k_radial_n_m
+            kth_each = web_k_tilting_nm_rad
+        kr_tot = web_k_radial_n_m
+        kth_tot = web_k_tilting_nm_rad
+
+    camp_max = max_campbell_rpm if max_campbell_rpm is not None else max(1.5 * n_overspeed_rpm, 30000.0)
+    m_mat, k_mat, g_mat, meta = _assemble_coupled_rotor_system(
+        bearing_span_m=bearing_span_m,
+        bearing_radial_stiffness_n_m=bearing_radial_stiffness_n_m,
+        shaft_outer_diameter_m=shaft_outer_diameter_m,
+        shaft_inner_diameter_m=shaft_inner_diameter_m,
+        shaft_youngs_modulus_pa=shaft_youngs_modulus_pa,
+        shaft_density_kg_m3=shaft_density_kg_m3,
+        rotor_body_mass_kg=rotor_body_mass_kg,
+        rotor_polar_inertia_kg_m2=rotor_polar_inertia_kg_m2,
+        rotor_transverse_inertia_kg_m2=rotor_transverse_inertia_kg_m2,
+        web_z_positions_m=zw_positions,
+        web_k_radial_each_n_m=kr_each,
+        web_k_tilting_each_nm_rad=kth_each,
+        shaft_poisson=shaft_poisson,
+        bearing_journal_diameter_m=bearing_journal_diameter_m,
+        center_section_length_m=center_section_length_m,
+        hub_length_m=hub_length_m,
+        include_timoshenko_shear=include_timoshenko_shear,
+    )
+    idx_rotor_phi = int(meta["idx_rotor_phi"])  # type: ignore[arg-type]
+
+    trans_bw, trans_fw, tilt_bw, tilt_fw = _find_1x_critical_speeds(
+        m_mat, k_mat, g_mat, idx_rotor_phi, camp_max
+    )
+    # Build Campbell diagram curves for lowest 4 modes
+    speeds = np.linspace(0.0, camp_max, max(3, n_campbell_points))
+    curve_lists: list[list[float]] = [[], [], [], []]
+    for rpm in speeds:
+        omega_s = float(rpm) * 2.0 * math.pi / 60.0
+        ms = _solve_whirl_modes(m_mat, k_mat, g_mat, omega_s, idx_rotor_phi, n_pairs=2)
+        for j in range(4):
+            freq_hz = ms[j][0] / (2.0 * math.pi) if j < len(ms) else float("nan")
+            curve_lists[j].append(freq_hz)
+    campbell_modes_hz = {
+        f"mode_{j + 1}": tuple(curve_lists[j]) for j in range(4)
+    }
+
+    trans_cands = [v for v in (trans_bw, trans_fw) if v is not None]
+    tilt_cands = [v for v in (tilt_bw, tilt_fw) if v is not None]
+    n_trans_min = min(trans_cands) if trans_cands else None
+    n_tilt_min = min(tilt_cands) if tilt_cands else None
+
+    labeled: list[tuple[float, str]] = []
+    if trans_bw is not None:
+        labeled.append((trans_bw, "translational_BW"))
+    if trans_fw is not None:
+        labeled.append((trans_fw, "translational_FW"))
+    if tilt_bw is not None:
+        labeled.append((tilt_bw, "tilting_BW"))
+    if tilt_fw is not None:
+        labeled.append((tilt_fw, "tilting_FW"))
+    if not labeled:
+        raise ValueError("Failed to extract any synchronous critical speeds.")
+    n_cr_min, gov_label = min(labeled, key=lambda x: x[0])
+    min_margin = n_cr_min / n_overspeed_rpm
+    tilt_margin = (n_tilt_min / n_overspeed_rpm) if n_tilt_min is not None else None
+
+    # Bearing stiffness sensitivity sweep
+    sweep_vals = (
+        tuple(float(v) for v in bearing_stiffness_sweep_n_m)
+        if bearing_stiffness_sweep_n_m is not None
+        else (0.5 * bearing_radial_stiffness_n_m, bearing_radial_stiffness_n_m, 2.0 * bearing_radial_stiffness_n_m)
+    )
+    sweep_results: list[BearingStiffnessSweepPoint] = []
+    brg_nodes = meta["brg_nodes"]  # type: ignore[assignment]
+    for kb in sweep_vals:
+        k_sw = k_mat.copy()
+        dk = kb - bearing_radial_stiffness_n_m
+        for bn in brg_nodes:  # type: ignore[attr-defined]
+            k_sw[2 * bn, 2 * bn] += dk
+        tbw, tfw, lbw, lfw = _find_1x_critical_speeds(m_mat, k_sw, g_mat, idx_rotor_phi, camp_max)
+        cands = [v for v in (tbw, tfw, lbw, lfw) if v is not None]
+        sweep_results.append(
+            BearingStiffnessSweepPoint(
+                bearing_stiffness_n_m=kb,
+                n_cr1_bw_rpm=tbw,
+                n_cr1_fw_rpm=tfw,
+                n_cr_tilting_bw_rpm=lbw,
+                n_cr_tilting_fw_rpm=lfw,
+                n_cr_min_rpm=min(cands) if cands else None,
+            )
+        )
+
+    violations: list[str] = []
+    if n_trans_min is not None and (n_trans_min / n_overspeed_rpm) < critical_speed_margin_min:
+        violations.append(
+            f"Lowest translational critical speed {n_trans_min:.0f} rpm "
+            f"({n_trans_min / n_overspeed_rpm:.2f}x N_overspeed) < {critical_speed_margin_min:.2f}x."
+        )
+    if n_tilt_min is not None and (n_tilt_min / n_overspeed_rpm) < critical_speed_margin_min:
+        violations.append(
+            f"Lowest tilting (conical) critical speed {n_tilt_min:.0f} rpm "
+            f"({n_tilt_min / n_overspeed_rpm:.2f}x N_overspeed) < {critical_speed_margin_min:.2f}x."
+        )
+
+    return CoupledRotordynamicsAudit(
+        n_cr_trans_bw_rpm=trans_bw,
+        n_cr_trans_fw_rpm=trans_fw,
+        n_cr_tilting_bw_rpm=tilt_bw,
+        n_cr_tilting_fw_rpm=tilt_fw,
+        n_cr_trans_min_rpm=n_trans_min,
+        n_cr_tilting_min_rpm=n_tilt_min,
+        n_cr_min_rpm=n_cr_min,
+        n_cr_min_margin_ratio=min_margin,
+        n_cr_tilting_margin_ratio=tilt_margin,
+        governing_mode_label=gov_label,
+        campbell_speeds_rpm=tuple(float(s) for s in speeds),
+        campbell_modes_hz=campbell_modes_hz,
+        bearing_sweep_results=tuple(sweep_results),
+        web_k_radial_total_n_m=kr_tot,
+        web_k_tilting_total_nm_rad=kth_tot,
+        violations=tuple(violations),
+        passed=len(violations) == 0,
+    )
+
+
+def evaluate_unbalance_and_balancing(
+    *,
+    bearing_span_m: float,
+    bearing_radial_stiffness_n_m: float,
+    shaft_outer_diameter_m: float,
+    shaft_inner_diameter_m: float,
+    shaft_youngs_modulus_pa: float,
+    shaft_density_kg_m3: float,
+    rotor_body_mass_kg: float,
+    rotor_polar_inertia_kg_m2: float,
+    rotor_transverse_inertia_kg_m2: float,
+    hub_length_m: float,
+    correction_plane_span_m: float,
+    r_hub_in_m: float,
+    web_stiffness: HubWebStiffnessResult,
+    web_yield_strength_pa: float,
+    n_max_rpm: float,
+    n_overspeed_rpm: float,
+    balance_grades_g_mm_s: Sequence[float] = (2.5, 1.0),
+    speeds_rpm: Sequence[float] | None = None,
+    modal_damping_ratio: float | None = None,
+    shaft_poisson: float = 0.30,
+    bearing_journal_diameter_m: float | None = None,
+    center_section_length_m: float | None = None,
+    include_timoshenko_shear: bool = True,
+    web_safety_factor_min: float = 1.25,
+) -> UnbalanceResponseAudit:
+    """Compute synchronous static, couple, and combined unbalance response and balance validity."""
+    if correction_plane_span_m <= 0.0 or hub_length_m <= 0.0:
+        raise ValueError("correction_plane_span_m and hub_length_m must be > 0.")
+    if web_yield_strength_pa <= 0.0 or n_max_rpm <= 0.0 or n_overspeed_rpm < n_max_rpm:
+        raise ValueError("Need web_yield_strength_pa > 0 and 0 < n_max_rpm <= n_overspeed_rpm.")
+
+    assumptions: list[AssumedProperty] = []
+    if modal_damping_ratio is None:
+        zeta, a_z = assumed_constant("rotor_modal_damping_ratio")
+        assumptions.append(a_z)
+    else:
+        zeta = float(modal_damping_ratio)
+    if not (0.0 < zeta < 1.0):
+        raise ValueError("modal_damping_ratio must be in (0, 1).")
+
+    zw_positions: tuple[float, ...] = _hub_web_z_centers(
+        web_stiffness.web_count, web_stiffness.web_axial_spacing_m
+    )
+    m_mat, k_mat, g_mat, meta = _assemble_coupled_rotor_system(
+        bearing_span_m=bearing_span_m,
+        bearing_radial_stiffness_n_m=bearing_radial_stiffness_n_m,
+        shaft_outer_diameter_m=shaft_outer_diameter_m,
+        shaft_inner_diameter_m=shaft_inner_diameter_m,
+        shaft_youngs_modulus_pa=shaft_youngs_modulus_pa,
+        shaft_density_kg_m3=shaft_density_kg_m3,
+        rotor_body_mass_kg=rotor_body_mass_kg,
+        rotor_polar_inertia_kg_m2=rotor_polar_inertia_kg_m2,
+        rotor_transverse_inertia_kg_m2=rotor_transverse_inertia_kg_m2,
+        web_z_positions_m=zw_positions,
+        web_k_radial_each_n_m=web_stiffness.single_web_k_radial_n_m,
+        web_k_tilting_each_nm_rad=web_stiffness.single_web_k_tilting_nm_rad,
+        shaft_poisson=shaft_poisson,
+        bearing_journal_diameter_m=bearing_journal_diameter_m,
+        center_section_length_m=center_section_length_m,
+        hub_length_m=hub_length_m,
+        include_timoshenko_shear=include_timoshenko_shear,
+    )
+    idx_ru = int(meta["idx_rotor_u"])  # type: ignore[arg-type]
+    idx_rp = int(meta["idx_rotor_phi"])  # type: ignore[arg-type]
+    brg_nodes = meta["brg_nodes"]  # type: ignore[assignment]
+    web_nodes = meta["web_node_indices"]  # type: ignore[assignment]
+    web_zs = meta["web_z_positions_m"]  # type: ignore[assignment]
+    n_dof = int(meta["n_dof"])  # type: ignore[arg-type]
+
+    # Exact modal damping matrix C = M * Phi * diag(2*zeta*omega_i) * Phi^T * M (symmetric)
+    w2, phi_mat = scipy_eig(k_mat, m_mat)
+    w2_r = np.maximum(np.real(w2), 0.0)
+    phi_r = np.real(phi_mat)
+    # Mass-normalize each mode
+    m_norms = np.sqrt(np.maximum(np.einsum("ij,ik,kj->j", phi_r, m_mat, phi_r), 1e-30))
+    phi_n = phi_r / m_norms[np.newaxis, :]
+    c_diag = 2.0 * zeta * np.sqrt(w2_r)
+    m_phi = m_mat @ phi_n
+    c_mat = (m_phi * c_diag[np.newaxis, :]) @ m_phi.T
+
+    # Synchronous critical speed summary
+    tbw, tfw, lbw, lfw = _find_1x_critical_speeds(m_mat, k_mat, g_mat, idx_rp, max(1.5 * n_overspeed_rpm, 30000.0))
+    all_cr = [v for v in (tbw, tfw, lbw, lfw) if v is not None]
+    n_cr_min = min(all_cr) if all_cr else float("inf")
+
+    eval_speeds = tuple(float(s) for s in speeds_rpm) if speeds_rpm is not None else (n_max_rpm, n_overspeed_rpm)
+    omega_max = n_max_rpm * 2.0 * math.pi / 60.0
+    a_inner = 0.5 * shaft_outer_diameter_m
+    t_web = web_stiffness.web_thickness_m
+    kd_mem = 1.0 - web_stiffness.lighten_fraction
+
+    results: list[UnbalanceLoadCaseResult] = []
+    for grade in balance_grades_g_mm_s:
+        if grade < 0.0:
+            raise ValueError("balance_grades_g_mm_s entries must be >= 0.")
+        u_per = rotor_body_mass_kg * (grade / 1000.0) / omega_max
+        for spd in eval_speeds:
+            omega = spd * 2.0 * math.pi / 60.0
+            dyn_mat = (k_mat - (omega**2) * (m_mat - g_mat)) + 1j * omega * c_mat
+            load_defs = (
+                ("static", u_per, 0.0),
+                ("couple", 0.0, 0.5 * u_per * correction_plane_span_m),
+                ("combined", 0.5 * u_per, 0.5 * u_per * correction_plane_span_m),
+            )
+            for lcase, u_stat, u_coup in load_defs:
+                f_vec = np.zeros(n_dof, dtype=complex)
+                f_vec[idx_ru] = u_stat * (omega**2)
+                f_vec[idx_rp] = u_coup * (omega**2)
+                q = np.linalg.solve(dyn_mat, f_vec)
+                u_brg_max = max(abs(q[2 * bn]) for bn in brg_nodes)  # type: ignore[attr-defined]
+                f_brg_max = bearing_radial_stiffness_n_m * u_brg_max
+                u_r = q[idx_ru]
+                phi_r_val = q[idx_rp]
+                end_plus = abs(u_r + 0.5 * hub_length_m * phi_r_val)
+                end_minus = abs(u_r - 0.5 * hub_length_m * phi_r_val)
+                runout_end = max(end_plus, end_minus)
+                if lcase == "combined":
+                    # Check worst-case phase opposition (static + couple at same end)
+                    runout_end = abs(u_r) + 0.5 * hub_length_m * abs(phi_r_val)
+
+                f_web_max = 0.0
+                m_web_max = 0.0
+                for wn, zw in zip(web_nodes, web_zs):  # type: ignore[arg-type]
+                    du_w = q[2 * wn] - (u_r + zw * phi_r_val)
+                    dphi_w = q[2 * wn + 1] - phi_r_val
+                    f_web_max = max(f_web_max, web_stiffness.single_web_k_radial_n_m * abs(du_w))
+                    m_web_max = max(m_web_max, web_stiffness.single_web_k_tilting_nm_rad * abs(dphi_w))
+
+                # Inner-edge web stress: membrane radial + plate tilting bending + transverse shear
+                sigma_mem = f_web_max / (math.pi * a_inner * t_web * kd_mem)
+                sigma_bend = (6.0 * m_web_max) / (math.pi * (a_inner**2) * (t_web**2) * (kd_mem**1.5))
+                tau_web = f_web_max / (2.0 * math.pi * a_inner * t_web * kd_mem)
+                sigma_vm = math.sqrt((sigma_mem + sigma_bend) ** 2 + 3.0 * (tau_web**2))
+                sf_web = web_yield_strength_pa / sigma_vm if sigma_vm > 0.0 else float("inf")
+
+                results.append(
+                    UnbalanceLoadCaseResult(
+                        balance_grade_g_mm_s=float(grade),
+                        load_case=lcase,  # type: ignore[arg-type]
+                        speed_rpm=spd,
+                        unbalance_static_kg_m=u_stat,
+                        unbalance_couple_kg_m2=u_coup,
+                        bearing_load_max_n=float(f_brg_max),
+                        hub_end_runout_m=float(runout_end),
+                        rotor_tilt_rad=float(abs(phi_r_val)),
+                        web_radial_force_n=float(f_web_max),
+                        web_tilting_moment_nm=float(m_web_max),
+                        web_von_mises_stress_pa=float(sigma_vm),
+                        web_safety_factor=float(sf_web),
+                    )
+                )
+
+    # Dynamic amplification factor for low-speed two-plane balance retention
+    gov_grade = max(balance_grades_g_mm_s)
+    u_gov = rotor_body_mass_kg * (gov_grade / 1000.0) / omega_max
+    f_qs = np.zeros(n_dof, dtype=complex)
+    f_qs[idx_ru] = 0.5 * u_gov * (omega_max**2)
+    f_qs[idx_rp] = 0.5 * u_gov * correction_plane_span_m * (omega_max**2)
+    q_qs = np.linalg.solve(k_mat, f_qs)
+    ro_qs = float(abs(q_qs[idx_ru]) + 0.5 * hub_length_m * abs(q_qs[idx_rp]))
+    ro_nmax = max(
+        (c.hub_end_runout_m for c in results if c.balance_grade_g_mm_s == gov_grade and c.load_case == "combined" and math.isclose(c.speed_rpm, n_max_rpm)),
+        default=ro_qs,
+    )
+    amp_ratio = ro_nmax / max(ro_qs, 1e-12)
+
+    notes: list[str] = []
+    if n_max_rpm > 0.70 * n_cr_min:
+        notes.append(
+            f"N_max ({n_max_rpm:.0f} rpm) exceeds 0.70 * N_cr,min ({0.70 * n_cr_min:.0f} rpm); "
+            "rotor shows flexible-mode amplification at top speed."
+        )
+    if amp_ratio > 1.25:
+        notes.append(
+            f"Dynamic amplification ratio {amp_ratio:.2f} > 1.25 at N_max; "
+            "low-speed two-plane balancing may require high-speed trim balancing."
+        )
+    if correction_plane_span_m < 0.30 * hub_length_m:
+        notes.append(
+            f"Correction plane span ({correction_plane_span_m*1e3:.1f} mm) < 0.30 * hub length "
+            f"({0.30 * hub_length_m*1e3:.1f} mm); poor couple-balance leverage."
+        )
+    low_speed_valid = len(notes) == 0
+
+    max_brg = max(c.bearing_load_max_n for c in results)
+    max_ro = max(c.hub_end_runout_m for c in results)
+    max_vm = max(c.web_von_mises_stress_pa for c in results)
+    min_sf = min(c.web_safety_factor for c in results)
+    max_coup_m = max(c.web_tilting_moment_nm for c in results)
+
+    violations: list[str] = []
+    if min_sf < web_safety_factor_min:
+        violations.append(
+            f"Web unbalance von Mises SF {min_sf:.2f} < minimum {web_safety_factor_min:.2f}."
+        )
+    if not low_speed_valid:
+        violations.extend(notes)
+
+    return UnbalanceResponseAudit(
+        cases=tuple(results),
+        max_bearing_load_n=max_brg,
+        max_hub_end_runout_m=max_ro,
+        max_web_von_mises_stress_pa=max_vm,
+        min_web_safety_factor=min_sf,
+        max_couple_moment_nm=max_coup_m,
+        dynamic_amplification_ratio=amp_ratio,
+        n_cr_min_rpm=n_cr_min,
+        low_speed_two_plane_valid=low_speed_valid,
+        balance_validity_notes=tuple(notes),
+        assumptions=tuple(assumptions),
+        violations=tuple(violations),
+        passed=min_sf >= web_safety_factor_min,
+    )
+
+
+def estimate_initial_unbalance_budget(
+    *,
+    rotor_body_mass_kg: float,
+    magnet_total_mass_kg: float,
+    magnet_segment_count: int,
+    r_magnet_cg_m: float,
+    hub_length_m: float,
+    r_correction_m: float,
+    correction_plane_span_m: float,
+    rotor_polar_inertia_kg_m2: float,
+    rotor_transverse_inertia_kg_m2: float,
+    n_max_rpm: float,
+    hub_mass_kg: float | None = None,
+    magnet_mass_scatter_frac: float | None = None,
+    magnet_radial_tol_m: float | None = None,
+    hub_tir_m: float | None = None,
+    shrink_fit_ecc_m: float | None = None,
+    shrink_fit_tilt_rad: float | None = None,
+) -> InitialUnbalanceBudget:
+    """Estimate RSS and worst-case as-built static/couple rotor unbalance from tolerances."""
+    if rotor_body_mass_kg <= 0.0 or magnet_segment_count < 1 or n_max_rpm <= 0.0:
+        raise ValueError("Invalid rotor mass, magnet_segment_count, or n_max_rpm.")
+    if r_correction_m <= 0.0 or correction_plane_span_m <= 0.0 or hub_length_m <= 0.0:
+        raise ValueError("Correction radius, plane span, and hub length must be > 0.")
+
+    assumptions: list[AssumedProperty] = []
+
+    def _get(val: float | None, key: str) -> float:
+        if val is not None:
+            return float(val)
+        c, a = assumed_constant(key)
+        assumptions.append(a)
+        return c
+
+    dm_frac = _get(magnet_mass_scatter_frac, "unbalance_magnet_mass_scatter_frac")
+    dr_mag = _get(magnet_radial_tol_m, "unbalance_magnet_radial_tol_m")
+    tir_hub = _get(hub_tir_m, "unbalance_hub_tir_m")
+    ecc_fit = _get(shrink_fit_ecc_m, "unbalance_shrink_fit_ecc_m")
+    tilt_fit = _get(shrink_fit_tilt_rad, "unbalance_shrink_fit_tilt_rad")
+
+    m_hub = hub_mass_kg if hub_mass_kg is not None else max(0.0, rotor_body_mass_kg - magnet_total_mass_kg)
+    m_seg = magnet_total_mass_kg / magnet_segment_count
+    sqrt_n = math.sqrt(float(magnet_segment_count))
+
+    # Static unbalance contributors (kg*m)
+    u_mag_mass = sqrt_n * (m_seg * dm_frac) * r_magnet_cg_m
+    u_mag_pos = sqrt_n * m_seg * dr_mag
+    u_hub_runout = m_hub * (0.5 * tir_hub)
+    u_fit_ecc = rotor_body_mass_kg * ecc_fit
+    contrib_stat = {
+        "magnet_mass_scatter": u_mag_mass,
+        "magnet_radial_position": u_mag_pos,
+        "hub_tir_runout": u_hub_runout,
+        "shrink_fit_eccentricity": u_fit_ecc,
+    }
+    stat_rss = math.sqrt(sum(v**2 for v in contrib_stat.values()))
+    stat_wc = sum(contrib_stat.values())
+
+    # Couple unbalance contributors (kg*m^2)
+    z_rms = hub_length_m / math.sqrt(12.0)
+    c_mag_mass = u_mag_mass * z_rms
+    c_mag_pos = u_mag_pos * z_rms
+    c_hub_tilt = 0.5 * m_hub * (0.5 * tir_hub) * hub_length_m
+    c_fit_cocking = abs(rotor_transverse_inertia_kg_m2 - rotor_polar_inertia_kg_m2) * tilt_fit
+    contrib_coup = {
+        "magnet_mass_scatter": c_mag_mass,
+        "magnet_radial_position": c_mag_pos,
+        "hub_tir_tilt": c_hub_tilt,
+        "shrink_fit_cocking": c_fit_cocking,
+    }
+    coup_rss = math.sqrt(sum(v**2 for v in contrib_coup.values()))
+    coup_wc = sum(contrib_coup.values())
+
+    omega_max = n_max_rpm * 2.0 * math.pi / 60.0
+    g_rss = (stat_rss / rotor_body_mass_kg) * omega_max * 1000.0
+    g_wc = (stat_wc / rotor_body_mass_kg) * omega_max * 1000.0
+
+    # Correction mass per plane covering half static + couple/span
+    m_corr_rss = (0.5 * stat_rss + coup_rss / correction_plane_span_m) / r_correction_m
+    m_corr_wc = (0.5 * stat_wc + coup_wc / correction_plane_span_m) / r_correction_m
+
+    return InitialUnbalanceBudget(
+        static_rss_kg_m=stat_rss,
+        static_worst_case_kg_m=stat_wc,
+        couple_rss_kg_m2=coup_rss,
+        couple_worst_case_kg_m2=coup_wc,
+        equiv_iso_g_rss_mm_s=g_rss,
+        equiv_iso_g_worst_mm_s=g_wc,
+        correction_mass_per_plane_rss_kg=m_corr_rss,
+        correction_mass_per_plane_worst_kg=m_corr_wc,
+        contributors_static_kg_m=contrib_stat,
+        contributors_couple_kg_m2=contrib_coup,
+        assumptions=tuple(assumptions),
+    )
+
+
+def _solve_mag_sleeve_for_inner_u(
+    mag: _OrthotropicLayer | _SegmentedMagnetLayer,
+    slv: _OrthotropicLayer,
+    r_hub_out_m: float,
+    r_mag_out_m: float,
+    r_sleeve_out_m: float,
+    u_hub_out_m: float,
+    eff_interference_m: float,
+    omega_rad_s: float,
+    dt_mag: float,
+    dt_slv: float,
+) -> tuple[float, float, float]:
+    """Return (p_hub_magnet_pa, p_sleeve_contact_pa, u_sleeve_out_m) given prescribed hub OD displacement."""
+    (u_m_i1, u_m_i2), (sr_m_i1, sr_m_i2), _ = mag.basis_coeffs(r_hub_out_m)
+    u_m_ip, sr_m_ip, _ = mag.particular_u_and_sigma_r(r_hub_out_m, omega_rad_s, dt_mag)
+    (u_m_o1, u_m_o2), (sr_m_o1, sr_m_o2), _ = mag.basis_coeffs(r_mag_out_m)
+    u_m_op, sr_m_op, _ = mag.particular_u_and_sigma_r(r_mag_out_m, omega_rad_s, dt_mag)
+    (u_s_i1, u_s_i2), (sr_s_i1, sr_s_i2), _ = slv.basis_coeffs(r_mag_out_m)
+    u_s_ip, sr_s_ip, _ = slv.particular_u_and_sigma_r(r_mag_out_m, omega_rad_s, dt_slv)
+    _, (sr_s_o1, sr_s_o2), _ = slv.basis_coeffs(r_sleeve_out_m)
+    _, sr_s_op, _ = slv.particular_u_and_sigma_r(r_sleeve_out_m, omega_rad_s, dt_slv)
+
+    mat = np.array(
+        [
+            [u_m_i1, u_m_i2, 0.0, 0.0],
+            [-u_m_o1, -u_m_o2, u_s_i1, u_s_i2],
+            [sr_m_o1, sr_m_o2, -sr_s_i1, -sr_s_i2],
+            [0.0, 0.0, sr_s_o1, sr_s_o2],
+        ],
+        dtype=float,
+    )
+    rhs = np.array(
+        [
+            u_hub_out_m - u_m_ip,
+            eff_interference_m + u_m_op - u_s_ip,
+            sr_s_ip - sr_m_op,
+            -sr_s_op,
+        ],
+        dtype=float,
+    )
+    c1_m, c2_m, c1_s, c2_s = np.linalg.solve(mat, rhs)
+    p_hub_mag = -float(c1_m * sr_m_i1 + c2_m * sr_m_i2 + sr_m_ip)
+    p_slv = -float(c1_s * sr_s_i1 + c2_s * sr_s_i2 + sr_s_ip)
+    (u_so1, u_so2), _, _ = slv.basis_coeffs(r_sleeve_out_m)
+    u_sop, _, _ = slv.particular_u_and_sigma_r(r_sleeve_out_m, omega_rad_s, dt_slv)
+    u_slv_out = float(c1_s * u_so1 + c2_s * u_so2 + u_sop)
+    return p_hub_mag, p_slv, u_slv_out
+
+
+def evaluate_hub_axial_growth_profile(
+    *,
+    r_shaft_in_m: float,
+    r_shaft_out_m: float,
+    r_hub_in_m: float,
+    r_hub_out_m: float,
+    r_mag_out_m: float,
+    r_sleeve_out_m: float,
+    stack_length_m: float,
+    radial_interference_m: float,
+    web_thickness_m: float,
+    web_count: int = 1,
+    web_axial_spacing_m: float = 0.0,
+    web_lighten_fraction: float = 0.0,
+    t_cold_c: float,
+    t_hot_c: float,
+    n_max_rpm: float,
+    n_overspeed_rpm: float,
+    hub_density_kg_m3: float,
+    hub_youngs_modulus_pa: float,
+    hub_poisson: float,
+    hub_cte_per_k: float,
+    mag_density_kg_m3: float,
+    mag_youngs_modulus_pa: float,
+    mag_poisson: float,
+    mag_cte_per_k: float,
+    sleeve_density_kg_m3: float,
+    sleeve_e_hoop_pa: float,
+    sleeve_e_radial_pa: float,
+    sleeve_nu_theta_r: float,
+    sleeve_cte_hoop_per_k: float,
+    sleeve_cte_radial_per_k: float,
+    assembly_temp_c: float = 20.0,
+    magnet_is_segmented: bool = True,
+    shaft_density_kg_m3: float | None = None,
+    shaft_youngs_modulus_pa: float | None = None,
+    shaft_poisson: float = 0.30,
+    shaft_cte_per_k: float | None = None,
+    shaft_hub_interference_m: float = 0.0,
+    g_mech_nominal_m: float | None = None,
+    stator_bore_sleeve_thickness_m: float = 0.0,
+    bearing_radial_clearance_m: float = 0.0,
+    shaft_bending_deflection_m: float = 0.0,
+    manufacturing_runout_m: float = 0.0,
+    min_running_clearance_m: float = 0.00025,
+    max_dynamic_closure_pct: float = 35.0,
+    n_elem: int = 80,
+) -> HubAxialGrowthAudit:
+    """Solve 1D axisymmetric BOEF cylindrical-shell hub radial growth ("belling") profile.
+
+    Calibrates the shell uniform ring stiffness and load directly from the 2D plane-stress
+    3-layer Lekhnitskii solution so unsupported ends reproduce the exact plane-stress growth,
+    while web contact band(s) are restrained by the axisymmetric shaft+web radial ring stiffness.
+    """
+    if not (0.0 < r_hub_in_m < r_hub_out_m < r_mag_out_m < r_sleeve_out_m):
+        raise ValueError("Radii must satisfy 0 < r_hub_in < r_hub_out < r_mag_out < r_sleeve_out.")
+    if stack_length_m <= 0.0 or web_thickness_m < 0.0 or n_elem < 8:
+        raise ValueError("stack_length_m > 0, web_thickness_m >= 0, and n_elem >= 8 required.")
+    if web_count < 1:
+        raise ValueError("web_count must be >= 1.")
+    if web_count >= 2:
+        pitch = web_axial_spacing_m / (web_count - 1)
+        if pitch <= web_thickness_m:
+            raise ValueError(
+                f"Adjacent web center pitch ({pitch:.5f} m for web_count={web_count}, "
+                f"span={web_axial_spacing_m:.5f} m) must exceed web_thickness_m "
+                f"({web_thickness_m:.5f} m)."
+            )
+
+    hub = _OrthotropicLayer(
+        r_in=r_hub_in_m,
+        r_out=r_hub_out_m,
+        rho=hub_density_kg_m3,
+        e_theta=hub_youngs_modulus_pa,
+        e_r=hub_youngs_modulus_pa,
+        nu_theta_r=hub_poisson,
+        alpha_theta=hub_cte_per_k,
+        alpha_r=hub_cte_per_k,
+    )
+    mag: _OrthotropicLayer | _SegmentedMagnetLayer = (
+        _SegmentedMagnetLayer(
+            r_in=r_hub_out_m,
+            r_out=r_mag_out_m,
+            rho=mag_density_kg_m3,
+            e_r=mag_youngs_modulus_pa,
+            alpha_r=mag_cte_per_k,
+        )
+        if magnet_is_segmented
+        else _OrthotropicLayer(
+            r_in=r_hub_out_m,
+            r_out=r_mag_out_m,
+            rho=mag_density_kg_m3,
+            e_theta=mag_youngs_modulus_pa,
+            e_r=mag_youngs_modulus_pa,
+            nu_theta_r=mag_poisson,
+            alpha_theta=mag_cte_per_k,
+            alpha_r=mag_cte_per_k,
+        )
+    )
+    slv = _OrthotropicLayer(
+        r_in=r_mag_out_m,
+        r_out=r_sleeve_out_m,
+        rho=sleeve_density_kg_m3,
+        e_theta=sleeve_e_hoop_pa,
+        e_r=sleeve_e_radial_pa,
+        nu_theta_r=sleeve_nu_theta_r,
+        alpha_theta=sleeve_cte_hoop_per_k,
+        alpha_r=sleeve_cte_radial_per_k,
+    )
+
+    sh_rho = shaft_density_kg_m3 if shaft_density_kg_m3 is not None else hub_density_kg_m3
+    sh_e = shaft_youngs_modulus_pa if shaft_youngs_modulus_pa is not None else hub_youngs_modulus_pa
+    sh_cte = shaft_cte_per_k if shaft_cte_per_k is not None else hub_cte_per_k
+    web_disc = _OrthotropicLayer(
+        r_in=r_shaft_out_m,
+        r_out=r_hub_in_m,
+        rho=hub_density_kg_m3,
+        e_theta=hub_youngs_modulus_pa * (1.0 - web_lighten_fraction),
+        e_r=hub_youngs_modulus_pa * (1.0 - web_lighten_fraction),
+        nu_theta_r=hub_poisson,
+        alpha_theta=hub_cte_per_k,
+        alpha_r=hub_cte_per_k,
+    )
+    shaft_layer = _OrthotropicLayer(
+        r_in=max(r_shaft_in_m, 1e-6),
+        r_out=r_shaft_out_m,
+        rho=sh_rho,
+        e_theta=sh_e,
+        e_r=sh_e,
+        nu_theta_r=shaft_poisson,
+        alpha_theta=sh_cte,
+        alpha_r=sh_cte,
+    )
+
+    h_h = r_hub_out_m - r_hub_in_m
+    d_shell = hub_youngs_modulus_pa * (h_h**3) / (12.0 * (1.0 - hub_poisson**2))
+    web_z_centers = _hub_web_z_centers(web_count, web_axial_spacing_m)
+
+    z_nodes = np.linspace(-0.5 * stack_length_m, 0.5 * stack_length_m, n_elem + 1)
+    n_dof = 2 * (n_elem + 1)
+    dz = stack_length_m / n_elem
+
+    # 2-point Gauss quadrature on Hermite shape functions for BOEF foundation terms
+    gp = (-1.0 / math.sqrt(3.0), 1.0 / math.sqrt(3.0))
+
+    def _hermite(xi: float, ell: float) -> np.ndarray:
+        s = 0.5 * (xi + 1.0)
+        return np.array(
+            [
+                1.0 - 3.0 * s**2 + 2.0 * s**3,
+                ell * (s - 2.0 * s**2 + s**3),
+                3.0 * s**2 - 2.0 * s**3,
+                ell * (-s**2 + s**3),
+            ],
+            dtype=float,
+        )
+
+    k_bend_e = (d_shell / dz**3) * np.array(
+        [
+            [12.0, 6.0 * dz, -12.0, 6.0 * dz],
+            [6.0 * dz, 4.0 * dz**2, -6.0 * dz, 2.0 * dz**2],
+            [-12.0, -6.0 * dz, 12.0, -6.0 * dz],
+            [6.0 * dz, 2.0 * dz**2, -6.0 * dz, 4.0 * dz**2],
+        ],
+        dtype=float,
+    )
+
+    corner_specs = (
+        ("cold_0", t_cold_c, 0.0),
+        ("cold_nmax", t_cold_c, n_max_rpm),
+        ("cold_overspeed", t_cold_c, n_overspeed_rpm),
+        ("hot_0", t_hot_c, 0.0),
+        ("hot_nmax", t_hot_c, n_max_rpm),
+        ("hot_overspeed", t_hot_c, n_overspeed_rpm),
+    )
+
+    corners_out: list[HubAxialGrowthCorner] = []
+    violations: list[str] = []
+
+    for cname, temp_c, rpm in corner_specs:
+        omega = rpm * 2.0 * math.pi / 60.0
+        dt = temp_c - assembly_temp_c
+
+        # 1. Exact 2D plane-stress free-ring (hub + magnet + sleeve) displacement & linearized stiffness
+        def _free_hub_p_res(u_ho: float) -> tuple[float, float, float, float]:
+            # Hub outer surface response for prescribed displacement u_ho with free inner bore
+            _, (sr_i1, sr_i2), _ = hub.basis_coeffs(r_hub_in_m)
+            _, sr_ip, _ = hub.particular_u_and_sigma_r(r_hub_in_m, omega, dt)
+            (u_o1, u_o2), (sr_o1, sr_o2), _ = hub.basis_coeffs(r_hub_out_m)
+            u_op, sr_op, _ = hub.particular_u_and_sigma_r(r_hub_out_m, omega, dt)
+            c1h, c2h = np.linalg.solve([[sr_i1, sr_i2], [u_o1, u_o2]], [-sr_ip, u_ho - u_op])
+            p_hub_out = -float(c1h * sr_o1 + c2h * sr_o2 + sr_op)
+            p_hm, p_slv, u_so = _solve_mag_sleeve_for_inner_u(
+                mag, slv, r_hub_out_m, r_mag_out_m, r_sleeve_out_m,
+                u_ho, radial_interference_m, omega, dt, dt,
+            )
+            return p_hm - p_hub_out, p_hm, p_slv, u_so
+
+        # Exact linear stiffness d(p_hub_out - p_hm)/du_ho via two probes
+        r0, _, _, _ = _free_hub_p_res(0.0)
+        du_probe = 1.0e-6
+        r1, _, _, _ = _free_hub_p_res(du_probe)
+        k_shell_total = (r1 - r0) / du_probe  # Pa/m (pressure per unit radial displacement)
+        u_free_2d = -r0 / k_shell_total  # exact 2D plane-stress equilibrium displacement
+
+        # 2. Exact 2-layer shaft+web axisymmetric radial ring stiffness (Pa/m at hub ID)
+        def _shaft_web_p_in(u_hi: float) -> float:
+            # Returns inward radial stress exerted BY web+shaft ON hub ID (positive pulls hub inward).
+            # When u_hi increases, web radial stress sigma_r(r_hub_in) becomes tensile (>0), pulling hub inward.
+            mat = np.zeros((4, 4), dtype=float)
+            rhs = np.zeros(4, dtype=float)
+            if r_shaft_in_m <= 1e-6:
+                mat[0, 0:2] = [0.0, 1.0]
+                rhs[0] = 0.0
+            else:
+                _, (sr_i1, sr_i2), _ = shaft_layer.basis_coeffs(r_shaft_in_m)
+                _, sr_ip, _ = shaft_layer.particular_u_and_sigma_r(r_shaft_in_m, omega, dt)
+                mat[0, 0:2] = [sr_i1, sr_i2]
+                rhs[0] = -sr_ip
+            (u_si1, u_si2), (sr_si1, sr_si2), _ = shaft_layer.basis_coeffs(r_shaft_out_m)
+            u_sip, sr_sip, _ = shaft_layer.particular_u_and_sigma_r(r_shaft_out_m, omega, dt)
+            (u_wi1, u_wi2), (sr_wi1, sr_wi2), _ = web_disc.basis_coeffs(r_shaft_out_m)
+            u_wip, sr_wip, _ = web_disc.particular_u_and_sigma_r(r_shaft_out_m, omega, dt)
+            mat[1, 0:4] = [-u_si1, -u_si2, u_wi1, u_wi2]
+            rhs[1] = shaft_hub_interference_m + u_sip - u_wip
+            mat[2, 0:4] = [sr_si1, sr_si2, -sr_wi1, -sr_wi2]
+            rhs[2] = sr_wip - sr_sip
+            (u_wo1, u_wo2), (sr_wo1, sr_wo2), _ = web_disc.basis_coeffs(r_hub_in_m)
+            u_wop, sr_wop, _ = web_disc.particular_u_and_sigma_r(r_hub_in_m, omega, dt)
+            mat[3, 2:4] = [u_wo1, u_wo2]
+            rhs[3] = u_hi - u_wop
+            c = np.linalg.solve(mat, rhs)
+            return float(c[2] * sr_wo1 + c[3] * sr_wo2 + sr_wop)
+
+        if web_thickness_m > 0.0:
+            pw0 = _shaft_web_p_in(0.0)
+            pw1 = _shaft_web_p_in(du_probe)
+            k_web_axi = (pw1 - pw0) / du_probe  # Pa/m
+            u_web_free = -pw0 / k_web_axi
+            # Scale pressure from r_hub_in to r_hub_out reference for force equilibrium
+            area_scale = r_hub_in_m / r_hub_out_m
+            k_web_axi_eff = max(0.0, k_web_axi * area_scale)
+        else:
+            k_web_axi_eff = 0.0
+            u_web_free = u_free_2d
+
+        # 3. Assemble 1D BOEF shell FE system (force per unit circumference / r_hub_out)
+        k_glob = np.zeros((n_dof, n_dof), dtype=float)
+        f_glob = np.zeros(n_dof, dtype=float)
+
+        for e_idx in range(n_elem):
+            z0 = float(z_nodes[e_idx])
+            z1 = float(z_nodes[e_idx + 1])
+            z_mid = 0.5 * (z0 + z1)
+            in_web = (
+                web_thickness_m > 0.0
+                and any(abs(z_mid - zc) <= 0.5 * web_thickness_m + 1e-12 for zc in web_z_centers)
+            )
+            k_f = k_shell_total + (k_web_axi_eff if in_web else 0.0)
+            q_f = k_shell_total * u_free_2d + (k_web_axi_eff * u_web_free if in_web else 0.0)
+            k_e = k_bend_e.copy()
+            f_e = np.zeros(4, dtype=float)
+            for xi in gp:
+                n_shp = _hermite(xi, dz)
+                w_j = 0.5 * dz
+                k_e += (w_j * k_f) * np.outer(n_shp, n_shp)
+                f_e += (w_j * q_f) * n_shp
+            dofs = [2 * e_idx, 2 * e_idx + 1, 2 * e_idx + 2, 2 * e_idx + 3]
+            for a in range(4):
+                f_glob[dofs[a]] += f_e[a]
+                for b in range(4):
+                    k_glob[dofs[a], dofs[b]] += k_e[a, b]
+
+        sol = np.linalg.solve(k_glob, f_glob)
+        u_arr = sol[0::2]
+        th_arr = sol[1::2]
+
+        # Compute max axial bending stress from element curvature u''(z)
+        max_curv = 0.0
+        for e_idx in range(n_elem):
+            u0, t0, u1, t1 = u_arr[e_idx], th_arr[e_idx], u_arr[e_idx + 1], th_arr[e_idx + 1]
+            # Curvature at s=0 and s=1 of cubic Hermite
+            c0 = (-6.0 * u0 - 4.0 * dz * t0 + 6.0 * u1 - 2.0 * dz * t1) / (dz**2)
+            c1 = (6.0 * u0 + 2.0 * dz * t0 - 6.0 * u1 + 4.0 * dz * t1) / (dz**2)
+            max_curv = max(max_curv, abs(c0), abs(c1))
+        sigma_bend_max = 6.0 * d_shell * max_curv / (h_h**2)
+
+        idx_web = int(np.argmin(np.abs(z_nodes - web_z_centers[0])))
+        u_web_val = float(u_arr[idx_web])
+        u_end_val = max(float(u_arr[0]), float(u_arr[-1]))
+        belling = u_end_val - u_web_val
+
+        p_hm_w, p_slv_w, u_so_w = _solve_mag_sleeve_for_inner_u(
+            mag, slv, r_hub_out_m, r_mag_out_m, r_sleeve_out_m,
+            u_web_val, radial_interference_m, omega, dt, dt,
+        )
+        p_hm_e, p_slv_e, u_so_e = _solve_mag_sleeve_for_inner_u(
+            mag, slv, r_hub_out_m, r_mag_out_m, r_sleeve_out_m,
+            u_end_val, radial_interference_m, omega, dt, dt,
+        )
+
+        g_end_min: float | None = None
+        end_closure_pct: float | None = None
+        if g_mech_nominal_m is not None:
+            gap_aud = evaluate_dynamic_airgap_budget(
+                g_mech_nominal_m=g_mech_nominal_m,
+                stator_bore_sleeve_thickness_m=stator_bore_sleeve_thickness_m,
+                rotor_sleeve_thickness_m=r_sleeve_out_m - r_mag_out_m,
+                rotor_radial_growth_m=max(0.0, u_so_e),
+                bearing_radial_clearance_m=bearing_radial_clearance_m,
+                shaft_bending_deflection_m=shaft_bending_deflection_m,
+                manufacturing_runout_m=manufacturing_runout_m,
+                min_running_clearance_m=min_running_clearance_m,
+            )
+            g_end_min = gap_aud.g_running_min_m
+            end_closure_pct = gap_aud.dynamic_closure_pct_of_net_gap
+            if g_end_min < min_running_clearance_m:
+                violations.append(
+                    f"{cname}: end running gap {g_end_min*1e3:.3f} mm < {min_running_clearance_m*1e3:.3f} mm."
+                )
+            if end_closure_pct > max_dynamic_closure_pct:
+                violations.append(
+                    f"{cname}: end dynamic closure {end_closure_pct:.1f}% > {max_dynamic_closure_pct:.1f}%."
+                )
+
+        if p_hm_w <= 0.0 or p_hm_e <= 0.0:
+            violations.append(
+                f"{cname}: hub-magnet contact lost (web={p_hm_w/1e6:.2f} MPa, end={p_hm_e/1e6:.2f} MPa)."
+            )
+        if p_slv_w <= 0.0 or p_slv_e <= 0.0:
+            violations.append(
+                f"{cname}: sleeve contact lost (web={p_slv_w/1e6:.2f} MPa, end={p_slv_e/1e6:.2f} MPa)."
+            )
+
+        corners_out.append(
+            HubAxialGrowthCorner(
+                corner_name=cname,
+                temp_c=temp_c,
+                speed_rpm=rpm,
+                z_m=tuple(float(v) for v in z_nodes),
+                u_hub_m=tuple(float(v) for v in u_arr),
+                u_hub_web_m=u_web_val,
+                u_hub_end_m=u_end_val,
+                belling_delta_m=belling,
+                u_sleeve_out_web_m=u_so_w,
+                u_sleeve_out_end_m=u_so_e,
+                p_hub_magnet_web_pa=p_hm_w,
+                p_hub_magnet_end_pa=p_hm_e,
+                p_sleeve_contact_web_pa=p_slv_w,
+                p_sleeve_contact_end_pa=p_slv_e,
+                hub_axial_bend_stress_max_pa=sigma_bend_max,
+                g_running_end_min_m=g_end_min,
+                end_dynamic_closure_pct=end_closure_pct,
+            )
+        )
+
+    g_vals = [c.g_running_end_min_m for c in corners_out if c.g_running_end_min_m is not None]
+    cl_vals = [c.end_dynamic_closure_pct for c in corners_out if c.end_dynamic_closure_pct is not None]
+
+    return HubAxialGrowthAudit(
+        corners=tuple(corners_out),
+        max_belling_delta_m=max(c.belling_delta_m for c in corners_out),
+        max_u_sleeve_out_end_m=max(c.u_sleeve_out_end_m for c in corners_out),
+        min_p_hub_magnet_web_pa=min(c.p_hub_magnet_web_pa for c in corners_out),
+        min_p_sleeve_contact_pa=min(min(c.p_sleeve_contact_web_pa, c.p_sleeve_contact_end_pa) for c in corners_out),
+        max_hub_axial_bend_stress_pa=max(c.hub_axial_bend_stress_max_pa for c in corners_out),
+        min_g_running_end_m=min(g_vals) if g_vals else None,
+        max_dynamic_closure_pct=max(cl_vals) if cl_vals else None,
+        violations=tuple(violations),
+        passed=len(violations) == 0,
+    )
+
+
+def evaluate_shrink_fit_combined_load(
+    r_inner_id_m: float,
+    r_interface_m: float,
+    r_outer_od_m: float,
+    fit_length_m: float,
+    radial_interference_m: float,
+    t_cold_c: float,
+    t_hot_c: float,
+    inner_density_kg_m3: float,
+    inner_e_pa: float,
+    inner_poisson: float,
+    inner_cte_per_k: float,
+    inner_yield_pa: float,
+    outer_density_kg_m3: float,
+    outer_e_pa: float,
+    outer_poisson: float,
+    outer_cte_per_k: float,
+    outer_yield_pa: float,
+    t_sc_pk_nm: float,
+    *,
+    m_bend_nm: float = 0.0,
+    f_radial_n: float = 0.0,
+    n_overspeed_rpm: float = 0.0,
+    assembly_temp_c: float = 20.0,
+    mu_friction: float = 0.15,
+    safety_factor_min: float = 1.25,
+    edge_concentration_factor: float | None = None,
+    dissimilar_materials: bool = False,
+    max_assembly_temp_c: float | None = None,
+) -> ShrinkFitCombinedAudit:
+    """Evaluate shrink-fit under combined torque, couple bending moment, edge peaks & fretting."""
+    axi = evaluate_shrink_fits(
+        r_inner_id_m=r_inner_id_m,
+        r_interface_m=r_interface_m,
+        r_outer_od_m=r_outer_od_m,
+        fit_length_m=fit_length_m,
+        radial_interference_m=radial_interference_m,
+        t_cold_c=t_cold_c,
+        t_hot_c=t_hot_c,
+        inner_density_kg_m3=inner_density_kg_m3,
+        inner_e_pa=inner_e_pa,
+        inner_poisson=inner_poisson,
+        inner_cte_per_k=inner_cte_per_k,
+        inner_yield_pa=inner_yield_pa,
+        outer_density_kg_m3=outer_density_kg_m3,
+        outer_e_pa=outer_e_pa,
+        outer_poisson=outer_poisson,
+        outer_cte_per_k=outer_cte_per_k,
+        outer_yield_pa=outer_yield_pa,
+        t_sc_pk_nm=t_sc_pk_nm,
+        n_overspeed_rpm=n_overspeed_rpm,
+        assembly_temp_c=assembly_temp_c,
+        mu_friction=mu_friction,
+        safety_factor_min=safety_factor_min,
+        max_assembly_temp_c=max_assembly_temp_c,
+    )
+
+    assumptions: list[AssumedProperty] = []
+    if edge_concentration_factor is None:
+        k_edge, a_ke = assumed_constant("shrink_fit_edge_concentration_factor")
+        assumptions.append(a_ke)
+    else:
+        k_edge = float(edge_concentration_factor)
+    if k_edge < 1.0:
+        raise ValueError("edge_concentration_factor must be >= 1.0.")
+
+    p_min_axi = min(axi.p_contact_cold_pa, axi.p_contact_hot_pa)
+    p_max_axi = max(axi.p_contact_cold_pa, axi.p_contact_hot_pa)
+    delta_p_bend = 6.0 * abs(m_bend_nm) / (math.pi * r_interface_m * (fit_length_m**2))
+    p_edge_max = k_edge * p_max_axi + delta_p_bend
+    p_edge_min = p_min_axi - delta_p_bend
+    edge_gapping = p_edge_min <= 0.0
+
+    tau_t = abs(t_sc_pk_nm) / (2.0 * math.pi * (r_interface_m**2) * fit_length_m)
+    tau_v = abs(f_radial_n) / (math.pi * r_interface_m * fit_length_m)
+    tau_comb = math.hypot(tau_t, tau_v)
+    mu_p_min = mu_friction * max(0.0, p_min_axi)
+    slip_sf = mu_p_min / tau_comb if tau_comb > 0.0 else float("inf")
+    slip_ratio = tau_comb / max(mu_friction * max(p_edge_min, 1e-6), 1e-6) if p_edge_min > 0.0 else float("inf")
+
+    fretting_notes: list[str] = []
+    l_over_d = fit_length_m / (2.0 * r_interface_m)
+    if edge_gapping:
+        fretting_notes.append(
+            f"Edge gapping predicted (p_edge_min={p_edge_min/1e6:.2f} MPa <= 0) under couple bending "
+            f"{abs(m_bend_nm):.1f} N*m; cyclic micro-slip and fretting expected."
+        )
+    elif abs(m_bend_nm) > 0.0 and slip_ratio > 0.5:
+        fretting_notes.append(
+            f"Edge micro-slip utilization {slip_ratio:.2f} > 0.50 at minimum-pressure seat edge."
+        )
+    if l_over_d < 0.75 and abs(m_bend_nm) > 0.0 and p_edge_min < 0.30 * max(p_min_axi, 1.0):
+        fretting_notes.append(
+            f"Short seat (L/D={l_over_d:.2f} < 0.75) loses >70% edge contact pressure under bending."
+        )
+    if dissimilar_materials and (edge_gapping or abs(m_bend_nm) > 0.0):
+        fretting_notes.append(
+            "Dissimilar material pair (e.g. Ti/steel) accelerates fretting wear and oxide debris under cyclic micro-slip."
+        )
+    fretting_risk = edge_gapping or (abs(m_bend_nm) > 0.0 and slip_ratio > 0.5) or (
+        l_over_d < 0.75 and abs(m_bend_nm) > 0.0 and p_edge_min < 0.30 * max(p_min_axi, 1.0)
+    )
+
+    violations = list(axi.violations)
+    if slip_sf < safety_factor_min:
+        violations.append(
+            f"Combined shrink-fit slip SF {slip_sf:.2f} < minimum {safety_factor_min:.2f}."
+        )
+    if edge_gapping:
+        violations.append(
+            f"Shrink-fit edge lift-off under bending (p_edge_min={p_edge_min/1e6:.2f} MPa <= 0)."
+        )
+
+    return ShrinkFitCombinedAudit(
+        axisymmetric_audit=axi,
+        p_edge_max_pa=p_edge_max,
+        p_edge_min_pa=p_edge_min,
+        delta_p_bend_edge_pa=delta_p_bend,
+        tau_torsion_pa=tau_t,
+        tau_radial_shear_pa=tau_v,
+        slip_torque_min_nm=axi.slip_torque_min_nm,
+        slip_sf_combined=slip_sf,
+        edge_gapping=edge_gapping,
+        edge_slip_ratio=slip_ratio,
+        fretting_risk_flagged=fretting_risk,
+        fretting_notes=tuple(fretting_notes),
+        assumptions=tuple(assumptions),
+        violations=tuple(violations),
+        passed=len(violations) == 0,
     )

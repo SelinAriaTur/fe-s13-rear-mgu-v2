@@ -19,7 +19,7 @@
 
 ## Project Purpose
 
-This repository is an open-source demonstration of an end-to-end **AI-assisted, physics-grounded electric machine design workflow** — built from [`EM-Design-Workflow`](https://github.com/SelinAriaTur/EM-Design-Workflow) (`library_lock.json` scaffold SHA `8d426daf214bcbe5469db770ab807382c46dfbd9`; `config/design_requirements.json` preserves its original Stage 3 frozen `library_provenance` SHA `4716233ffe2e5a12589a76589e8c1ea45ed35dd3`).
+This repository is an open-source demonstration of an end-to-end **AI-assisted, physics-grounded electric machine design workflow** — built from [`EM-Design-Workflow`](https://github.com/SelinAriaTur/EM-Design-Workflow) (`library_lock.json` scaffold SHA `fcf401fc7407aa880994e406ae89b2126fbd596f`; `config/design_requirements.json` preserves its original Stage 3 frozen `library_provenance` SHA `4716233ffe2e5a12589a76589e8c1ea45ed35dd3`).
 
 Rather than targeting manufacturing release, the goal is to showcase how an AI-assisted engineering process can carry a Formula E Gen4-class rear MGU concept deterministically from **raw regulatory bounds → locked material provenance → analytical sizing → coupled 11-node LPTN thermal screening → nonlinear 2D GetDP FEA & flux-map LUT → dynamic short-circuit ODEs → 3D multiphysics checks → clash-free 10-part STEP/DXF CAD & tolerance-propagated BOM**, while enforcing automated `pytest` invariants and honest, AI-agent-run (fresh-context) decision-gate audits that surface shortcomings instead of hiding them.
 
@@ -28,12 +28,12 @@ Rather than targeting manufacturing release, the goal is to showcase how an AI-a
 | Domain | Specification / Verified Metric |
 | :--- | :--- |
 | **Topology** | `radial_inner_rotor`, `spm_halbach` (`2`-seg/pole), distributed double-layer, `p = 4` (`8`-pole), `Q_s = 48`, asymmetric `6`-phase (`30°` shift, `star_isolated`, `a = 2`), `k_w1 = 1.000`, `N_s = 20` turns/phase |
-| **Active & Structural Materials** | `VACOFLUX 48` (`0.10 mm`, `k_st = 0.93`), `RECOMA 35E` (`Sm2Co17`, `L_seg = 2.0 mm`), `Ti-6Al-4V` hub + solid `25 mm` hub web (`48 mm` shaft fit, `dr = 45 µm`, `p_cold/hot = 48.0 / 60.2 MPa`, `T_slip = 651 N·m`, `SF = 1.43 >= 1.25`), `17-4PH H925` stepped hollow shaft (`48 mm` center / `35 mm` journals), `IM7/T1000G + CYCOM 5250-4 BMI` CFRP sleeve (`3.0 mm`), `Al 7075-T6` housing, `Castrol ON DC 15` direct in-slot oil |
+| **Active & Structural Materials** | `VACOFLUX 48` (`0.10 mm`, `k_st = 0.93`), `RECOMA 35E` (`Sm2Co17`, `L_seg = 2.0 mm`), `Ti-6Al-4V` hub + `2×12.5 mm` solid end webs (`z = ±68.75 mm`, `48 mm` shaft fit, `dr = 55 µm`, `p_cold/hot = 62.5 / 83.9 MPa`, `SF_comb = 1.86` total / `1.49` uneven `>= 1.25`), `17-4PH H925` stepped hollow shaft (`48 mm` center / `35 mm` journals), `IM7/T1000G + CYCOM 5250-4 BMI` CFRP sleeve (`3.0 mm`), `Al 7075-T6` housing, `Castrol ON DC 15` direct in-slot oil |
 | **Envelope** | `OD = 206.0 mm` (`<= 215.0 mm`), `L_tot = 275.0 mm` housing/endbell envelope (`315.0 mm` overall incl. stepped shaft journals; both `<= 320.0 mm`), `L_stk = 150.0 mm`, `g_mech = 1.25 mm` iron-to-sleeve (`0.85 mm` net clear gap with `0.40 mm` bore sleeve → **`REG-33: FAIL`**) |
 | **3D CAD Mass Rollup** | 10-part clash-free CAD (`0` clashes / `45` pairs, `0.00%` overhead estimate): Active+Insul nom **`23.94 kg`** (RSS `23.58–24.42 kg`, WC max `24.98 kg`), Dry RSS **`32.48 kg`** (`±1.51% <= ±3.0%` FIA Art. 3.3), Copper parity `6.492 kg` (`0.00%` diff vs EM model), peak specific power `14.62 kW/kg` active / `10.78 kW/kg` dry |
 | **Electromagnetics & Efficiency** | `T_rated = 230.3 N·m` (`180 kW @ 7,500 rpm`), `T_peak = 449.1 N·m` (`352.7 kW` unthrottled shaft), torque ripple `0.51% pk-pk`, peak `η_mot = 98.11%`, 6-pt mission `820 V` `η_mot = 97.39%` (`η_sys = 96.80%`), authoritative `P_mag,3D = 461.64 W` GetDP / `464.03 W` Helmholtz (`0.52%` diff) |
 | **Thermal Closure** | 11-node LPTN steady `T_w = 96.2 °C`, `T_mag = 145.8 °C <= 200 °C`, `T_sl = 144.8 °C <= 204 °C`, `10 s` peak `T_w = 139.0 °C`, `3 s` stall `T_w = 151.3 °C`; 3D FEA `T_w,max = 95.8 °C` under *shared* LPTN convective BCs (checks 3D conduction/gradients, not independent CFD confirmation) |
-| **Mechanics, 3D Modal & Rotordynamics** | CFRP sleeve hoop `SF = 1.61 >= 1.50`, `p_slv >= 28.8 MPa`, `p_hub_mag >= 5.66 MPa`; shaft SC torsion `SF = 17.56` (`48 mm` center span) / `~6.0` scaled to stepped `35 mm` journals (`>= 1.25`); `P2 TET10` stator yoke+housing `r=2` ovaling `907.4 Hz` (`0.62%` 2-level mesh convergence); 3D gyroscopic `N_cr1,BW = 43,613 rpm` (uniform `48 mm`) / `~42,600 rpm` (stepped `35 mm`; both `> 1.6× N_ov`) |
+| **Mechanics, 3D Modal & Rotordynamics** | CFRP sleeve hoop `SF = 1.61 >= 1.50`, `p_slv >= 28.8 MPa`, `p_hub_mag >= 5.66 MPa`; shaft SC torsion `SF = 17.56` (`48 mm` center span) / `~6.0` scaled to stepped `35 mm` journals (`>= 1.25`); `P2 TET10` stator yoke+housing `r=2` ovaling `907.4 Hz` (`0.62%` 2-level mesh convergence); coupled stepped-shaft + `2×12.5 mm` end-web `N_cr1,BW = 59,383 rpm` (`2.25× N_ov`), tilting `N_cr,tilt,BW = 90,980 rpm` (`3.45× N_ov`), belling `0.023 mm`, 2-plane balance valid (`True`) |
 | **Gate 7 Status & Compliance** | Automated checklist `7 / 10 PASS \| 3 FAIL \| 0 PENDING` (**`HOLD_OPEN_ISSUES`**); `36` Stage 1 clauses: `22 PASS \| 1 FAIL (REG-33) \| 2 WAIVER_REQ (REG-09, REG-17) \| 0 WAIVER_ACCEPTED \| 11 NOT_VERIFIED` — see [docs/gate7_audit.md](docs/gate7_audit.md) |
 
 ## Visual Highlights (Cross-Sections, FEA & 3D Multiphysics)
@@ -46,7 +46,7 @@ Rather than targeting manufacturing release, the goal is to showcase how an AI-a
     </td>
     <td align="center" width="50%">
       <img src="docs/deliverables/cad/png/motor_axial_section_2d.png" alt="2D Axial R-Z Cutaway" width="100%" /><br />
-      <sub><em>2D Axial (R–Z) Section — Solid 25 mm Hub Web &amp; Stepped 35 mm Journals</em></sub>
+      <sub><em>2D Axial (R–Z) Section — 2×12.5 mm End Webs &amp; Stepped 35 mm Journals</em></sub>
     </td>
   </tr>
   <tr>
@@ -79,12 +79,12 @@ These items are intentionally kept visible rather than masked or tuned away:
 
 | ID / Area | Status | Observed vs. Target | Notes for Iteration 2 / Production |
 | :--- | :---: | :--- | :--- |
-| **`REG-33` Net Clear Airgap** | `FAIL` | `0.85 mm` net fluid gap vs. `1.00 mm` floor (`55.8%` dynamic closure on net gap `> 35%` guideline; `g_running_min = 0.376 mm >= 0.25 mm`) | `0.40 mm` bore sleeve sits inside the `1.25 mm` iron-to-sleeve gap; widen `D_g` (`122.30 mm`) or reduce `D_ro` (`119.20 mm`) |
+| **`REG-33` Net Clear Airgap** | `FAIL` | `0.85 mm` net fluid gap vs. `1.00 mm` floor (`63.8%` dynamic closure on net gap `> 35%` guideline; `2×12.5 mm` end webs) | `0.40 mm` bore sleeve sits inside the `1.25 mm` iron-to-sleeve gap; frozen `0.85 mm` retained |
 | **`CASE-04` Corner Demag** | `PASS` *(confirmed on recoil)* | Localized pole-corner `H_k = -12.31%` (`H_D5 = -1.7%`), bulk nonlinear recoil drop **`0.0385% <= 0.5%`** (`PASS (recoil)`) | Confirmed by project owner `2026-12-26` for case-study evaluation (`negative_hk_margin_confirmed = True`); add `0.3–0.5 mm` pole-corner chamfers before tooling |
 | **`REG-09` Rated Power Factor** | `WAIVER_REQ` | `PF_rated = 0.848` @ `180 kW / 7,500 rpm` vs. `0.88` engineering assumption (`-0.032`) | Open waiver request (`WAIVER_ACCEPTED = 0`); assumption-level target, not a statutory FIA cap |
 | **`REG-17` Sustained ASC Current** | `WAIVER_REQ` | Hot `I_ch = 305.5 A_rms` (cold ODE `319.0 A_rms`) vs. `230.0 A_rms` cont. rating | Open waiver request (`WAIVER_ACCEPTED = 0`); `CAS380M17HM3` thermal SOA passes (`T_vj = 121.6 / 135.2 °C <= 175 °C` typ `R_ds,on`); enforce `R_th,cf <= 0.03 K/W` |
 | **3D Thermal FEA HTC Basis** | Disclosed | 3D FEA `T_w,max = 95.8 °C` vs. LPTN `96.2 °C` | Both models **share the same LPTN convective HTCs**, so agreement checks 3D conduction/gradients — not independent CFD validation of the HTCs (`OpenFOAM` external) |
-| **Active + Insulation WC Mass (`REC-02`)** | Watch | Nominal `23.94 kg <= 24.0 kg`, RSS max `24.42 kg`, WC max `24.98 kg` | Solid `25 mm` hub web preserves shrink-fit margin (`651 N·m`); dry RSS band is `±1.51% <= ±3.0%` (FIA Art. 3.3) |
+| **Active + Insulation WC Mass (`REC-02`)** | Watch | Nominal `23.94 kg <= 24.0 kg`, RSS max `24.42 kg`, WC max `24.98 kg` | `2×12.5 mm` solid end webs (`55 µm` fit, `SF = 1.86` total / `1.49` uneven); dry RSS band is `±1.51% <= ±3.0%` (FIA Art. 3.3) |
 | **System / Vehicle Clauses (`11`)** | `NOT_VERIFIED` | `REG-10`–`14`, `22`, `24`–`26`, `34`, `36` | Out-of-scope vehicle/HV test dossiers, costed BOM pricing, TL 112 SKUs, MCU `350 kW` DC limiter spec, UN 38.3 certs |
 | **Material Curve & Snapshot Gaps** | Open | `7` `[Case Study Assumption]` supplier datasets + superseded Stage 7.1 MD | `VACOFLUX 48` CSV ends at `1,000 Hz`, `RECOMA 35E` CSV starts at `20 °C`; `docs/tolerance_sensitivity.md` Sec. 1–2 marked superseded (`8.21 W` pre-remediation) |
 

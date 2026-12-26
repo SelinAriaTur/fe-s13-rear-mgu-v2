@@ -885,7 +885,7 @@ def test_build_shaft_hub_shrink_fit_kwargs_uses_actual_shaft_od() -> None:
         shaft_outer_diameter_m=0.048,
         rotor_shaft_interface_type="hub_web",
         hub_web_axial_thickness_m=0.025,
-        hub_web_lighten_fraction=0.25,
+        hub_web_lighten_fraction=0.20,
     )
     kw = build_shaft_hub_shrink_fit_kwargs(
         cfg, geom, radial_interference_m=45e-6, t_sc_pk_nm=456.3

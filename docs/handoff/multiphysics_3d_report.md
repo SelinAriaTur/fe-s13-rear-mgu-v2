@@ -1,6 +1,6 @@
 # 3D Multiphysics Verification Report — `FE_S13_Rear_MGU_v2`
 
-**Runtime:** `2.0 s` | **Tools:** `Gmsh 5.0` + `GetDP 4.0` + `SciPy` (local open-source; **OpenFOAM spray CHT CFD not installed locally**)
+**Runtime:** `2.8 s` | **Tools:** `Gmsh 5.0` + `GetDP 4.0` + `SciPy` (local open-source; **OpenFOAM spray CHT CFD not installed locally**)
 
 ## 1. 3D Magnet Eddy-Current Reaction-Shielding Audit (`is_reaction_limited = True`)
 - Magnet slice: `w_m = 19.73 mm`, `h_m = 13.00 mm`, `L_seg = 2.00 mm` (`1866` nodes)
@@ -33,8 +33,9 @@
 - **BC/Geometry Comparison:** Stage 6 2D thick-ring model (r=2: 997 Hz, r=3: 2,729 Hz, r=4: 5,012 Hz, r=0: 5,680 Hz) is a free-free bare stator yoke in plane stress. The 3D P2 TET10 model adds the 10 mm shrink-fitted Al 7075-T6 housing ring (r_in=84.571 mm, r_so=93.0 mm, r_ho=103.0 mm, L=150 mm) and folded teeth+copper mass, yielding r=2 ovaling at 907.4 Hz (vs 892.4 Hz analytical compound thin-ring) plus axial-twist/conical doublets (e.g. 1279.9 Hz) absent in 2D. Quadratic TET10 elements eliminate linear-TET4 shear locking (2-level shift 0.62% <= 5.0%).
 
 ## 5. 3D Gyroscopic Campbell Rotordynamics & Bearing `ΔCTE`
-- 1st Backward Whirl `N_cr1,BW`: **`43613 rpm`** (`1.65× N_ov`)
-- 1st Forward Whirl `N_cr1,FW`: **`45233 rpm`** (`1.71× N_ov`)
+- Hub-web coupling: `2x12.5mm end webs, spacing=137.5mm, dr=55um` (`K_r = 28.727 GN/m`, `K_θ = 140.01 MN·m/rad`)
+- 1st Translational BW / FW: **`59383` / `59423 rpm`** (`2.25×` / `2.25× N_ov`)
+- 1st Tilting (Conical) BW / FW: **`90980` / `176649 rpm`** (`3.45× N_ov`)
 - `>= 1.30× N_overspeed` (`34,320 rpm`): **`PASS`**
 - Bearing axial thermal fit (`ΔCTE`): **`PASS`** (`ΔL = 0.069 mm`, `S_0 = 7.61`)
 

@@ -11,6 +11,93 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.config_loader import DesignRequirements
 
 
+HUB_WEB_LIGHTEN_HOLES: int = 6
+HUB_WEB_MIN_WALL_M: float = 0.0015
+HUB_WEB_MIN_HOLE_RADIUS_M: float = 0.00025
+
+
+def compute_hub_web_max_lighten_fraction(
+    shaft_outer_diameter_m: float,
+    rotor_inner_diameter_m: float,
+    *,
+    n_holes: int = HUB_WEB_LIGHTEN_HOLES,
+    min_wall_m: float = HUB_WEB_MIN_WALL_M,
+    min_hole_radius_m: float = HUB_WEB_MIN_HOLE_RADIUS_M,
+) -> tuple[float, float]:
+    """Return ``(max_achievable_fraction, max_hole_radius_m)`` for an annular hub web.
+
+    Enforces both radial rim clearance and circumferential spoke ligament clearance
+    between adjacent circular lightening holes.
+    """
+    if n_holes < 1:
+        raise ValueError(f"n_holes must be >= 1, got {n_holes}.")
+    r_in = 0.5 * shaft_outer_diameter_m
+    r_out = 0.5 * rotor_inner_diameter_m
+    if r_out <= r_in:
+        return 0.0, 0.0
+    r_mid = 0.5 * (r_in + r_out)
+    r_radial_max = 0.5 * (r_out - r_in) - min_wall_m
+    r_circ_max = (
+        r_mid * math.sin(math.pi / n_holes) - 0.5 * min_wall_m
+        if n_holes > 1
+        else r_radial_max
+    )
+    r_hole_max = min(r_radial_max, r_circ_max)
+    if r_hole_max < min_hole_radius_m:
+        return 0.0, 0.0
+    annulus_area = math.pi * (r_out**2 - r_in**2)
+    max_area = n_holes * math.pi * (r_hole_max**2)
+    return min(max_area / annulus_area, 1.0), r_hole_max
+
+
+def resolve_hub_web_lighten_geometry(
+    shaft_outer_diameter_m: float,
+    rotor_inner_diameter_m: float,
+    requested_fraction: float,
+    *,
+    n_holes: int = HUB_WEB_LIGHTEN_HOLES,
+    min_wall_m: float = HUB_WEB_MIN_WALL_M,
+    min_hole_radius_m: float = HUB_WEB_MIN_HOLE_RADIUS_M,
+) -> tuple[float, float, int]:
+    """Validate and resolve ``(achieved_fraction, hole_radius_m, n_holes)`` for hub web holes.
+
+    Raises ``ValueError`` when the requested fraction cannot be realized with ``n_holes``
+    circular holes respecting ``min_wall_m`` and ``min_hole_radius_m``.
+    """
+    if not (0.0 <= requested_fraction < 1.0):
+        raise ValueError(
+            f"hub_web_lighten_fraction must be in [0.0, 1.0), got {requested_fraction}."
+        )
+    if requested_fraction == 0.0:
+        return 0.0, 0.0, n_holes
+    max_frac, r_hole_max = compute_hub_web_max_lighten_fraction(
+        shaft_outer_diameter_m,
+        rotor_inner_diameter_m,
+        n_holes=n_holes,
+        min_wall_m=min_wall_m,
+        min_hole_radius_m=min_hole_radius_m,
+    )
+    if requested_fraction > max_frac + 1e-9:
+        raise ValueError(
+            f"Requested hub_web_lighten_fraction={requested_fraction:.4f} exceeds the maximum "
+            f"achievable fraction {max_frac:.4f} ({n_holes} holes, "
+            f"shaft_od={shaft_outer_diameter_m*1e3:.2f} mm, rotor_id={rotor_inner_diameter_m*1e3:.2f} mm, "
+            f"min_wall={min_wall_m*1e3:.2f} mm, max_hole_radius={r_hole_max*1e3:.2f} mm)."
+        )
+    r_in = 0.5 * shaft_outer_diameter_m
+    r_out = 0.5 * rotor_inner_diameter_m
+    annulus_area = math.pi * (r_out**2 - r_in**2)
+    r_hole = math.sqrt((annulus_area * requested_fraction) / (n_holes * math.pi))
+    if r_hole < min_hole_radius_m:
+        min_frac = (n_holes * math.pi * (min_hole_radius_m**2)) / annulus_area
+        raise ValueError(
+            f"Requested hub_web_lighten_fraction={requested_fraction:.6f} yields hole radius "
+            f"{r_hole*1e3:.3f} mm < minimum {min_hole_radius_m*1e3:.3f} mm "
+            f"(minimum positive fraction={min_frac:.4f}, or set 0.0)."
+        )
+    return requested_fraction, r_hole, n_holes
+
+
 class StrictCadModel(BaseModel):
     """Base model forbidding undeclared fields."""
 
@@ -87,6 +174,8 @@ class RadialMotorCadGeometry(StrictCadModel):
     rotor_shaft_interface_type: Literal["direct_shrink_fit", "hub_web"] = "direct_shrink_fit"
     hub_web_axial_thickness_m: Optional[float] = Field(default=None, gt=0.0)
     hub_web_lighten_fraction: float = Field(default=0.0, ge=0.0, lt=0.85)
+    hub_web_count: int = Field(default=1, ge=1)
+    hub_web_axial_spacing_m: Optional[float] = Field(default=None, gt=0.0)
     bearing_journal_diameter_m: Optional[float] = Field(default=None, gt=0.0)
     bearing_span_m: Optional[float] = Field(default=None, gt=0.0)
     keyway_width_m: float = Field(default=0.0, ge=0.0)
@@ -131,6 +220,24 @@ class RadialMotorCadGeometry(StrictCadModel):
             self.flux_direction == "radial_inner_rotor"
             and self.rotor_inner_diameter_m > self.shaft_outer_diameter_m + 1e-4
         )
+
+    @property
+    def hub_web_z_centers_m(self) -> tuple[float, ...]:
+        """Axial center coordinates (m) of equally spaced rotor hub webs relative to stack center."""
+        if not self.has_hub_web or self.hub_web_axial_thickness_m is None:
+            return ()
+        if self.hub_web_count == 1:
+            return (0.0,)
+        s = float(self.hub_web_axial_spacing_m) if self.hub_web_axial_spacing_m is not None else 0.0
+        pitch = s / (self.hub_web_count - 1)
+        return tuple(-0.5 * s + i * pitch for i in range(self.hub_web_count))
+
+    @property
+    def hub_web_total_axial_thickness_m(self) -> float:
+        """Combined axial thickness (m) of all rotor hub webs."""
+        if not self.has_hub_web or self.hub_web_axial_thickness_m is None:
+            return 0.0
+        return float(self.hub_web_count) * float(self.hub_web_axial_thickness_m)
 
     @property
     def rotor_core_outer_diameter_m(self) -> float:
@@ -193,7 +300,42 @@ class RadialMotorCadGeometry(StrictCadModel):
                         f"hub_web_axial_thickness_m ({self.hub_web_axial_thickness_m:.5f} m) must be "
                         f"<= active_stack_length_m ({self.active_stack_length_m:.5f} m)."
                     )
+            if self.hub_web_count >= 2:
+                if not self.has_hub_web:
+                    raise ValueError(
+                        f"hub_web_count={self.hub_web_count} requires a radial gap between "
+                        "shaft_outer_diameter_m and rotor_inner_diameter_m with "
+                        "rotor_shaft_interface_type='hub_web'."
+                    )
+                if self.hub_web_axial_thickness_m is None or self.hub_web_axial_spacing_m is None:
+                    raise ValueError(
+                        f"hub_web_count={self.hub_web_count} requires both hub_web_axial_thickness_m "
+                        "and hub_web_axial_spacing_m."
+                    )
+                pitch = self.hub_web_axial_spacing_m / (self.hub_web_count - 1)
+                if pitch < self.hub_web_axial_thickness_m + 1e-4:
+                    raise ValueError(
+                        f"Overlapping hub webs: adjacent center pitch "
+                        f"({pitch:.5f} m across {self.hub_web_count} webs) must be >= "
+                        f"hub_web_axial_thickness_m + 0.1 mm ({self.hub_web_axial_thickness_m + 1e-4:.5f} m)."
+                    )
+                if self.hub_web_axial_spacing_m + self.hub_web_axial_thickness_m > self.active_stack_length_m + 1e-9:
+                    raise ValueError(
+                        f"Multi hub webs extend beyond active_stack_length_m: spacing + thickness "
+                        f"({self.hub_web_axial_spacing_m + self.hub_web_axial_thickness_m:.5f} m) > "
+                        f"active_stack_length_m ({self.active_stack_length_m:.5f} m)."
+                    )
+            elif self.hub_web_axial_spacing_m is not None:
+                raise ValueError(
+                    "hub_web_axial_spacing_m is only valid when hub_web_count >= 2."
+                )
         else:
+            if self.hub_web_count >= 2:
+                raise ValueError(
+                    f"hub_web_count={self.hub_web_count} is only valid for radial_inner_rotor hub_web topologies."
+                )
+            if self.hub_web_axial_spacing_m is not None:
+                raise ValueError("hub_web_axial_spacing_m is only valid when hub_web_count >= 2.")
             if not (
                 self.shaft_outer_diameter_m
                 <= self.stator_inner_diameter_m
@@ -265,6 +407,18 @@ class RadialMotorCadGeometry(StrictCadModel):
                 raise ValueError("Outer-rotor SPM must have sleeve_thickness_m == 0.0 (retained by rotor ring).")
             if rotor_radial_build <= (self.magnet_thickness_m + 0.001):
                 raise ValueError("Outer-rotor radial build must exceed magnet_thickness_m + 1 mm.")
+
+        if self.hub_web_lighten_fraction > 0.0:
+            if not self.has_hub_web:
+                raise ValueError(
+                    "hub_web_lighten_fraction > 0 requires an inner-rotor hub web "
+                    "(rotor_inner_diameter_m > shaft_outer_diameter_m)."
+                )
+            resolve_hub_web_lighten_geometry(
+                self.shaft_outer_diameter_m,
+                self.rotor_inner_diameter_m,
+                self.hub_web_lighten_fraction,
+            )
 
         if self.total_shaft_length_m is not None and self.total_shaft_length_m < self.active_stack_length_m:
             raise ValueError("total_shaft_length_m must be >= active_stack_length_m.")
@@ -776,14 +930,20 @@ def compute_geometry_volumes_m3(
         magnet_area = n_poles * mag_per_pole
         rotor_core_area = max(math.pi * (r_ro**2 - r_ri**2) - magnet_area, 0.0)
 
-    rotor_hub_web_vol = (
-        math.pi
-        * (r_ri**2 - r_sh_out**2)
-        * float(geom.hub_web_axial_thickness_m)
-        * (1.0 - geom.hub_web_lighten_fraction)
-        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
-        else 0.0
-    )
+    if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None:
+        achieved_lighten_frac, _, _ = resolve_hub_web_lighten_geometry(
+            geom.shaft_outer_diameter_m,
+            geom.rotor_inner_diameter_m,
+            geom.hub_web_lighten_fraction,
+        )
+        rotor_hub_web_vol = (
+            math.pi
+            * (r_ri**2 - r_sh_out**2)
+            * geom.hub_web_total_axial_thickness_m
+            * (1.0 - achieved_lighten_frac)
+        )
+    else:
+        rotor_hub_web_vol = 0.0
 
     # Copper volumes: prefer explicit 3D end-turn length and slot copper area when provided
     l_ew_avg = 0.5 * (geom.end_winding_overhang_de_m + geom.end_winding_overhang_nde_m)
@@ -948,6 +1108,8 @@ def build_cad_geometry_from_config(
     rotor_shaft_interface_type: Literal["direct_shrink_fit", "hub_web"] = "direct_shrink_fit",
     hub_web_axial_thickness_m: float | None = None,
     hub_web_lighten_fraction: float = 0.0,
+    hub_web_count: int = 1,
+    hub_web_axial_spacing_m: float | None = None,
     bearing_journal_diameter_m: float | None = None,
     bearing_span_m: float | None = None,
     tolerances: ManufacturingTolerances | None = None,
@@ -1070,6 +1232,8 @@ def build_cad_geometry_from_config(
         rotor_shaft_interface_type=rotor_shaft_interface_type,
         hub_web_axial_thickness_m=hub_web_axial_thickness_m,
         hub_web_lighten_fraction=hub_web_lighten_fraction,
+        hub_web_count=hub_web_count,
+        hub_web_axial_spacing_m=hub_web_axial_spacing_m,
         bearing_journal_diameter_m=bearing_journal_diameter_m,
         bearing_span_m=bearing_span_m,
         tolerances=tolerances or ManufacturingTolerances(),

@@ -1,13 +1,13 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "8d426daf214bcbe5469db770ab807382c46dfbd9",
-  "scaffold_commit_sha": "8d426daf214bcbe5469db770ab807382c46dfbd9",
+  "upstream_commit_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
+  "scaffold_commit_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
   "created_utc": "2026-12-23T14:24:39Z",
-  "updated_utc": "2026-12-25T22:36:08Z",
+  "updated_utc": "2026-12-26T13:29:10Z",
   "project_name": "FE_S13_Rear_MGU_v2",
   "selected_materials": [
     "vac_vacoflux_48",
@@ -324,8 +324,8 @@
     },
     {
       "target_path": "SKILL.md",
-      "bytes": 7821,
-      "sha256": "d1fb23fa4fdf002f287bb37be63c68cd2094a7a869cd0e2b0d3cee6988df1acd"
+      "bytes": 9015,
+      "sha256": "c964d584d73e4331c7cd889d8198dbe8cf72be8f62a0898f1f85007c31759ad0"
     },
     {
       "target_path": "config/design_requirements.example.json",
@@ -364,13 +364,13 @@
     },
     {
       "target_path": "docs/workflow/EM_Design_Workflow_Master.md",
-      "bytes": 116100,
-      "sha256": "d08e3dbd6ffe6c9e49376456f6158b9a95ba43466a3fc45d3d5a4757a3934de9"
+      "bytes": 117813,
+      "sha256": "8b460dcb331055d5b62dbab57991addd742ef39b39ab09e7f5e7a4b135722f29"
     },
     {
       "target_path": "docs/workflow/catalog_summary.md",
       "bytes": 5349,
-      "sha256": "d9db09eb65f5f61ff311a8dc2b44214f01942da5131cf2e8ccc3042284e5272b"
+      "sha256": "762a522eb46b18b24896072935ff08c71d2c2e72e515786cd8d95d89b64daab8"
     },
     {
       "target_path": "docs/workflow/progress.yaml",
@@ -434,8 +434,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/5.2_analytical_sizing.md",
-      "bytes": 8700,
-      "sha256": "b8180069731beebd86d73592390cea11d9ff7a1323617395a7bcc94f9743aa4e"
+      "bytes": 9490,
+      "sha256": "f317583458007c268075ec6bea3096c057a18c6988a88f7f4d7c5777957a8b00"
     },
     {
       "target_path": "docs/workflow/prompts/5.2b_lptn_prescreening.md",
@@ -444,8 +444,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/5.3_gate5_audit.md",
-      "bytes": 3826,
-      "sha256": "e3c071be030c8f92f17f73fff7bbbab056393b300fabeae4f5a6afb1cde86def"
+      "bytes": 4055,
+      "sha256": "6ca9644cea26e85fb91f42eb407592afa0c53ac2502a6af474e84bb50fa4fb21"
     },
     {
       "target_path": "docs/workflow/prompts/6.1_material_curve_validation.md",
@@ -464,8 +464,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/6.3b_sc_ode_fea_demag.md",
-      "bytes": 6650,
-      "sha256": "92570f8a3b19197455dfb7e968ce5f9a0a3e3fa2d2b24118caac29c889812d9f"
+      "bytes": 6906,
+      "sha256": "55a622fa30473df1576c6fcc025fa271f09fd7c62bef580406c502d902ed69e7"
     },
     {
       "target_path": "docs/workflow/prompts/7.1_pareto_efficiency_dfm.md",
@@ -479,8 +479,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/7.3_cad_bom_report.md",
-      "bytes": 6546,
-      "sha256": "d3892ec0c69cc29de38a27d35c3a537a7198278a37989a8110b75503246f627a"
+      "bytes": 6984,
+      "sha256": "74ca72ab9bc5dabf43f48043bf9b6b74845ac7bb9050da37aa5fbeb4a8cdc7d9"
     },
     {
       "target_path": "docs/workflow/prompts/7.4_final_compliance_audit.md",
@@ -490,7 +490,7 @@
     {
       "target_path": "docs/workflow/prompts/README.md",
       "bytes": 3899,
-      "sha256": "ea804ee16307fd18a6f12ac5581fddeb12fb5791074b294134189437d57f89c5"
+      "sha256": "f4fb236a913a25eef46ca1291187d933818f666dabe6235e2f94ec7e4b282522"
     },
     {
       "target_path": "pyproject.toml",
@@ -524,8 +524,8 @@
     },
     {
       "target_path": "src/cad/__init__.py",
-      "bytes": 1688,
-      "sha256": "94d6d66abf8c2aff4ec0c860f389c99bd01dc3639402afa03d4906ba923bd945"
+      "bytes": 2022,
+      "sha256": "95710d5ef5dfe9c0354d983d8d19e057e6f1498edd4836ea988a0b1bbc5e5e1c"
     },
     {
       "target_path": "src/cad/dxf_exporter.py",
@@ -534,18 +534,18 @@
     },
     {
       "target_path": "src/cad/geometry_model.py",
-      "bytes": 46638,
-      "sha256": "cfd1277f7690ff37b3eb3bf962d69229d33e0d4e83c1e3c5775bb5d3eba282cd"
+      "bytes": 54236,
+      "sha256": "c92659bbab8f97536e1f7cad633996c4f9f62706b44b3d959fcf39889eeec38a"
     },
     {
       "target_path": "src/cad/step_exporter.py",
-      "bytes": 31213,
-      "sha256": "797f9ef634016f9ac5e255799b6cee573b9f2b2585473af3b2a677cbef594461"
+      "bytes": 31481,
+      "sha256": "4249d42acef177b1b1b0501fce8d2ebbd73049ce5c9508795877bb54bb8dc84a"
     },
     {
       "target_path": "src/config_adapters.py",
-      "bytes": 58547,
-      "sha256": "efe909171abeec623a2850b15ff032e3e03a23ca8e2467f14c043bdb9082c92d"
+      "bytes": 61868,
+      "sha256": "b9ee12ba2ed82628ac8b464620968981aa086724bcc2dea6200795c89b353c9b"
     },
     {
       "target_path": "src/config_loader.py",
@@ -589,18 +589,18 @@
     },
     {
       "target_path": "src/materials/material_defaults.py",
-      "bytes": 23355,
-      "sha256": "b49c378d8abc15019f02bd625256fd095f12048395362f49cd7491aefa8fee32"
+      "bytes": 24377,
+      "sha256": "b379dd3bd4b85d95de7c21100c18c3952be5bfb28425d1c7e4d1ca995a5fc13b"
     },
     {
       "target_path": "src/mechanics/__init__.py",
-      "bytes": 1033,
-      "sha256": "539081c82ade3805ed70285d8986cbbd439ecaa69c1035bd2a95cfc7e7c233de"
+      "bytes": 2371,
+      "sha256": "7e0552ba7849f7c94c70f549814b10ae86a860fc003f6270e7eee8e251d72172"
     },
     {
       "target_path": "src/mechanics/rotor_mechanics.py",
-      "bytes": 71808,
-      "sha256": "b4cbfc3c0bf085c348cd09e6472859ad94e315452f1cd30262830aef23ca3e58"
+      "bytes": 140567,
+      "sha256": "d685edbb317ae04517cef0b4ac43aa99da7ab87dcbc8769b50fe55aef4fe0460"
     },
     {
       "target_path": "src/postproc/__init__.py",
@@ -609,18 +609,18 @@
     },
     {
       "target_path": "src/postproc/bom_and_mass.py",
-      "bytes": 30339,
-      "sha256": "7598f2265a5e5d20b7ee8a686522b8da03e4e1382723354ba377733c33cc0665"
+      "bytes": 30739,
+      "sha256": "bdfb758f6ae1dfb69da5e4783ab8270fcaae7d229f5790bbb28689786ac3b268"
     },
     {
       "target_path": "src/postproc/design_report.py",
-      "bytes": 93099,
-      "sha256": "6dce92bde1b4472889b476f20fead416d1290562505d839123d4a670aa6f7133"
+      "bytes": 98058,
+      "sha256": "567e294a501523a34469bb050cb52c8feb8fe82499efa66a78fc214debb0d1fb"
     },
     {
       "target_path": "src/postproc/recommendations.py",
-      "bytes": 23197,
-      "sha256": "19f1716f51b812e275cf97208fed7f9a8fdfdad1f52db7fff2fe51428139ba26"
+      "bytes": 28130,
+      "sha256": "88e706c40431b10831e9b83b328e9689c4a8d9f9a8423cff138d4d264a40bd39"
     },
     {
       "target_path": "src/reference_utils.py",
@@ -649,8 +649,8 @@
     },
     {
       "target_path": "tests/test_cad_export.py",
-      "bytes": 25371,
-      "sha256": "156628f52537c3664bffeeb14e0047008f6f3058ea9ddbd1952c2596086bdd3b"
+      "bytes": 42667,
+      "sha256": "d27ef1d523f190cf5e758449930141f2f71b61c299d1dff293cfd58ce5f86dd7"
     },
     {
       "target_path": "tests/test_config_loader.py",
@@ -659,8 +659,8 @@
     },
     {
       "target_path": "tests/test_deliverables_report.py",
-      "bytes": 47119,
-      "sha256": "bcac28a8a8a56c91d645ee91b283ed78a2b1c49cc8382f5cca0a154be0e0bd42"
+      "bytes": 68722,
+      "sha256": "681121d1b76cecdb24a020514b61d2e5e528376718da13aeeb0d4b50591a8efb"
     },
     {
       "target_path": "tests/test_electrical_analysis.py",
@@ -714,8 +714,8 @@
     },
     {
       "target_path": "tests/test_rotor_mechanics.py",
-      "bytes": 23197,
-      "sha256": "c9f082a04339e1fbcaaf375d65f938110c2b8d8e6ba1ff4342de0f9c6683e6f7"
+      "bytes": 44973,
+      "sha256": "792f0b4b3e61b9530ce01b31859cfc405939a41c3201582be616df9ecc72b66f"
     },
     {
       "target_path": "tests/test_status.py",

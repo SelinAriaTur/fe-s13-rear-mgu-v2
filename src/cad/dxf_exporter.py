@@ -435,11 +435,14 @@ def export_dxf_package(
     _add_hub_web_2d(c_rot, geom)
     r_rot_core_max_mm = 0.5 * geom.rotor_core_outer_diameter_m * 1000.0
     c_rot.add_centerlines(r_rot_core_max_mm)
-    web_suffix = (
-        f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
-        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
-        else ""
-    )
+    if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None:
+        web_suffix = (
+            f" web={geom.hub_web_count}x{geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+            if geom.hub_web_count >= 2
+            else f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+        )
+    else:
+        web_suffix = ""
     c_rot.add_text(
         -r_rot_core_max_mm,
         -r_rot_core_max_mm - 10.0,
@@ -547,11 +550,14 @@ def export_dxf_package(
             f" t_slv={geom.stator_bore_sleeve_thickness_m*1e3:.3f}mm "
             f"g_clear={g_clear_mm:.3f}mm"
         )
-    full_web_suffix = (
-        f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
-        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
-        else ""
-    )
+    if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None:
+        full_web_suffix = (
+            f" web={geom.hub_web_count}x{geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+            if geom.hub_web_count >= 2
+            else f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+        )
+    else:
+        full_web_suffix = ""
     c_full.add_text(
         -r_hs_mm,
         -r_hs_mm - 12.0,

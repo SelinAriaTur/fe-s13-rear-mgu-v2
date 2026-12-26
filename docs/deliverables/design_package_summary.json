@@ -2,10 +2,10 @@
   "doc_control": {
     "report_id": "FE_S13_Rear_MGU_v2-DR-v1",
     "revision": "v1.0",
-    "date_utc": "2026-12-26T10:23:44Z",
+    "date_utc": "2026-12-26T13:57:21Z",
     "author": "EM-Design-Workflow Agent",
     "reviewer": "AI agent (no PE review)",
-    "library_lock_sha": "8d426daf214bcbe5469db770ab807382c46dfbd9",
+    "library_lock_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
     "design_status": "CANDIDATE_REVIEW",
     "input_artifact_hashes": {
       "config/design_requirements.json": "889c73fdccd3d7870b360b812112107d4cda257e9c602f4998db980c9bffac6b",
@@ -14,9 +14,9 @@
       "docs/stage_outputs/6.3a_checkpoint_summary.json": "b5b6075d427d4f8a07b75fc77486fc917a1def110cce15c0e36347c9d162083e",
       "docs/stage_outputs/6.3b_fea_audit_results.json": "aa9fc388280a091ddf06e18ead3056706c8411c178fb20fe99bb59faf6be0710",
       "docs/stage_outputs/7.1_pareto_efficiency_dfm.json": "fd3ebb7f109871223ac30061ba64accc4dc91af3a853a27114e7e6e15fc5fb05",
-      "docs/handoff/multiphysics_3d_results.json": "2d2a342b23116cc609ad023cb4f3172e2d44e92b6712998f3c613c2acaf56ee1",
-      "docs/handoff/detailed_bom_rollup.csv": "1d97826f160c0ce8c194f4d39852037566b9e036c1fb92197a2009f747a702ea",
-      "library_lock.json": "141bdcc1539c40e5eb59941261e99d7f0a99c36cf24e703f8f2dc6a5289a7683"
+      "docs/handoff/multiphysics_3d_results.json": "312307579bd99c1b8fb5b918c37e32b3e4fad2fb437908a4877eb3d56ccc1d0e",
+      "docs/handoff/detailed_bom_rollup.csv": "3016be6f03bfe07d16b6c43b5d20a5ce350f3c68efe1eb9d539e7ddf3b72d522",
+      "library_lock.json": "f4a9ef46ac9b36533835eabfb91937391223af769c581bc1abe7f6b4efbe66a6"
     }
   },
   "requirements": {
@@ -364,8 +364,10 @@
     "lamination_thickness_m": 0.0001,
     "stacking_factor_kst": 0.93,
     "rotor_shaft_interface_type": "hub_web",
-    "hub_web_axial_thickness_m": 0.025,
+    "hub_web_axial_thickness_m": 0.0125,
     "hub_web_lighten_fraction": 0.0,
+    "hub_web_count": 2,
+    "hub_web_axial_spacing_m": 0.13749999999999998,
     "bearing_journal_diameter_m": 0.035,
     "bearing_span_m": 0.2,
     "keyway_width_m": 0.0,
@@ -427,7 +429,7 @@
       "constraint_id": "REG-05",
       "parameter": "Non-Variable Rotor Inertia",
       "required_limit": "`0 DOF` relative motion among rotor components; inertia magnitude: `NOT DEFINED IN SOURCES`",
-      "achieved_value": "0 DOF rigid rotor (Ti-6Al-4V Grade 5 (AMS 4928), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate; p_slv=28.83 MPa, p_hub_mag=5.66 MPa, p_sh_cold/hot=47.99/60.21 MPa, adh=True)",
+      "achieved_value": "0 DOF rigid rotor (Ti-6Al-4V Grade 5 (AMS 4928), 2x12.5 mm end webs, dr=55 um, PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate; p_slv=28.83 MPa, p_hub_mag=5.66 MPa, p_sh_cold/hot=62.46/83.92 MPa, fit_SF=1.86, adh=True)",
       "status": "PASS",
       "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20",
       "source_category": "statutory",
@@ -970,10 +972,10 @@
     "ipm_bridge_goodman_sf": null,
     "shaft_torsion_sf_sc_peak": 17.561853852090156,
     "adhesive_shear_sf_sc_peak": 2.332066926584265,
-    "ncr1_rpm": 43613.0,
-    "ncr1_to_overspeed_ratio": 1.652,
+    "ncr1_rpm": 59383.1,
+    "ncr1_to_overspeed_ratio": 2.249,
     "bearing_l10h_hours": 20010.462663994393,
-    "dynamic_airgap_closure_pct": 55.77,
+    "dynamic_airgap_closure_pct": 63.81,
     "dominant_nvh_radial_mode_r": 24,
     "dominant_nvh_freq_hz": 3000.0,
     "nvh_min_modal_margin_pct": 70.9491952799008,
@@ -985,7 +987,12 @@
     },
     "transient_torsional_peak_shear_pa": 23772859.758438163,
     "transient_torsional_sf": 25.986136893506234,
-    "transient_torsional_verified": true
+    "transient_torsional_verified": true,
+    "ncr_tilting_rpm": 90979.8,
+    "ncr_tilting_to_overspeed_ratio": 3.446,
+    "hub_end_belling_growth_m": 0.0000233,
+    "shrink_fit_combined_sf": 1.858,
+    "low_speed_two_plane_balance_valid": true
   },
   "dfm_summary": {
     "br_min_torque_drop_pct": 2.9552,
@@ -1030,7 +1037,7 @@
         "mass_nom_kg": 1.31625,
         "mass_max_kg": 1.33599,
         "mass_basis": "cad_solid_volume",
-        "notes": "Non-magnetic structural hub; includes hub web t=25.0 mm (lighten=0%)"
+        "notes": "Non-magnetic structural hub; includes 2x hub webs t=12.5 mm @ spacing=137.5 mm (lighten=0%)"
       },
       {
         "item_id": "BOM-03",
@@ -1328,8 +1335,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 150743,
-        "sha256": "6c7f390763049e9fdd6e08478005a2d54f060ad710d1c89317529fbbe7c61ad1"
+        "bytes": 150745,
+        "sha256": "f37bbcc7b112e7bd0516cb5f5d943e9a3c045deb2e35eeba14d85eaea5634f58"
       },
       {
         "filename": "rotor_lamination_2d.dxf",
@@ -1357,8 +1364,8 @@
           "ROTOR_CORE",
           "SHAFT"
         ],
-        "bytes": 21994,
-        "sha256": "d6b586637b8ddbd9496647817eda83419549ca04b167b5d7ba1f5a42aad32f28"
+        "bytes": 21998,
+        "sha256": "291a5464c3ecfb900d26ce2ed45f517a9d84efe9c9d1490c20c3f0bd7a1ec157"
       },
       {
         "filename": "magnet_segment_2d.dxf",
@@ -1384,8 +1391,8 @@
           "CENTERLINES",
           "MAGNETS"
         ],
-        "bytes": 19766,
-        "sha256": "286321125e939faf57c3637f29fa2627f329d316d7de8bce4ab5f263c78aefb6"
+        "bytes": 19768,
+        "sha256": "e07e5f1ecdff71bf8292b8dd848b2441387dc73db3dc5700e4e64fb27539524a"
       },
       {
         "filename": "motor_cross_section_2d.dxf",
@@ -1420,8 +1427,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 166614,
-        "sha256": "bf9cf1770ac7f41cec1b9bd707eadec1194cf4203dd3a0647b5b97f293066454"
+        "bytes": 166618,
+        "sha256": "1fab2f6449160ef30f85b963c840feb744664aafcfc59d8bbc3a2de2cdecc0c7"
       }
     ],
     "step_files": [
@@ -1448,7 +1455,7 @@
           "stator_core"
         ],
         "bytes": 1529366,
-        "sha256": "570cf548884e8803059d01b3295799c005163ea8e32ff2700c4a027ef8e80954"
+        "sha256": "daa688085e95da08cdd10a5dfc36a21abae341fbdeae7cbc7be91b546f7b5572"
       },
       {
         "filename": "rotor_core.step",
@@ -1458,7 +1465,7 @@
         "subsystem": "rotor_core",
         "entity_count": 1,
         "solid_count": 1,
-        "volume_m3": 0.00029712103395177576,
+        "volume_m3": 0.00029712103395177614,
         "bbox_min_mm": [
           -43.75,
           -43.75,
@@ -1472,8 +1479,8 @@
         "layers": [
           "rotor_core"
         ],
-        "bytes": 17892,
-        "sha256": "cdb7e327151c330a1458e3d5161af2afba6392faea1af98b42e63e19e360d2e5"
+        "bytes": 17871,
+        "sha256": "7ef2318c7dc0f7d5f481f949f5b45accee26558aff5b34e88e6c7443f7a9be32"
       },
       {
         "filename": "rotor_shaft.step",
@@ -1498,7 +1505,7 @@
           "rotor_shaft"
         ],
         "bytes": 145680,
-        "sha256": "42bd35d46da84c5f090e32ecc6b4ff425568bc665096dc23d6d8c9a733a2ff01"
+        "sha256": "dcc3bcbed757e653a049ce660c1a54afc22c2b9d825cd1d8eeb6c0292d345bfe"
       },
       {
         "filename": "rotor_magnets.step",
@@ -1523,7 +1530,7 @@
           "rotor_magnets"
         ],
         "bytes": 2533976,
-        "sha256": "a08b802227fa9a287cabd07467d70eec748f26e8653c3e98ca993b834cd3cb56"
+        "sha256": "84a43767f3cea6216574fcd4c94283f7a137b4b61b0b69002350308a3a89dc4a"
       },
       {
         "filename": "rotor_sleeve.step",
@@ -1548,7 +1555,7 @@
           "rotor_sleeve"
         ],
         "bytes": 9667,
-        "sha256": "74ece4cc766b79caf5a3d2739e3528c2eaf4694e6208a7fbdca744f9a76aabef"
+        "sha256": "52b4a18aa8342140591eae4f5df89d75e8e4608020115f351e1faf39027cf90c"
       },
       {
         "filename": "winding_envelope.step",
@@ -1573,7 +1580,7 @@
           "winding_envelope"
         ],
         "bytes": 21306,
-        "sha256": "a0c6dc381eda57dd51efefb5abe3650f05fbb2d3a645445faba271b166d8e257"
+        "sha256": "4b269a1891ae7bb90ef7353a40afee36636cd5b7ea65cae81c5236de060603e0"
       },
       {
         "filename": "housing_envelope.step",
@@ -1598,7 +1605,7 @@
           "housing_envelope"
         ],
         "bytes": 9668,
-        "sha256": "4662c9668bf4ea1d5270f94062cada43c1a81a32142c928c7949ce4dc8ea5e36"
+        "sha256": "ddc91926cb0b89c36bc394d23d1d104cb26900f226dc922233b99e5770429826"
       },
       {
         "filename": "motor_assembly.step",
@@ -1608,7 +1615,7 @@
         "subsystem": "motor_assembly",
         "entity_count": 135,
         "solid_count": 135,
-        "volume_m3": 0.005170094758049126,
+        "volume_m3": 0.005170094758049127,
         "bbox_min_mm": [
           -103.0,
           -103.0,
@@ -1622,8 +1629,8 @@
         "layers": [
           "motor_assembly"
         ],
-        "bytes": 4304123,
-        "sha256": "e554be7e0b19ec86aa1b69e3c48ae966c0d441405e9b98c54240bc95bad16be5"
+        "bytes": 4304102,
+        "sha256": "9868288894661e47dc6638ae0c6049c00e1177a429c04317aeed17f37182bfd5"
       }
     ],
     "analytical_volumes_m3": {
@@ -1671,6 +1678,19 @@
     },
     {
       "rec_id": "REC-02",
+      "category": "NEXT_ITERATION",
+      "priority": "P0_CRITICAL",
+      "domain": "Tolerance / Airgap",
+      "title": "Tighten concentricity tolerances to guard dynamic air-gap clearance",
+      "trigger_metric": "airgap_closure=63.8% (>30%)",
+      "rationale": "Combined thermal expansion, centrifugal growth, bearing play, and shaft deflection consume >30% of mechanical gap.",
+      "action_items": [
+        "Add tight pilot spigots on DE/NDE endbells and measure runout post-shrink-fit."
+      ],
+      "target_owner": "Mechanical / DFM Lead"
+    },
+    {
+      "rec_id": "REC-03",
       "category": "DFM_PROCUREMENT",
       "priority": "P1_HIGH",
       "domain": "Mass Budget & BOM",
@@ -1684,7 +1704,7 @@
       "target_owner": "Chief Engineer / Manufacturing"
     },
     {
-      "rec_id": "REC-03",
+      "rec_id": "REC-04",
       "category": "NEXT_ITERATION",
       "priority": "P1_HIGH",
       "domain": "Inverter / PWM Harmonics",
@@ -1695,19 +1715,6 @@
         "Verify SiC switching loss thermal budget for higher f_sw or implement synchronized space-vector modulation above base speed."
       ],
       "target_owner": "Power Electronics Lead"
-    },
-    {
-      "rec_id": "REC-04",
-      "category": "NEXT_ITERATION",
-      "priority": "P1_HIGH",
-      "domain": "Tolerance / Airgap",
-      "title": "Tighten concentricity tolerances to guard dynamic air-gap clearance",
-      "trigger_metric": "airgap_closure=55.8% (>30%)",
-      "rationale": "Combined thermal expansion, centrifugal growth, bearing play, and shaft deflection consume >30% of mechanical gap.",
-      "action_items": [
-        "Add tight pilot spigots on DE/NDE endbells and measure runout post-shrink-fit."
-      ],
-      "target_owner": "Mechanical / DFM Lead"
     },
     {
       "rec_id": "REC-05",
@@ -1848,8 +1855,8 @@
     },
     {
       "gate_item": "Mechanical Containment, Shaft & Rotordynamics",
-      "criterion": "p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25",
-      "measured": "N_cr1=1.65x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=55.8%, NVH_margin=70.9%, tor_trans=PASS (25.99)",
+      "criterion": "p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25, hub_web(N_cr_tilt>=1.3x, fit_SF>=1.25, belling)",
+      "measured": "N_cr1=2.25x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=63.8%, NVH_margin=70.9%, tor_trans=PASS (25.99), N_cr_tilt=3.45x, fit_SF=1.86, belling=0.023mm",
       "status": "FAIL",
       "waivers": []
     },
@@ -1863,7 +1870,7 @@
     {
       "gate_item": "Upstream Library Provenance",
       "criterion": "library_lock.json SHA recorded",
-      "measured": "8d426daf214bcbe5469db770ab807382c46dfbd9",
+      "measured": "fcf401fc7407aa880994e406ae89b2126fbd596f",
       "status": "PASS",
       "waivers": []
     }
@@ -1972,6 +1979,24 @@
       "reason": "Default composite/polymer stator-bore oil-containment sleeve thermal conductivity"
     },
     {
+      "name": "shaft_poisson",
+      "value": 0.3,
+      "unit": "dimensionless",
+      "reason": "Default shaft alloy steel Poisson ratio"
+    },
+    {
+      "name": "rotor_modal_damping_ratio",
+      "value": 0.02,
+      "unit": "dimensionless",
+      "reason": "Default structural/bearing modal damping ratio zeta for synchronous unbalance response"
+    },
+    {
+      "name": "shrink_fit_edge_concentration_factor",
+      "value": 1.5,
+      "unit": "dimensionless",
+      "reason": "Default elastic edge contact-pressure concentration factor at finite shrink-fit hub seat ends"
+    },
+    {
       "name": "core_loss_hf_extrapolation",
       "value": 1000.0,
       "unit": "Hz",
@@ -1982,6 +2007,18 @@
       "value": 0.0,
       "unit": "degC",
       "reason": "RECOMA 35E CSV starts at 20 C; racing energized floor set to 0 C (storage remains -20 C) [Case Study Assumption]."
+    },
+    {
+      "name": "hub_web_bearing_span_note_m",
+      "value": 0.215,
+      "unit": "m",
+      "reason": "Coupled rotordynamics evaluated at 215 mm CAD/5.2b bearing span (config/design_requirements.json lists 265 mm); 2x12.5 mm end webs pass >=1.3x under both (2.25x @ 215 mm, 1.72x @ 265 mm)."
+    },
+    {
+      "name": "hub_web_uneven_single_seat_sf",
+      "value": 1.486,
+      "unit": "dimensionless",
+      "reason": "2x12.5 mm end webs @ 55 um fit give SF=1.49 (>=1.25) under 1.25x uneven single-web torque share; apply anti-fretting coating (DLC/TiN/MoS2) & verify mu by coupon test."
     }
   ],
   "negative_hk_margin_confirmed": true

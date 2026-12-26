@@ -9,6 +9,9 @@ from src.cad.dxf_exporter import (
     verify_dxf_file,
 )
 from src.cad.geometry_model import (
+    HUB_WEB_LIGHTEN_HOLES,
+    HUB_WEB_MIN_HOLE_RADIUS_M,
+    HUB_WEB_MIN_WALL_M,
     ArcSegment2D,
     CadFileRecord,
     CadVsFeaParityResult,
@@ -22,6 +25,8 @@ from src.cad.geometry_model import (
     build_cad_geometry_from_config,
     build_motor_2d_profiles,
     compute_geometry_volumes_m3,
+    compute_hub_web_max_lighten_fraction,
+    resolve_hub_web_lighten_geometry,
     verify_cad_matches_fea_geometry,
 )
 from src.cad.step_exporter import (
@@ -47,6 +52,9 @@ __all__ = [
     "DXF_LAYERS",
     "DXF_PREVIEW_LAYER_COLORS",
     "DxfVerificationResult",
+    "HUB_WEB_LIGHTEN_HOLES",
+    "HUB_WEB_MIN_HOLE_RADIUS_M",
+    "HUB_WEB_MIN_WALL_M",
     "LineSegment2D",
     "ManufacturingTolerances",
     "Motor2DProfiles",
@@ -58,9 +66,11 @@ __all__ = [
     "check_assembly_interferences",
     "check_step_files_interferences",
     "compute_geometry_volumes_m3",
+    "compute_hub_web_max_lighten_fraction",
     "export_dxf_package",
     "export_step_package",
     "render_dxf_to_png",
+    "resolve_hub_web_lighten_geometry",
     "verify_cad_matches_fea_geometry",
     "verify_dxf_file",
     "verify_step_file",

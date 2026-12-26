@@ -285,10 +285,17 @@ def build_bom_and_mass_rollup(
     if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None:
         if rc_basis == "analytical_geometry":
             m_rc_nom += ana_vols["rotor_hub_web"] * cfg.rotor_core_and_shaft.mass_density_kg_m3
-        rc_note += (
-            f"; includes hub web t={geom.hub_web_axial_thickness_m*1e3:.1f} mm "
-            f"(lighten={geom.hub_web_lighten_fraction*100:.0f}%)"
-        )
+        if geom.hub_web_count >= 2 and geom.hub_web_axial_spacing_m is not None:
+            rc_note += (
+                f"; includes {geom.hub_web_count}x hub webs t={geom.hub_web_axial_thickness_m*1e3:.1f} mm "
+                f"@ spacing={geom.hub_web_axial_spacing_m*1e3:.1f} mm "
+                f"(lighten={geom.hub_web_lighten_fraction*100:.0f}%)"
+            )
+        else:
+            rc_note += (
+                f"; includes hub web t={geom.hub_web_axial_thickness_m*1e3:.1f} mm "
+                f"(lighten={geom.hub_web_lighten_fraction*100:.0f}%)"
+            )
     rc_min, rc_nom, rc_max = _sym_bounds(m_rc_nom, tol.rotor_core_tol_pct)
     items.append(
         BomLineItem(

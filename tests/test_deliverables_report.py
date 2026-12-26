@@ -168,6 +168,7 @@ def _synthetic_package(*, fault_fail: bool = False) -> DesignDeliverablePackage:
             mesh_convergence_passed=True,
             core_loss_fit_max_rel_err_pct=8.5,
             core_loss_fit_status="PASS",
+            cad_vs_fea_parity_passed=True,
         ),
         inverter_summary=InverterInsulationSummary(
             svpwm_v_ll_pk_req_at_base_v=582.0,
@@ -1433,3 +1434,202 @@ def test_group_c_copper_parity_negative_hk_confirmation_and_cad_clash_gates(tmp_
     hashes = compute_input_artifact_hashes(tmp_path, ["config.json", "missing.json"])
     assert list(hashes.keys()) == ["config.json"]
     assert len(hashes["config.json"]) == 64
+
+
+def test_t4_gate7_none_clash_or_parity_is_pending_not_pass() -> None:
+    """T4: evaluate_gate_7_readiness marks None clash or CAD-vs-FEA parity as PENDING, with FAIL precedence."""
+    from src.postproc.design_report import CadManifestSummary
+
+    pkg = _synthetic_package()
+
+    # None clash -> PENDING
+    pkg_clash_none = pkg.model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=None,
+            )
+        }
+    )
+    row_clash_none = next(i for i in evaluate_gate_7_readiness(pkg_clash_none) if "CAD Deliverables" in i.gate_item)
+    assert row_clash_none.status == "PENDING"
+    assert "Clashes=PENDING" in row_clash_none.measured
+
+    # None parity -> PENDING
+    pkg_parity_none = pkg.model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=True,
+            ),
+            "em_summary": pkg.em_summary.model_copy(update={"cad_vs_fea_parity_passed": None}),
+        }
+    )
+    row_parity_none = next(i for i in evaluate_gate_7_readiness(pkg_parity_none) if "CAD Deliverables" in i.gate_item)
+    assert row_parity_none.status == "PENDING"
+    assert "CAD-vs-FEA=PENDING" in row_parity_none.measured
+
+    # Hard-fail precedence: None clash + False parity -> FAIL
+    pkg_fail_prec = pkg_clash_none.model_copy(
+        update={"em_summary": pkg.em_summary.model_copy(update={"cad_vs_fea_parity_passed": False})}
+    )
+    row_fail = next(i for i in evaluate_gate_7_readiness(pkg_fail_prec) if "CAD Deliverables" in i.gate_item)
+    assert row_fail.status == "FAIL"
+
+    # All True -> PASS
+    pkg_ok = pkg.model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=True,
+            ),
+            "em_summary": pkg.em_summary.model_copy(update={"cad_vs_fea_parity_passed": True}),
+        }
+    )
+    row_ok = next(i for i in evaluate_gate_7_readiness(pkg_ok) if "CAD Deliverables" in i.gate_item)
+    assert row_ok.status == "PASS"
+
+
+def test_gate7_hub_web_fail_closed_rendering_and_recommendations(tmp_path: Path) -> None:
+    """DEC-075: hub_web geometries enforce tilting/fit/belling at Gate 7, render MD/PDF & fire recs."""
+    from src.postproc.design_report import (
+        evaluate_gate_7_readiness,
+        render_design_report_markdown,
+        render_design_report_pdf,
+    )
+    from src.postproc.recommendations import RecommendationContext, generate_engineering_recommendations
+
+    base = _synthetic_package()
+    g_web = base.geometry.model_copy(
+        update={
+            "rotor_inner_diameter_m": 0.068,
+            "shaft_outer_diameter_m": 0.044,
+            "rotor_shaft_interface_type": "hub_web",
+            "hub_web_axial_thickness_m": 0.016,
+        }
+    )
+    assert g_web.has_hub_web is True
+
+    # Missing hub-web fields -> PENDING
+    pkg_pending = base.model_copy(update={"geometry": g_web})
+    row_pend = next(i for i in evaluate_gate_7_readiness(pkg_pending) if "Mechanical Containment" in i.gate_item)
+    assert row_pend.status == "PENDING"
+    assert "N_cr_tilt=PENDING" in row_pend.measured
+    assert "fit_SF=PENDING" in row_pend.measured
+    assert "belling=PENDING" in row_pend.measured
+
+    # Low tilting ratio -> FAIL
+    pkg_tilt_fail = base.model_copy(
+        update={
+            "geometry": g_web,
+            "mechanical_summary": base.mechanical_summary.model_copy(
+                update={
+                    "ncr_tilting_rpm": 25000.0,
+                    "ncr_tilting_to_overspeed_ratio": 1.05,
+                    "hub_end_belling_growth_m": 0.00008,
+                    "shrink_fit_combined_sf": 1.60,
+                    "low_speed_two_plane_balance_valid": False,
+                }
+            ),
+        }
+    )
+    row_fail = next(i for i in evaluate_gate_7_readiness(pkg_tilt_fail) if "Mechanical Containment" in i.gate_item)
+    assert row_fail.status == "FAIL"
+
+    # Low combined shrink-fit SF -> FAIL
+    pkg_fit_fail = base.model_copy(
+        update={
+            "geometry": g_web,
+            "mechanical_summary": base.mechanical_summary.model_copy(
+                update={
+                    "ncr_tilting_rpm": 36000.0,
+                    "ncr_tilting_to_overspeed_ratio": 1.50,
+                    "hub_end_belling_growth_m": 0.00008,
+                    "shrink_fit_combined_sf": 1.05,
+                    "low_speed_two_plane_balance_valid": True,
+                }
+            ),
+        }
+    )
+    row_fit_fail = next(i for i in evaluate_gate_7_readiness(pkg_fit_fail) if "Mechanical Containment" in i.gate_item)
+    assert row_fit_fail.status == "FAIL"
+
+    # All valid -> PASS + rendered in MD (and PDF if reportlab available)
+    pkg_pass = base.model_copy(
+        update={
+            "geometry": g_web,
+            "mechanical_summary": base.mechanical_summary.model_copy(
+                update={
+                    "ncr_tilting_rpm": 38000.0,
+                    "ncr_tilting_to_overspeed_ratio": 1.58,
+                    "hub_end_belling_growth_m": 0.000075,
+                    "shrink_fit_combined_sf": 1.75,
+                    "low_speed_two_plane_balance_valid": False,
+                }
+            ),
+        }
+    )
+    row_pass = next(i for i in evaluate_gate_7_readiness(pkg_pass) if "Mechanical Containment" in i.gate_item)
+    assert row_pass.status == "PASS"
+    md = render_design_report_markdown(pkg_pass)
+    assert "Hub-Web Tilting Mode, Belling & Combined Shrink-Fit" in md
+    assert "1.58x" in md
+    assert "0.075 mm" in md
+    assert "1.75" in md
+    assert "high-speed trim req" in md
+
+    pdf_out = render_design_report_pdf(pkg_pass, tmp_path / "hub_web_report.pdf")
+    if pdf_out is not None:
+        assert pdf_out.is_file()
+
+    # Recommendation triggers for tilting, 2-plane balancing, and combined shrink-fit SF
+    recs = generate_engineering_recommendations(
+        RecommendationContext(
+            rotor_type="spm_halbach",
+            flux_direction="radial_inner_rotor",
+            v_dc_bus_max_v=850.0,
+            core_loss_build_factor=1.35,
+            worst_hk_margin_pct=20.0,
+            any_fault_failed=False,
+            max_irreversible_flux_drop_pct=0.0,
+            worst_sc_mech_sf=2.0,
+            winding_cont_margin_k=25.0,
+            winding_pulse_margin_k=25.0,
+            magnet_margin_k=25.0,
+            sleeve_or_bearing_margin_k=25.0,
+            fea_to_lptn_closed=True,
+            cold_soak_delta_p_pa=50000.0,
+            sleeve_min_contact_pressure_mpa=25.0,
+            sleeve_min_sf=2.0,
+            sleeve_sf_req=1.5,
+            ipm_bridge_goodman_sf=None,
+            ncr1_to_overspeed_ratio=1.8,
+            airgap_closure_pct=15.0,
+            nvh_min_modal_margin_pct=25.0,
+            svpwm_headroom_pct=10.0,
+            pwm_to_fund_ratio_at_nmax=20.0,
+            pdiv_margin_pct=15.0,
+            top_layer_k_ac=1.5,
+            cold_ucg_e_ll_pk_v=700.0,
+            passes_active_mass_nom=True,
+            passes_active_mass_worst_case=True,
+            active_mass_margin_nom_kg=1.0,
+            active_mass_margin_worst_max_kg=0.5,
+            mass_declaration_band_pct=1.0,
+            overhead_estimate_fraction_of_dry=0.2,
+            has_hub_web=True,
+            ncr_tilting_to_overspeed_ratio=1.15,
+            shrink_fit_combined_sf=1.18,
+            low_speed_two_plane_balance_valid=False,
+        )
+    )
+    titles = [r.title for r in recs]
+    assert any("tilting" in t.lower() for t in titles)
+    assert any("high-speed trim balancing" in t.lower() for t in titles)
+    assert any("torque-plus-bending shrink-fit" in t.lower() for t in titles)

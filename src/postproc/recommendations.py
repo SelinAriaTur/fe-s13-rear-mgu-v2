@@ -76,6 +76,12 @@ class RecommendationContext:
     stator_yoke_flux_density_t: Optional[float] = None
     stator_b_saturation_knee_t: Optional[float] = None
 
+    # Optional Hub-Web / Flexible Attachment Checks
+    has_hub_web: bool = False
+    ncr_tilting_to_overspeed_ratio: Optional[float] = None
+    shrink_fit_combined_sf: Optional[float] = None
+    low_speed_two_plane_balance_valid: Optional[bool] = None
+
 
 _PRIORITY_ORDER = {"P0_CRITICAL": 0, "P1_HIGH": 1, "P2_MEDIUM": 2}
 
@@ -301,6 +307,48 @@ def generate_engineering_recommendations(ctx: RecommendationContext) -> list[Eng
                 "Mandate two-plane dynamic balancing to ISO 1940-1 G0.4 at operating speed.",
             ],
             "NVH / Mechanical Lead",
+        )
+    if ctx.ncr_tilting_to_overspeed_ratio is not None and ctx.ncr_tilting_to_overspeed_ratio < 1.5:
+        _add(
+            "NEXT_ITERATION",
+            "P0_CRITICAL" if ctx.ncr_tilting_to_overspeed_ratio < 1.3 else "P1_HIGH",
+            "Rotordynamics / Hub Web",
+            "Increase rotor-to-shaft tilting (conical) critical speed margin",
+            f"N_cr_tilt/N_overspeed={ctx.ncr_tilting_to_overspeed_ratio:.2f} (<1.50)",
+            "A single central hub web has low tilting stiffness relative to rotor diametral inertia, pulling the conical BW/FW whirl modes toward operating speed.",
+            [
+                "Evaluate twin spaced hub webs (hub_web_count=2) or full-length hub support against the active mass budget.",
+                "Sweep bearing radial stiffness and confirm hub-web stiffness with a 3D elastic FEA model.",
+            ],
+            "Mechanical / Rotordynamics Lead",
+        )
+    if ctx.low_speed_two_plane_balance_valid is False:
+        _add(
+            "PROTOTYPING",
+            "P1_HIGH",
+            "Rotordynamics / Balancing",
+            "Plan high-speed trim balancing and maximize correction-plane axial span",
+            "low_speed_two_plane_balance_valid=False",
+            "Flexible-mode amplification or short correction-plane leverage prevents low-speed two-plane balancing from holding at maximum operating speed.",
+            [
+                "Add accessible two-plane balance rings spaced as wide as possible on the rotor hub ends.",
+                "Specify multi-speed / high-speed trim balancing in the prototype build plan.",
+            ],
+            "Manufacturing / Mechanical Lead",
+        )
+    if ctx.shrink_fit_combined_sf is not None and ctx.shrink_fit_combined_sf < 1.5:
+        _add(
+            "NEXT_ITERATION",
+            "P0_CRITICAL" if ctx.shrink_fit_combined_sf < 1.25 else "P1_HIGH",
+            "Mechanical / Shrink Fit",
+            "Increase combined torque-plus-bending shrink-fit margin and mitigate fretting",
+            f"shrink_fit_combined_sf={ctx.shrink_fit_combined_sf:.2f} (<1.50)",
+            "Short hub-web seat length under peak SC torque and couple unbalance bending elevates edge pressure peaks, micro-slip, and fretting wear.",
+            [
+                "Extend axial seat length, switch to twin spaced webs, or add a positive torque-transfer feature (spline/key/pin).",
+                "Evaluate anti-fretting coatings for dissimilar shaft-hub alloy pairs (e.g., Ti on steel).",
+            ],
+            "Mechanical Lead",
         )
     if ctx.airgap_closure_pct > 30.0:
         _add(

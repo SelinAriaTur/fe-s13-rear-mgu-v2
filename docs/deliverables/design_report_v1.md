@@ -5,10 +5,10 @@
 | Field | Value |
 | :--- | :--- |
 | **Report ID / Revision** | `FE_S13_Rear_MGU_v2-DR-v1` / `v1.0` |
-| **Date (UTC)** | `2026-12-26T10:23:44Z` |
+| **Date (UTC)** | `2026-12-26T13:57:21Z` |
 | **Author / Reviewer** | EM-Design-Workflow Agent / AI agent (no PE review) |
 | **Design Status / Gate 7** | `CANDIDATE_REVIEW` / **HOLD_OPEN_ISSUES** |
-| **Schema & Upstream Lock** | `v2.3` / `8d426daf214bcbe5469db770ab807382c46dfbd9` |
+| **Schema & Upstream Lock** | `v2.3` / `fcf401fc7407aa880994e406ae89b2126fbd596f` |
 | **Topology** | `radial_inner_rotor` / `spm_halbach` / `distributed` (`6`-ph, `2p=8`, `Qs=48`) |
 
 ### Executive KPI Scorecard
@@ -35,7 +35,7 @@
 | `REG-02` | Operating Speed Envelope (`max_operating_speed_rpm`, `base_speed_rpm`) | `max_operating_speed_rpm = 22,000 rpm` (`2,303.8 rad/s`; band `20,000–24,000 rpm`); `base_speed_rpm = 7,500 rpm` (`785.4 rad/s`; band `7,500–8,500 rpm`); single-speed reduction `i_gbx = 8.7:1` (`8.5–8.8:1`) on `0.710 m` rear tyres | base 7500 rpm / max 22000 rpm; OP1-OP6 feas 620V=True, 820V=True | **PASS** | `Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 13.8, p. 36 |
 | `REG-03` | Overspeed Test Factor (`overspeed_factor`) | `1.20` (`26,400 rpm` / `2,764.6 rad/s` at `22,000 rpm` max operating speed) | 1.20x (26400 rpm); sleeve_4c=True, shaft_rd=True | **PASS** | `Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1 |
 | `REG-04` | Rotor Tip-Speed Ceiling | `<= 200.0 m/s` advisory ceiling at overspeed (target `150–185 m/s` at `26,400 rpm`) | 165.2 m/s @ 26400 rpm (<= 200.0 m/s) | **PASS** | `Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 1 |
-| `REG-05` | Non-Variable Rotor Inertia | `0 DOF` relative motion among rotor components; inertia magnitude: `NOT DEFINED IN SOURCES` | 0 DOF rigid rotor (Ti-6Al-4V Grade 5 (AMS 4928), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate; p_slv=28.83 MPa, p_hub_mag=5.66 MPa, p_sh_cold/hot=47.99/60.21 MPa, adh=True) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20 |
+| `REG-05` | Non-Variable Rotor Inertia | `0 DOF` relative motion among rotor components; inertia magnitude: `NOT DEFINED IN SOURCES` | 0 DOF rigid rotor (Ti-6Al-4V Grade 5 (AMS 4928), 2x12.5 mm end webs, dr=55 um, PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate; p_slv=28.83 MPa, p_hub_mag=5.66 MPa, p_sh_cold/hot=62.46/83.92 MPa, fit_SF=1.86, adh=True) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20 |
 | `REG-06` | Structural SC Survival, Balancing & Bearing Life | `sc_mech_safety_factor_min = 1.25` under cold/hot $T_{\text{sc,pk}}$; rotor balance `ISO 21940-11 G2.5` (target `G1.0`); `bearing_min_l10h_hours = 300.0 h` (`1,080,000 s`) | SC torsion SF=17.56, adh SF=2.33, trans tor SF=25.99 (>=1.25), L10h=20010 h (>=300 h) | **PASS** | `Rear_MGU_Packaging_and_Mechanics_Assumptions.md`, Sec. 3; `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 9.1, p. 30 |
 | `REG-07` | Maximum Car / DC-Bus Voltage (`v_dc_bus_max_v`) | `<= 1,000.0 V DC` at all times on Power Bus / car (Voltage Class B: `> 60 V DC` / `> 30 V AC rms`) | V_dc_max=1000 V DC (<= 1,000 V DC; MGU phases exempt) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.6, p. 22; `FIA_Appendix-J-Art-266-Energy-Regulations_2027.pdf`, Art. 266-C.12, p. 19; `FIA_Appendix-J-Art-251-Classification-and-Definitions_2027.pdf`, Art. 251-3.1.10, p. 13 |
 | `REG-08` | Nominal & Low-SOC Loaded DC-Bus Voltage (`v_dc_bus_nominal_v`, `v_dc_bus_min_v`) | `v_dc_bus_nominal_v = 820.0 V` (`750–820 V`); `v_dc_bus_min_v = 620.0 V` (loaded low-SOC sag band `580–650 V`; absolute BMS cut-off `450 V`) | V_dc_nom=820 V, V_dc_min=620 V; OP1-OP6 feas 620V=True, 820V=True | **PASS** | `FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 2, Sec. 4.3, Sec. 9 |
@@ -87,18 +87,18 @@
 
 | File | Format | Units | Solids / Entities | Volume (cm^3) | Bounding Box (mm) | SHA-256 (12 chars) |
 | :--- | :--- | :---: | :---: | ---: | :--- | :--- |
-| `step/stator_core.step` | `STEP_AP214` | mm | 1 / 1 | 1366.25 | `[-93.0..93.0, -93.0..93.0, -75.0..75.0]` | `570cf548884e` |
-| `step/rotor_core.step` | `STEP_AP214` | mm | 1 / 1 | 297.12 | `[-43.8..43.8, -43.8..43.8, -75.0..75.0]` | `cdb7e327151c` |
-| `step/rotor_shaft.step` | `STEP_AP214` | mm | 1 / 1 | 352.81 | `[-24.0..24.0, -24.0..24.0, -157.5..157.5]` | `42bd35d46da8` |
-| `step/rotor_magnets.step` | `STEP_AP214` | mm | 128 / 128 | 615.36 | `[-56.8..56.8, -56.8..56.8, -75.0..75.0]` | `a08b802227fa` |
-| `step/rotor_sleeve.step` | `STEP_AP214` | mm | 1 / 1 | 164.70 | `[-59.8..59.8, -59.8..59.8, -75.0..75.0]` | `74ece4cc766b` |
-| `step/winding_envelope.step` | `STEP_AP214` | mm | 2 / 2 | 680.53 | `[-84.6..84.6, -84.6..84.6, -110.0..110.0]` | `a0c6dc381eda` |
-| `step/housing_envelope.step` | `STEP_AP214` | mm | 1 / 1 | 1693.32 | `[-103.0..103.0, -103.0..103.0, -137.5..137.5]` | `4662c9668bf4` |
-| `step/motor_assembly.step` | `STEP_AP214` | mm | 135 / 135 | 5170.09 | `[-103.0..103.0, -103.0..103.0, -157.5..157.5]` | `e554be7e0b19` |
-| `dxf/stator_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 772 | - | `[-102.3..102.3, -102.3..102.3, 0.0..0.0]` | `6c7f39076304` |
-| `dxf/rotor_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 33 | - | `[-48.1..48.1, -48.1..48.1, 0.0..0.0]` | `d6b586637b8d` |
-| `dxf/magnet_segment_2d.dxf` | `DXF_R2010` | mm | 0 / 17 | - | `[-62.4..62.4, -62.4..62.4, 0.0..0.0]` | `286321125e93` |
-| `dxf/motor_cross_section_2d.dxf` | `DXF_R2010` | mm | 0 / 871 | - | `[-113.3..113.3, -113.3..113.3, 0.0..0.0]` | `bf9cf1770ac7` |
+| `step/stator_core.step` | `STEP_AP214` | mm | 1 / 1 | 1366.25 | `[-93.0..93.0, -93.0..93.0, -75.0..75.0]` | `daa688085e95` |
+| `step/rotor_core.step` | `STEP_AP214` | mm | 1 / 1 | 297.12 | `[-43.8..43.8, -43.8..43.8, -75.0..75.0]` | `7ef2318c7dc0` |
+| `step/rotor_shaft.step` | `STEP_AP214` | mm | 1 / 1 | 352.81 | `[-24.0..24.0, -24.0..24.0, -157.5..157.5]` | `dcc3bcbed757` |
+| `step/rotor_magnets.step` | `STEP_AP214` | mm | 128 / 128 | 615.36 | `[-56.8..56.8, -56.8..56.8, -75.0..75.0]` | `84a43767f3ce` |
+| `step/rotor_sleeve.step` | `STEP_AP214` | mm | 1 / 1 | 164.70 | `[-59.8..59.8, -59.8..59.8, -75.0..75.0]` | `52b4a18aa834` |
+| `step/winding_envelope.step` | `STEP_AP214` | mm | 2 / 2 | 680.53 | `[-84.6..84.6, -84.6..84.6, -110.0..110.0]` | `4b269a1891ae` |
+| `step/housing_envelope.step` | `STEP_AP214` | mm | 1 / 1 | 1693.32 | `[-103.0..103.0, -103.0..103.0, -137.5..137.5]` | `ddc91926cb0b` |
+| `step/motor_assembly.step` | `STEP_AP214` | mm | 135 / 135 | 5170.09 | `[-103.0..103.0, -103.0..103.0, -157.5..157.5]` | `986828889466` |
+| `dxf/stator_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 772 | - | `[-102.3..102.3, -102.3..102.3, 0.0..0.0]` | `f37bbcc7b112` |
+| `dxf/rotor_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 33 | - | `[-48.1..48.1, -48.1..48.1, 0.0..0.0]` | `291a5464c3ec` |
+| `dxf/magnet_segment_2d.dxf` | `DXF_R2010` | mm | 0 / 17 | - | `[-62.4..62.4, -62.4..62.4, 0.0..0.0]` | `e07e5f1ecdff` |
+| `dxf/motor_cross_section_2d.dxf` | `DXF_R2010` | mm | 0 / 871 | - | `[-113.3..113.3, -113.3..113.3, 0.0..0.0]` | `1fab2f644916` |
 
 ## 4. Electromagnetic Performance, Winding & Loss Breakdown
 
@@ -154,10 +154,11 @@
 | :--- | :--- | :--- |
 | Sleeve 4-Corner Contact Pressure | `28.83 MPa` (cold_overspeed), hub-mag `5.66 MPa` | Hoop SF `1.61` / Radial SF `N/A (compressive)` |
 | Shaft Torsion SF (Cold `T_sc,pk`) / Adhesive SF | `17.56` / `2.33` | Survives worst-case fault torque |
-| 1st Bending Critical Speed `N_cr1` | `43613 RPM` (`1.65x` overspeed) | Target `>= 1.30x` |
-| Bearing `L10h` / Dynamic Airgap Closure | `20010 h` / `55.8%` | Mechanical gap `1.250 mm`, net clearance `0.850 mm` (floor `1.000 mm`) |
+| 1st Bending Critical Speed `N_cr1` | `59383 RPM` (`2.25x` overspeed) | Target `>= 1.30x` |
+| Bearing `L10h` / Dynamic Airgap Closure | `20010 h` / `63.8%` | Mechanical gap `1.250 mm`, net clearance `0.850 mm` (floor `1.000 mm`) |
 | Dominant NVH Radial Mode & Modal Margin | Mode `r=24` @ `3000 Hz` | Modal separation `70.9%` |
 | Torsional Campbell Crossings & Stage 6 Transient Check | `1*fe` @ `10921 RPM`, `2*fe` @ `5461 RPM`, `6*fe` @ `1820 RPM`, `12*fe` @ `910 RPM` | Peak shear `23.8 MPa`, SF `25.99` - `PASS (SF 25.99 >= 1.25)` |
+| Hub-Web Tilting Mode, Belling & Combined Shrink-Fit | `N_cr,tilt` 90980 RPM (`3.45x`), Belling `0.023 mm` | Combined Fit SF `1.86`, Low-Speed 2-Plane Bal `YES` |
 
 ## 9. DFM Tolerance Stack-Up & Pareto Optimization
 
@@ -203,24 +204,24 @@
   - Increase magnet radial thickness or chamfer pole corners (0.3-0.5 mm) to relieve tooth-tip slot-opening concentration.
   - Verify nonlinear 2nd-quadrant recoil re-solve across CASE-04/CASE-05 ODE peaks and check higher-HcJ magnet grade option.
 
-### `REC-02` [P1_HIGH] (DFM_PROCUREMENT) — Recover active mass margin under worst-case manufacturing tolerances
+### `REC-02` [P0_CRITICAL] (NEXT_ITERATION) — Tighten concentricity tolerances to guard dynamic air-gap clearance
+- **Domain / Owner:** Tolerance / Airgap | `Mechanical / DFM Lead`
+- **Trigger:** `airgap_closure=63.8% (>30%)`
+- **Rationale:** Combined thermal expansion, centrifugal growth, bearing play, and shaft deflection consume >30% of mechanical gap.
+  - Add tight pilot spigots on DE/NDE endbells and measure runout post-shrink-fit.
+
+### `REC-03` [P1_HIGH] (DFM_PROCUREMENT) — Recover active mass margin under worst-case manufacturing tolerances
 - **Domain / Owner:** Mass Budget & BOM | `Chief Engineer / Manufacturing`
 - **Trigger:** `active_margin_nom=+0.064 kg, worst_max=-0.975 kg`
 - **Rationale:** Upper-bound stacking factor, stack length, and resin pickup tolerances push active mass close to or over the limit.
   - Audit end-winding overhang reduction and lamination stacking-factor guarantee with core stamper.
   - Weigh first-article lamination stack, magnets, and wound stator prior to housing assembly.
 
-### `REC-03` [P1_HIGH] (NEXT_ITERATION) — Assess synchronous PWM / carrier harmonic losses at maximum speed
+### `REC-04` [P1_HIGH] (NEXT_ITERATION) — Assess synchronous PWM / carrier harmonic losses at maximum speed
 - **Domain / Owner:** Inverter / PWM Harmonics | `Power Electronics Lead`
 - **Trigger:** `f_sw/f_e_max=13.6 (<15)`
 - **Rationale:** Low carrier-to-fundamental ratio amplifies PWM ripple currents, rotor sleeve/magnet eddy heating, and sideband NVH.
   - Verify SiC switching loss thermal budget for higher f_sw or implement synchronized space-vector modulation above base speed.
-
-### `REC-04` [P1_HIGH] (NEXT_ITERATION) — Tighten concentricity tolerances to guard dynamic air-gap clearance
-- **Domain / Owner:** Tolerance / Airgap | `Mechanical / DFM Lead`
-- **Trigger:** `airgap_closure=55.8% (>30%)`
-- **Rationale:** Combined thermal expansion, centrifugal growth, bearing play, and shaft deflection consume >30% of mechanical gap.
-  - Add tight pilot spigots on DE/NDE endbells and measure runout post-shrink-fit.
 
 ### `REC-05` [P1_HIGH] (PROTOTYPING) — Validate hardware Active Short-Circuit (ASC) latching & cold UCG transition
 - **Domain / Owner:** Fault Protection / Inverter | `Power Electronics Lead`
@@ -279,9 +280,9 @@
 | Inverter SVPWM, UCG/ASC & PDIV Co-Design | SVPWM >= 0%, PDIV >= 0%, PWM ratio/PF/UCG safe state ok (PF/ASC waivable) | SVPWM +9.3%, PDIV +31.0%, PF 0.85, PWM 13.6, I_ch 306 Arms | **FAIL** |
 | Fault Demagnetization & T_sc_pk Survival | All contract cases PASS, recoil drop < 1.0% (confirm if H_k<=0%), mech SF >= 1.25 | min H_k=-12.3%, max drop=0.04%, min SC SF=17.56, missing=0, failed=0 | **PASS** |
 | Coupled Thermal LPTN Closure | FEA-to-LPTN closed & required steady/pulse/1-ph stall/soak-back/coolant limits met | Closed=True, Wdg=96.2 C, Mag=145.8 C, Stall=151.3 C, Soak=146.8 C | **PASS** |
-| Mechanical Containment, Shaft & Rotordynamics | p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25 | N_cr1=1.65x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=55.8%, NVH_margin=70.9%, tor_trans=PASS (25.99) | **FAIL** |
+| Mechanical Containment, Shaft & Rotordynamics | p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25, hub_web(N_cr_tilt>=1.3x, fit_SF>=1.25, belling) | N_cr1=2.25x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=63.8%, NVH_margin=70.9%, tor_trans=PASS (25.99), N_cr_tilt=3.45x, fit_SF=1.86, belling=0.023mm | **FAIL** |
 | CAD Deliverables (STEP AP214 & 2D DXF) | Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass | STEP=True, DXF=True, Clashes=0, CAD-vs-FEA=PASS | **PASS** |
-| Upstream Library Provenance | library_lock.json SHA recorded | 8d426daf214bcbe5469db770ab807382c46dfbd9 | **PASS** |
+| Upstream Library Provenance | library_lock.json SHA recorded | fcf401fc7407aa880994e406ae89b2126fbd596f | **PASS** |
 
 ### Assumed Engineering Defaults
 
@@ -304,15 +305,20 @@
 | `airgap_emissivity_eff` | `0.45` | `dimensionless` | Default effective radiative emissivity across air gap |
 | `k_stator_iron_axial_w_mk` | `1.5` | `W/(m*K)` | Default laminated stator core axial through-stack thermal conductivity |
 | `k_stator_bore_sleeve_w_mk` | `0.2` | `W/(m*K)` | Default composite/polymer stator-bore oil-containment sleeve thermal conductivity |
+| `shaft_poisson` | `0.3` | `dimensionless` | Default shaft alloy steel Poisson ratio |
+| `rotor_modal_damping_ratio` | `0.02` | `dimensionless` | Default structural/bearing modal damping ratio zeta for synchronous unbalance response |
+| `shrink_fit_edge_concentration_factor` | `1.5` | `dimensionless` | Default elastic edge contact-pressure concentration factor at finite shrink-fit hub seat ends |
 | `core_loss_hf_extrapolation` | `1000` | `Hz` | VACOFLUX 48 CSV ends at 1000 Hz; Bertotti fit physically anchors kc above 1000 Hz [Case Study Assumption]. |
 | `cold_energized_temp_c` | `0` | `degC` | RECOMA 35E CSV starts at 20 C; racing energized floor set to 0 C (storage remains -20 C) [Case Study Assumption]. |
+| `hub_web_bearing_span_note_m` | `0.215` | `m` | Coupled rotordynamics evaluated at 215 mm CAD/5.2b bearing span (config/design_requirements.json lists 265 mm); 2x12.5 mm end webs pass >=1.3x under both (2.25x @ 215 mm, 1.72x @ 265 mm). |
+| `hub_web_uneven_single_seat_sf` | `1.486` | `dimensionless` | 2x12.5 mm end webs @ 55 um fit give SF=1.49 (>=1.25) under 1.25x uneven single-web torque share; apply anti-fretting coating (DLC/TiN/MoS2) & verify mu by coupon test. |
 
 ### 12.1 Engineering Sign-Off & 3D / Test Handoff Checklist
 
 - [ ] **Electrical / Insulation / Inverter:** Confirm 3D FEA / motorette LCR L_ew & R_ew; 2D/3D eddy FEA if high-frequency skin or bundle circulation flagged; IEC 60034-18-41 aged repetitive-impulse PDIV test (exact SiC dV/dt & IVIC), reinforced vs. basic creepage at HV chassis interfaces, oil degassing/bubble control if claiming oil-immersed PDIV credit; SiC SOA/SC desat under cold I_sc,pk & I^2t, <10 us ASC latch, DC-link ripple thermal life, resolver latency calibration, and shaft-voltage / hybrid-bearing EDM test plan.
 - [ ] **Electromagnetics & Fault Transients:** Run 3D EM FEA check for axial end-fringing and 3D eddy reaction shielding when L_stk/D_g < 0.5 or is_reaction_limited=True; run nonlinear FEA recoil re-solve whenever demag patch margin < 5%; correlate dyno / ring-core iron loss and core build factor; confirm constant-speed fault assumptions, 6-phase healthy-channel clamping if channel2_diode_rectifying=True, and V- vs. helical-skew thrust.
 - [ ] **Thermal & Cooling Hydraulics:** Validate 3D CHT CFD & instrumented thermocouples for end-winding spray shadows, VPI top-bar voids, and local coking/boiling flux (re-run ONB/CHF using Stage 6 FEA losses); sweep bench pressure drop across t_ambient_min_c..T_out_max including minor manifold K-losses and pump-speed flow derating; confirm hot-corner shrink-fit contact pressure, bearing thermal path, and oil-flooded gap properties if unsealed.
-- [ ] **Mechanical, Rotordynamics & BOM:** Run 3D elastoplastic structural FEA on IPM bridge fillets / outer-rotor ring overspeed (with magnet centrifugal load) and 3D stator-housing modal FEA; verify 3D rotordynamics (gyroscopic whirl, shrink-fit & spline stiffness), bearing d_m*N, axial endplay, and shaft-vs-ring delta-CTE (halving diametral ISO fits); confirm OD-ground sleeve operational delta growth & CFRP creep witness-ring tests; reconcile final 3D CAD masses.
+- [ ] **Mechanical, Rotordynamics & BOM:** Run 3D elastoplastic structural FEA on IPM bridge fillets / outer-rotor ring overspeed (with magnet centrifugal load) and 3D stator-housing modal FEA; verify 3D rotordynamics (gyroscopic whirl, hub-web tilting/conical modes, two-plane balancing validity, unsupported hub-end radial belling, short-seat shrink-fit fretting & spline stiffness), bearing d_m*N, axial endplay, and shaft-vs-ring delta-CTE (halving diametral ISO fits); confirm OD-ground sleeve operational delta growth & CFRP creep witness-ring tests; reconcile final 3D CAD masses.
 
 - **MCU Controls Handoff:** `docs/flux_map_lut.csv` (amplitude-invariant Park peak currents `(i_d_pk, i_q_pk)` -> `psi_d, psi_q, T_e`).
 - **3D CAD / Structural / CFD Handoff:** `cad/step/motor_assembly.step`, individual part STEPs, `cad/dxf/*.dxf`, and `cad/cad_manifest.json`.

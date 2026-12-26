@@ -1014,113 +1014,96 @@ def _solve_3d_tet10_modal_scipy(msh_path: Path, e_pa: float, nu: float, rho: flo
 
 
 def run_3d_gyroscopic_rotordynamics(cfg: Any, cand: dict[str, Any]) -> dict[str, Any]:
-    """Assemble 3D Timoshenko/Euler-Bernoulli gyroscopic rotor FEM (M q'' + Omega G q' + K q = 0)."""
-    print("[2C-5] Running 3D gyroscopic Campbell rotordynamics & bearing axial ΔCTE check...")
+    """Run coupled stepped-shaft (48/35 mm) + flexible 2x12.5 mm end-web gyroscopic rotordynamics."""
+    from src.config_adapters import build_hub_web_rotordynamics_kwargs
+    from src.mechanics.rotor_mechanics import (
+        compute_rotor_inertias_kg_m2,
+        evaluate_coupled_rotor_rotordynamics,
+        evaluate_hub_web_stiffness,
+    )
+    from src.postproc.build_stage7_deliverables import (
+        BEARING_JOURNAL_DIAMETER_M,
+        HUB_WEB_AXIAL_THICKNESS_M,
+        HUB_WEB_COUNT,
+        HUB_WEB_RADIAL_INTERFERENCE_M,
+        SHAFT_CENTER_SPAN_M,
+        build_frozen_cad_geometry,
+    )
+
+    print("[2C-5] Running coupled stepped-shaft + 2x12.5mm end-web gyroscopic Campbell rotordynamics & ΔCTE check...")
     g = cand["geom"]
     rc = cfg.rotor_core_and_shaft
     reg = cfg.regulatory_envelope
     d_o = float(g["shaft_outer_diameter_m"])
-    d_i = float(rc.shaft_inner_diameter_m)
     l_span = float(g["bearing_span_m"])
-    l_ov = float(rc.overhang_length_m)
     l_stk = float(g["stack_length_m"])
-    e_sh = float(rc.shaft_youngs_modulus_pa)
-    rho_sh = float(rc.shaft_mass_density_kg_m3 or 7750.0)
-    k_brg = float(rc.bearing_radial_stiffness_n_m or 2.5e8)
     n_os_rpm = float(reg.max_operating_speed_rpm) * float(reg.overspeed_factor)
 
-    area_sh = 0.25 * math.pi * (d_o**2 - d_i**2)
-    i_sh = (math.pi / 64.0) * (d_o**4 - d_i**4)
-
-    # 8-element rotor shaft mesh: NDE brg (z=0) -> rotor mid (z=l_span/2) -> DE brg (z=l_span) -> stub (z=l_span+l_ov)
-    z_nodes = np.array([0.0, 0.0325, 0.065, 0.1075, 0.150, 0.1825, l_span, l_span + l_ov])
-    n_nodes = len(z_nodes)
-    n_dof = 4 * n_nodes  # per node: [ux, uy, thx, thy] (right-hand rule: thx = -duy/dz, thy = dux/dz)
-
-    m_mat = np.zeros((n_dof, n_dof))
-    g_mat = np.zeros((n_dof, n_dof))
-    k_mat = np.zeros((n_dof, n_dof))
-
-    for e in range(n_nodes - 1):
-        le = float(z_nodes[e + 1] - z_nodes[e])
-        # Stiffness matrix for 2D bending (x-z and y-z uncoupled in K)
-        c_k = e_sh * i_sh / (le**3)
-        k_1d = c_k * np.array([
-            [12, 6 * le, -12, 6 * le],
-            [6 * le, 4 * le**2, -6 * le, 2 * le**2],
-            [-12, -6 * le, 12, -6 * le],
-            [6 * le, 2 * le**2, -6 * le, 4 * le**2],
-        ])
-        m_1d = (rho_sh * area_sh * le / 420.0) * np.array([
-            [156, 22 * le, 54, -13 * le],
-            [22 * le, 4 * le**2, 13 * le, -3 * le**2],
-            [54, 13 * le, 156, -22 * le],
-            [-13 * le, -3 * le**2, -22 * le, 4 * le**2],
-        ])
-        ix = [4 * e, 4 * e + 3, 4 * (e + 1), 4 * (e + 1) + 3]  # [ux, thy]
-        iy = [4 * e + 1, 4 * e + 2, 4 * (e + 1) + 1, 4 * (e + 1) + 2]  # [uy, thx]
-        sy = np.array([1.0, -1.0, 1.0, -1.0])
-        k_mat[np.ix_(ix, ix)] += k_1d
-        k_mat[np.ix_(iy, iy)] += (sy[:, None] * sy[None, :]) * k_1d
-        m_mat[np.ix_(ix, ix)] += m_1d
-        m_mat[np.ix_(iy, iy)] += (sy[:, None] * sy[None, :]) * m_1d
-
-    # Add lumped rotor active stack (hub + magnets + sleeve) distributed across nodes 2, 3, 4
-    m_rot = float(cand["masses_kg"]["hub"]) + float(cand["masses_kg"]["magnet"]) + float(cand["masses_kg"]["sleeve"])
+    cad_geom = build_frozen_cad_geometry(cfg, cand)
     r_ro = 0.5 * float(g["airgap_diameter_m"]) - float(g["mechanical_airgap_m"])
-    r_ri = r_ro - float(g["rotor_sleeve_thickness_m"]) - float(g["magnet_thickness_m"]) - float(g["rotor_hub_thickness_m"])
-    i_p_rot = 0.5 * m_rot * (r_ro**2 + r_ri**2)
-    i_d_rot = 0.25 * m_rot * (r_ro**2 + r_ri**2) + (1.0 / 12.0) * m_rot * (l_stk**2)
-    for idx, wt in ((2, 0.25), (3, 0.50), (4, 0.25)):
-        m_mat[4 * idx, 4 * idx] += wt * m_rot
-        m_mat[4 * idx + 1, 4 * idx + 1] += wt * m_rot
-        m_mat[4 * idx + 2, 4 * idx + 2] += wt * i_d_rot
-        m_mat[4 * idx + 3, 4 * idx + 3] += wt * i_d_rot
-        # Gyroscopic coupling between thx and thy: Ip * (thx*thy' - thy*thx')
-        g_mat[4 * idx + 2, 4 * idx + 3] += wt * i_p_rot
-        g_mat[4 * idx + 3, 4 * idx + 2] -= wt * i_p_rot
+    r_mag_out = r_ro - float(g["rotor_sleeve_thickness_m"])
+    r_hub_out = r_mag_out - float(g["magnet_thickness_m"])
+    r_ri = r_hub_out - float(g["rotor_hub_thickness_m"])
+    r_sh_out = 0.5 * d_o
+    rho_hub = float(rc.mass_density_kg_m3)
 
-    # Hybrid ceramic bearing radial stiffness at NDE (node 0) and DE (node 6)
-    for b_idx in (0, 6):
-        k_mat[4 * b_idx, 4 * b_idx] += k_brg
-        k_mat[4 * b_idx + 1, 4 * b_idx + 1] += k_brg
+    rot_in = compute_rotor_inertias_kg_m2(
+        stack_length_m=l_stk,
+        shaft_outer_radius_m=r_sh_out,
+        shaft_inner_radius_m=r_sh_out,
+        shaft_length_m=l_stk,
+        shaft_density_kg_m3=0.0,
+        hub_inner_radius_m=r_ri,
+        hub_outer_radius_m=r_hub_out,
+        hub_density_kg_m3=rho_hub,
+        magnet_inner_radius_m=r_hub_out,
+        magnet_outer_radius_m=r_mag_out,
+        magnet_density_kg_m3=float(cfg.permanent_magnet.mass_density_kg_m3),
+        sleeve_inner_radius_m=r_mag_out,
+        sleeve_outer_radius_m=r_ro,
+        sleeve_density_kg_m3=float(cfg.rotor_sleeve.mass_density_kg_m3),
+    )
+    m_web_tot = math.pi * (r_ri**2 - r_sh_out**2) * cad_geom.hub_web_total_axial_thickness_m * rho_hub
+    m_web1 = m_web_tot / max(1, cad_geom.hub_web_count)
+    jp_webs = 0.5 * m_web_tot * (r_sh_out**2 + r_ri**2)
+    id_webs = sum(
+        (1.0 / 12.0) * m_web1 * (3.0 * (r_sh_out**2 + r_ri**2) + HUB_WEB_AXIAL_THICKNESS_M**2) + m_web1 * (zc**2)
+        for zc in cad_geom.hub_web_z_centers_m
+    )
+    m_body = rot_in.total_rotor_mass_kg + m_web_tot
+    i_p_rot = rot_in.j_polar_kg_m2 + jp_webs
+    i_d_rot = rot_in.i_transverse_kg_m2 + id_webs
 
-    # Solve state-space eigenproblem across 0..30,000 rpm
-    m_inv = np.linalg.inv(m_mat)
-    speeds_rpm = np.linspace(0.0, 30000.0, 13)
+    web_kw, rd_kw, _ = build_hub_web_rotordynamics_kwargs(
+        cfg,
+        cad_geom,
+        rotor_body_mass_kg=m_body,
+        rotor_polar_inertia_kg_m2=i_p_rot,
+        rotor_transverse_inertia_kg_m2=i_d_rot,
+        bearing_span_m=l_span,
+    )
+    ws = evaluate_hub_web_stiffness(**web_kw)
+    rd = evaluate_coupled_rotor_rotordynamics(
+        **rd_kw,
+        web_stiffness=ws,
+        center_section_length_m=SHAFT_CENTER_SPAN_M,
+        max_campbell_rpm=30000.0,
+        n_campbell_points=13,
+    )
+    n_cr1_bw = float(rd.n_cr_trans_bw_rpm or rd.n_cr_min_rpm)
+    n_cr1_fw = float(rd.n_cr_trans_fw_rpm or rd.n_cr_min_rpm)
+    n_tilt_bw = float(rd.n_cr_tilting_bw_rpm) if rd.n_cr_tilting_bw_rpm is not None else float("nan")
+    n_tilt_fw = float(rd.n_cr_tilting_fw_rpm) if rd.n_cr_tilting_fw_rpm is not None else float("nan")
     campbell: list[dict[str, float]] = []
-    for spd in speeds_rpm:
-        om = spd * 2.0 * math.pi / 60.0
-        a_sys = np.block([
-            [np.zeros((n_dof, n_dof)), np.eye(n_dof)],
-            [-m_inv @ k_mat, -om * (m_inv @ g_mat)],
-        ])
-        eigs = linalg.eigvals(a_sys)
-        pos_hz = sorted([float(np.abs(ev.imag) / (2.0 * math.pi)) for ev in eigs if ev.imag > 10.0])
+    for idx, spd in enumerate(rd.campbell_speeds_rpm):
         campbell.append({
             "speed_rpm": round(float(spd), 1),
-            "sync_1x_hz": round(float(spd / 60.0), 2),
-            "bw1_hz": round(pos_hz[0], 2),
-            "fw1_hz": round(pos_hz[1], 2),
-            "bw2_hz": round(pos_hz[2], 2),
-            "fw2_hz": round(pos_hz[3], 2),
+            "sync_1x_hz": round(float(spd) / 60.0, 2),
+            "bw1_hz": round(float(rd.campbell_modes_hz["mode_1"][idx]), 2),
+            "fw1_hz": round(float(rd.campbell_modes_hz["mode_2"][idx]), 2),
+            "bw2_hz": round(float(rd.campbell_modes_hz["mode_3"][idx]), 2),
+            "fw2_hz": round(float(rd.campbell_modes_hz["mode_4"][idx]), 2),
         })
-
-    # Find exact BW1 and FW1 synchronous critical speed crossings (f = rpm/60)
-    def _find_crossing(key: str) -> float:
-        sp = np.array([c["speed_rpm"] for c in campbell])
-        df = np.array([c[key] - c["sync_1x_hz"] for c in campbell])
-        # Linear extrapolate from 30,000 rpm if above range
-        if df[-1] > 0.0:
-            slope = (df[-1] - df[-2]) / (sp[-1] - sp[-2])
-            return float(sp[-1] - df[-1] / min(slope, -1e-6))
-        for i in range(len(df) - 1):
-            if df[i] >= 0.0 and df[i + 1] <= 0.0:
-                return float(sp[i] + df[i] / (df[i] - df[i + 1]) * (sp[i + 1] - sp[i]))
-        return float("nan")
-
-    n_cr1_bw = _find_crossing("bw1_hz")
-    n_cr1_fw = _find_crossing("fw1_hz")
 
     # Bearing axial thermal expansion & ΔCTE ISO fit clearance (-20..150 C)
     brg_fit = evaluate_bearing_axial_thermal_and_fit(
@@ -1137,12 +1120,21 @@ def run_3d_gyroscopic_rotordynamics(cfg: Any, cand: dict[str, Any]) -> dict[str,
         bearing_static_load_p0_n=1800.0,
     )
 
+    spacing_mm = (cad_geom.hub_web_axial_spacing_m or 0.0) * 1e3
     return {
+        "hub_web_config": f"{HUB_WEB_COUNT}x{HUB_WEB_AXIAL_THICKNESS_M*1e3:.1f}mm end webs, spacing={spacing_mm:.1f}mm, dr={HUB_WEB_RADIAL_INTERFERENCE_M*1e6:.0f}um",
+        "web_k_radial_gn_m": round(ws.k_radial_n_m / 1e9, 3),
+        "web_k_tilting_mnm_rad": round(ws.k_tilting_nm_rad / 1e6, 3),
         "n_cr1_bw_rpm": round(n_cr1_bw, 0),
         "n_cr1_fw_rpm": round(n_cr1_fw, 0),
+        "n_cr_tilting_bw_rpm": round(n_tilt_bw, 0),
+        "n_cr_tilting_fw_rpm": round(n_tilt_fw, 0),
         "n_cr1_bw_to_overspeed_ratio": round(n_cr1_bw / n_os_rpm, 3),
         "n_cr1_fw_to_overspeed_ratio": round(n_cr1_fw / n_os_rpm, 3),
-        "passes_1p3x_overspeed": (n_cr1_bw / n_os_rpm) >= 1.30,
+        "n_cr_tilting_to_overspeed_ratio": round(float(rd.n_cr_tilting_margin_ratio), 3)
+        if rd.n_cr_tilting_margin_ratio is not None
+        else None,
+        "passes_1p3x_overspeed": bool(rd.passed),
         "campbell_curve": campbell,
         "bearing_axial_thermal_fit": {
             "passed": bool(brg_fit.passed),
@@ -1215,7 +1207,10 @@ def _plot_handoff_summary(
     ax.plot(sp, [c["fw1_hz"] for c in cb], "-", color="#1F77B4", lw=2, label="1st FW Whirl")
     ax.plot(sp, [c["sync_1x_hz"] for c in cb], ":", color="k", lw=1.5, label="1× Synchronous")
     ax.axvline(26400, color="#D62728", ls="-.", lw=1.2, label="N_overspeed (26.4k)")
-    ax.set_title(f"3D Gyroscopic Campbell (N_cr1 BW={rd_res['n_cr1_bw_rpm']:.0f} rpm)")
+    ax.set_title(
+        f"2×12.5mm Web Campbell (N_cr1={rd_res['n_cr1_bw_rpm']:.0f}, Tilt={rd_res['n_cr_tilting_bw_rpm']:.0f} rpm)",
+        fontsize=10.5,
+    )
     ax.set_xlabel("Speed (rpm)")
     ax.set_ylabel("Frequency (Hz)")
     ax.grid(alpha=0.3)
@@ -1307,8 +1302,9 @@ def run_multiphysics_3d_fea(project_root: Path | str | None = None) -> dict[str,
         f"- **BC/Geometry Comparison:** {modal_res['bc_comparison_vs_2d']}",
         "",
         "## 5. 3D Gyroscopic Campbell Rotordynamics & Bearing `ΔCTE`",
-        f"- 1st Backward Whirl `N_cr1,BW`: **`{rd_res['n_cr1_bw_rpm']:.0f} rpm`** (`{rd_res['n_cr1_bw_to_overspeed_ratio']:.2f}× N_ov`)",
-        f"- 1st Forward Whirl `N_cr1,FW`: **`{rd_res['n_cr1_fw_rpm']:.0f} rpm`** (`{rd_res['n_cr1_fw_to_overspeed_ratio']:.2f}× N_ov`)",
+        f"- Hub-web coupling: `{rd_res['hub_web_config']}` (`K_r = {rd_res['web_k_radial_gn_m']:.3f} GN/m`, `K_θ = {rd_res['web_k_tilting_mnm_rad']:.2f} MN·m/rad`)",
+        f"- 1st Translational BW / FW: **`{rd_res['n_cr1_bw_rpm']:.0f}` / `{rd_res['n_cr1_fw_rpm']:.0f} rpm`** (`{rd_res['n_cr1_bw_to_overspeed_ratio']:.2f}×` / `{rd_res['n_cr1_fw_to_overspeed_ratio']:.2f}× N_ov`)",
+        f"- 1st Tilting (Conical) BW / FW: **`{rd_res['n_cr_tilting_bw_rpm']:.0f}` / `{rd_res['n_cr_tilting_fw_rpm']:.0f} rpm`** (`{rd_res['n_cr_tilting_to_overspeed_ratio']:.2f}× N_ov`)",
         f"- `>= 1.30× N_overspeed` (`34,320 rpm`): **`{'PASS' if rd_res['passes_1p3x_overspeed'] else 'FAIL'}`**",
         f"- Bearing axial thermal fit (`ΔCTE`): **`{'PASS' if rd_res['bearing_axial_thermal_fit']['passed'] else 'FAIL'}`** (`ΔL = {rd_res['bearing_axial_thermal_fit']['axial_delta_expansion_mm']:.3f} mm`, `S_0 = {rd_res['bearing_axial_thermal_fit']['static_safety_s0']:.2f}`)",
         "",

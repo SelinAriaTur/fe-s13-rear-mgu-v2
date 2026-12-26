@@ -8,7 +8,7 @@
   },
   "library_provenance": {
     "upstream_repo": "EM-Design-Workflow",
-    "upstream_commit_sha": "8d426daf214bcbe5469db770ab807382c46dfbd9",
+    "upstream_commit_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
     "library_lock_file": "library_lock.json"
   },
   "machine_topology": {

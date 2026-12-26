@@ -84,6 +84,13 @@ DEFAULT_PHYSICAL_CONSTANTS: dict[str, tuple[float, str, str]] = {
     "bearing_friction_coeff": (0.0015, "dimensionless", "Default bearing load-dependent Coulomb friction coefficient"),
     "bearing_lubricant_kinematic_viscosity_m2_s": (1.5e-5, "m^2/s", "Default bearing lubricant kinematic viscosity at operating temperature (15 cSt)"),
     "bearing_palmgren_f0": (2.0, "dimensionless", "Default Palmgren viscous drag factor f0 (grease/oil-mist lubricated ball bearing)"),
+    "rotor_modal_damping_ratio": (0.02, "dimensionless", "Default structural/bearing modal damping ratio zeta for synchronous unbalance response"),
+    "shrink_fit_edge_concentration_factor": (1.5, "dimensionless", "Default elastic edge contact-pressure concentration factor at finite shrink-fit hub seat ends"),
+    "unbalance_magnet_mass_scatter_frac": (0.005, "dimensionless", "Default magnet segment mass scatter fraction (+/-0.5%) for initial unbalance budget"),
+    "unbalance_magnet_radial_tol_m": (5.0e-5, "m", "Default radial/positional magnet seating tolerance (50 um) for initial unbalance budget"),
+    "unbalance_hub_tir_m": (2.5e-5, "m", "Default rotor hub total indicator runout TIR (25 um) for initial unbalance budget"),
+    "unbalance_shrink_fit_ecc_m": (1.5e-5, "m", "Default shrink-fit radial seating eccentricity (15 um) for initial unbalance budget"),
+    "unbalance_shrink_fit_tilt_rad": (2.0e-4, "rad", "Default shrink-fit angular cocking/squareness error (0.2 mrad) for couple unbalance budget"),
 }
 
 

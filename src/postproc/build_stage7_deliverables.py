@@ -29,7 +29,11 @@ from src.cad.geometry_model import (
     build_cad_geometry_from_config,
     verify_cad_matches_fea_geometry,
 )
-from src.config_adapters import build_cfrp_sleeve_kwargs, build_shaft_hub_shrink_fit_kwargs
+from src.config_adapters import (
+    build_cfrp_sleeve_kwargs,
+    build_hub_web_rotordynamics_kwargs,
+    build_shaft_hub_shrink_fit_kwargs,
+)
 from src.config_loader import DesignRequirements, load_design_requirements
 from src.fea.em_analysis import BertottiFitQualityCheck
 from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH, DEFAULT_METADATA_PATH
@@ -37,9 +41,15 @@ from src.fea.solver_runner import DEFAULT_CHECKPOINT_JSON_PATH
 from src.materials.helpers import park_rms_to_peak, svpwm_voltage_limits
 from src.materials.material_defaults import AssumedProperty
 from src.mechanics.rotor_mechanics import (
+    compute_rotor_inertias_kg_m2,
     evaluate_cfrp_sleeve_4corner,
+    evaluate_coupled_rotor_rotordynamics,
     evaluate_dynamic_airgap_budget,
+    evaluate_hub_axial_growth_profile,
+    evaluate_hub_web_stiffness,
+    evaluate_shrink_fit_combined_load,
     evaluate_shrink_fits,
+    evaluate_unbalance_and_balancing,
 )
 from src.postproc.bom_and_mass import (
     BomAndMassRollup,
@@ -97,10 +107,14 @@ DEFAULT_LOCK_JSON_PATH = Path("library_lock.json")
 DEFAULT_3D_MULTIPHYSICS_JSON_PATH = Path("docs/handoff/multiphysics_3d_results.json")
 DEFAULT_DETAILED_BOM_CSV_PATH = Path("docs/handoff/detailed_bom_rollup.csv")
 
-# Confirmed frozen design constants (solid hub web per audit finding so Lamé shrink-fit holds)
-HUB_WEB_AXIAL_THICKNESS_M = 0.025
+# Confirmed frozen design constants: 2 solid 12.5 mm Ti-6Al-4V end webs (z = +/-68.75 mm)
+# per Stage A multi-web study (higher K_theta, 2.5x lower hub bending stress vs 4x6.25 mm,
+# cleaner stepped-seat/assembly, and 55 um fit lifting 1.25x uneven single-web SF to 1.49 >= 1.25).
+HUB_WEB_COUNT = 2
+HUB_WEB_AXIAL_THICKNESS_M = 0.0125
+HUB_WEB_AXIAL_SPACING_M = 0.1375  # active_stack_length_m - HUB_WEB_AXIAL_THICKNESS_M
 HUB_WEB_LIGHTEN_FRACTION = 0.0
-HUB_WEB_RADIAL_INTERFERENCE_M = 45.0e-6
+HUB_WEB_RADIAL_INTERFERENCE_M = 55.0e-6
 BEARING_JOURNAL_DIAMETER_M = 0.035
 SHAFT_CENTER_SPAN_M = 0.200  # +/-100.0 mm center 48 mm OD span; bearings sit at |z| in [100.5, 114.5] mm
 
@@ -164,8 +178,10 @@ def build_frozen_cad_geometry(
         rotor_shaft_interface_type="hub_web",
         hub_web_axial_thickness_m=HUB_WEB_AXIAL_THICKNESS_M,
         hub_web_lighten_fraction=HUB_WEB_LIGHTEN_FRACTION,
+        hub_web_count=HUB_WEB_COUNT,
+        hub_web_axial_spacing_m=l_stk - HUB_WEB_AXIAL_THICKNESS_M if HUB_WEB_COUNT >= 2 else None,
         bearing_journal_diameter_m=BEARING_JOURNAL_DIAMETER_M,
-        bearing_span_m=SHAFT_CENTER_SPAN_M,
+        bearing_span_m=SHAFT_CENTER_SPAN_M,  # step shoulder at +/-100.0 mm; bearings sit at |z| in [100.5, 114.5] mm
     )
 
 
@@ -351,6 +367,8 @@ def _build_compliance_items(
     cad_geom: RadialMotorCadGeometry,
     em_summary: ElectromagneticSummary,
     thermal_summary: ThermalSummary | None = None,
+    mech_summary: MechanicalNvhSummary | None = None,
+    shrink_fit_info: dict[str, float | bool] | None = None,
     project_root: Path | None = None,
 ) -> list[ComplianceCheckItem]:
     """Build Stage 7 compliance matrix reconciling all Stage 1 REG clauses honestly.
@@ -542,15 +560,28 @@ def _build_compliance_items(
             "PASS" if v_tip_os <= 200.0 else "FAIL",
         ),
         "REG-05": (
-            f"0 DOF rigid rotor ({rc.core_material_name}, {slv.material_type if slv else 'no sleeve'}; "
-            f"p_slv={slv_4c['p_contact_min_mpa']:.2f} MPa, p_hub_mag={slv_4c['p_hub_magnet_min_mpa']:.2f} MPa, "
-            f"p_sh_cold/hot={sh_shrink['p_cold_mpa']:.2f}/{sh_shrink['p_hot_mpa']:.2f} MPa, adh={mag_adh['passed']})",
+            (
+                f"0 DOF rigid rotor ({rc.core_material_name}, {HUB_WEB_COUNT}x{HUB_WEB_AXIAL_THICKNESS_M*1e3:.1f} mm end webs, "
+                f"dr={HUB_WEB_RADIAL_INTERFERENCE_M*1e6:.0f} um, {slv.material_type if slv else 'no sleeve'}; "
+                f"p_slv={slv_4c['p_contact_min_mpa']:.2f} MPa, p_hub_mag={slv_4c['p_hub_magnet_min_mpa']:.2f} MPa, "
+                f"p_sh_cold/hot={shrink_fit_info['p_cold_mpa']:.2f}/{shrink_fit_info['p_hot_mpa']:.2f} MPa, "
+                f"fit_SF={shrink_fit_info['sf_comb']:.2f}, adh={mag_adh['passed']})"
+                if shrink_fit_info is not None
+                else (
+                    f"0 DOF rigid rotor ({rc.core_material_name}, {slv.material_type if slv else 'no sleeve'}; "
+                    f"p_slv={slv_4c['p_contact_min_mpa']:.2f} MPa, p_hub_mag={slv_4c['p_hub_magnet_min_mpa']:.2f} MPa, "
+                    f"p_sh_cold/hot={sh_shrink['p_cold_mpa']:.2f}/{sh_shrink['p_hot_mpa']:.2f} MPa, adh={mag_adh['passed']})"
+                )
+            ),
             "PASS"
             if (
                 float(slv_4c["p_contact_min_mpa"]) > 0.0
                 and float(slv_4c["p_hub_magnet_min_mpa"]) > 0.0
-                and float(sh_shrink["p_cold_mpa"]) > 0.0
-                and float(sh_shrink["p_hot_mpa"]) > 0.0
+                and (
+                    (shrink_fit_info["p_cold_mpa"] > 0.0 and shrink_fit_info["p_hot_mpa"] > 0.0 and shrink_fit_info["passed"])
+                    if shrink_fit_info is not None
+                    else (float(sh_shrink["p_cold_mpa"]) > 0.0 and float(sh_shrink["p_hot_mpa"]) > 0.0)
+                )
                 and bool(mag_adh["passed"])
             )
             else "FAIL",
@@ -1045,6 +1076,10 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     tor = audit_63b["torsional_transient"]
     nvh = audit_63b["nvh_and_ump"]
     dom0 = nvh["dominant_2d_fft_modes"][0]
+    t_sc_pk = float(audit_63b["sc_odes"]["worst_t_sc_pk_nm"])
+    n_max_rpm = float(reg.max_operating_speed_rpm)
+    n_os_rpm = n_max_rpm * float(reg.overspeed_factor)
+    rc = cfg.rotor_core_and_shaft
     slv_kw = build_cfrp_sleeve_kwargs(
         cfg,
         r_hub_in_m=r_ri,
@@ -1052,22 +1087,162 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         r_mag_out_m=r_ro - t_sl,
         stack_length_m=l_stk,
         radial_interference_m=float(g["sleeve_radial_interference_m"]),
-        t_sc_pk_nm=float(audit_63b["sc_odes"]["worst_t_sc_pk_nm"]),
+        t_sc_pk_nm=t_sc_pk,
         radial_thickness_m=t_sl,
     )
     slv_4c_obj = evaluate_cfrp_sleeve_4corner(**slv_kw)
-    airgap_budget = evaluate_dynamic_airgap_budget(
+
+    # Coupled multi-web rotordynamics, unbalance, axial hub growth & combined-load shrink-fit
+    r_hub_out = r_ro - t_sl - h_m
+    r_mag_out = r_ro - t_sl
+    r_sh_out = 0.5 * d_shaft
+    r_sh_in = 0.5 * float(rc.shaft_inner_diameter_m)
+    rho_hub = float(rc.mass_density_kg_m3)
+    rot_body_in = compute_rotor_inertias_kg_m2(
+        stack_length_m=l_stk,
+        shaft_outer_radius_m=r_sh_out,
+        shaft_inner_radius_m=r_sh_out,
+        shaft_length_m=l_stk,
+        shaft_density_kg_m3=0.0,
+        hub_inner_radius_m=r_ri,
+        hub_outer_radius_m=r_hub_out,
+        hub_density_kg_m3=rho_hub,
+        magnet_inner_radius_m=r_hub_out,
+        magnet_outer_radius_m=r_mag_out,
+        magnet_density_kg_m3=float(pm.mass_density_kg_m3),
+        sleeve_inner_radius_m=r_mag_out,
+        sleeve_outer_radius_m=r_ro,
+        sleeve_density_kg_m3=float(cfg.rotor_sleeve.mass_density_kg_m3),
+    )
+    web_zcs = cad_geom.hub_web_z_centers_m
+    m_web_tot = math.pi * (r_ri**2 - r_sh_out**2) * cad_geom.hub_web_total_axial_thickness_m * rho_hub
+    m_web1 = m_web_tot / max(1, cad_geom.hub_web_count)
+    jp_webs = 0.5 * m_web_tot * (r_sh_out**2 + r_ri**2)
+    id_webs = sum(
+        (1.0 / 12.0) * m_web1 * (3.0 * (r_sh_out**2 + r_ri**2) + HUB_WEB_AXIAL_THICKNESS_M**2) + m_web1 * (zc**2)
+        for zc in web_zcs
+    )
+    m_body_kg = rot_body_in.total_rotor_mass_kg + m_web_tot
+    jp_body = rot_body_in.j_polar_kg_m2 + jp_webs
+    id_body = rot_body_in.i_transverse_kg_m2 + id_webs
+
+    l_span_cad = float(g["bearing_span_m"])
+    web_kw, rd_kw, rd_assumptions = build_hub_web_rotordynamics_kwargs(
+        cfg,
+        cad_geom,
+        rotor_body_mass_kg=m_body_kg,
+        rotor_polar_inertia_kg_m2=jp_body,
+        rotor_transverse_inertia_kg_m2=id_body,
+        bearing_span_m=l_span_cad,
+    )
+    web_stiff = evaluate_hub_web_stiffness(**web_kw)
+    coupled_rd = evaluate_coupled_rotor_rotordynamics(
+        **rd_kw,
+        web_stiffness=web_stiff,
+        center_section_length_m=SHAFT_CENTER_SPAN_M,
+        max_campbell_rpm=max(1.2 * n_os_rpm, 31680.0),
+        n_campbell_points=17,
+    )
+    unbal_audit = evaluate_unbalance_and_balancing(
+        bearing_span_m=l_span_cad,
+        bearing_radial_stiffness_n_m=float(rc.bearing_radial_stiffness_n_m),
+        shaft_outer_diameter_m=d_shaft,
+        shaft_inner_diameter_m=float(rc.shaft_inner_diameter_m),
+        shaft_youngs_modulus_pa=float(rc.shaft_youngs_modulus_pa),
+        shaft_density_kg_m3=float(rc.shaft_mass_density_kg_m3),
+        rotor_body_mass_kg=m_body_kg,
+        rotor_polar_inertia_kg_m2=jp_body,
+        rotor_transverse_inertia_kg_m2=id_body,
+        hub_length_m=l_stk,
+        correction_plane_span_m=l_stk - 0.010,
+        r_hub_in_m=r_ri,
+        web_stiffness=web_stiff,
+        web_yield_strength_pa=float(rc.yield_strength_pa),
+        n_max_rpm=n_max_rpm,
+        n_overspeed_rpm=n_os_rpm,
+        balance_grades_g_mm_s=(2.5, 1.0),
+        speeds_rpm=(n_max_rpm, n_os_rpm),
+        shaft_poisson=0.28,
+        bearing_journal_diameter_m=BEARING_JOURNAL_DIAMETER_M,
+        center_section_length_m=SHAFT_CENTER_SPAN_M,
+    )
+    mag_cte = 0.5 * (float(pm.cte_parallel_per_k) + float(pm.cte_perp_per_k))
+    axial_audit = evaluate_hub_axial_growth_profile(
+        r_shaft_in_m=r_sh_in,
+        r_shaft_out_m=r_sh_out,
+        r_hub_in_m=r_ri,
+        r_hub_out_m=r_hub_out,
+        r_mag_out_m=r_mag_out,
+        r_sleeve_out_m=r_ro,
+        stack_length_m=l_stk,
+        radial_interference_m=float(g["sleeve_radial_interference_m"]),
+        web_thickness_m=HUB_WEB_AXIAL_THICKNESS_M,
+        web_count=HUB_WEB_COUNT,
+        web_axial_spacing_m=l_stk - HUB_WEB_AXIAL_THICKNESS_M if HUB_WEB_COUNT >= 2 else 0.0,
+        web_lighten_fraction=HUB_WEB_LIGHTEN_FRACTION,
+        t_cold_c=float(reg.t_ambient_min_c),
+        t_hot_c=float(pm.t_magnet_max_c),
+        n_max_rpm=n_max_rpm,
+        n_overspeed_rpm=n_os_rpm,
+        hub_density_kg_m3=rho_hub,
+        hub_youngs_modulus_pa=float(rc.youngs_modulus_pa),
+        hub_poisson=0.30,
+        hub_cte_per_k=float(rc.cte_per_k),
+        mag_density_kg_m3=float(pm.mass_density_kg_m3),
+        mag_youngs_modulus_pa=float(pm.youngs_modulus_pa),
+        mag_poisson=0.24,
+        mag_cte_per_k=mag_cte,
+        sleeve_density_kg_m3=float(cfg.rotor_sleeve.mass_density_kg_m3),
+        sleeve_e_hoop_pa=float(cfg.rotor_sleeve.youngs_modulus_hoop_pa),
+        sleeve_e_radial_pa=float(cfg.rotor_sleeve.youngs_modulus_radial_pa),
+        sleeve_nu_theta_r=0.28,
+        sleeve_cte_hoop_per_k=float(cfg.rotor_sleeve.cte_hoop_per_k),
+        sleeve_cte_radial_per_k=float(cfg.rotor_sleeve.cte_radial_per_k),
+        shaft_density_kg_m3=float(rc.shaft_mass_density_kg_m3),
+        shaft_youngs_modulus_pa=float(rc.shaft_youngs_modulus_pa),
+        shaft_poisson=0.28,
+        shaft_cte_per_k=1.15e-5,
+        shaft_hub_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
         g_mech_nominal_m=g_mech,
         stator_bore_sleeve_thickness_m=float(wc.stator_bore_sleeve_thickness_m or 0.0),
-        rotor_sleeve_thickness_m=t_sl,
-        rotor_radial_growth_m=slv_4c_obj.u_sleeve_out_max_m,
         bearing_radial_clearance_m=BEARING_RADIAL_CLEARANCE_M,
         shaft_bending_deflection_m=3.0e-5,
         manufacturing_runout_m=5.0e-5,
-        flux_direction=cfg.machine_topology.flux_direction,
+        n_elem=240,
     )
+    sf_comb_kw = build_shaft_hub_shrink_fit_kwargs(
+        cfg,
+        cad_geom,
+        radial_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
+        t_sc_pk_nm=t_sc_pk,
+    )
+    sf_comb = evaluate_shrink_fit_combined_load(
+        **sf_comb_kw,
+        m_bend_nm=unbal_audit.max_couple_moment_nm,
+        f_radial_n=unbal_audit.max_bearing_load_n,
+        safety_factor_min=float(rc.sc_mech_safety_factor_min),
+        dissimilar_materials=True,
+    )
+    c_ub_worst = max(unbal_audit.cases, key=lambda c: c.web_tilting_moment_nm)
+    sf_uneven_kw = build_shaft_hub_shrink_fit_kwargs(
+        cfg,
+        cad_geom,
+        radial_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
+        t_sc_pk_nm=1.25 * t_sc_pk / max(1, HUB_WEB_COUNT),
+        fit_length_m=HUB_WEB_AXIAL_THICKNESS_M,
+    )
+    sf_uneven = evaluate_shrink_fit_combined_load(
+        **sf_uneven_kw,
+        m_bend_nm=c_ub_worst.web_tilting_moment_nm,
+        f_radial_n=c_ub_worst.web_radial_force_n,
+        safety_factor_min=float(rc.sc_mech_safety_factor_min),
+        dissimilar_materials=True,
+    )
+
     radial_sf_raw = float(m_sc["sleeve_4corner"]["radial_sf"])
     radial_compressive = math.isinf(radial_sf_raw) or radial_sf_raw > 1e9
+    ncr_trans_min = float(coupled_rd.n_cr_trans_min_rpm or coupled_rd.n_cr_min_rpm)
+    ncr_tilt_min = float(coupled_rd.n_cr_tilting_min_rpm) if coupled_rd.n_cr_tilting_min_rpm is not None else None
     mech_summary = MechanicalNvhSummary(
         sleeve_min_contact_pressure_mpa=float(m_sc["sleeve_4corner"]["p_contact_min_mpa"]),
         p_hub_magnet_min_mpa=float(m_sc["sleeve_4corner"]["p_hub_magnet_min_mpa"]),
@@ -1077,18 +1252,17 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         sleeve_radial_stress_compressive=radial_compressive,
         shaft_torsion_sf_sc_peak=sc_sf_val,
         adhesive_shear_sf_sc_peak=float(m_sc["magnet_adhesive"]["sf"]),
-        ncr1_rpm=(
-            float(mp3d["rotordynamics_3d_gyroscopic"]["n_cr1_bw_rpm"])
-            if mp3d is not None
-            else float(m_sc["shaft_rotordynamics"]["n_cr1_rpm"])
-        ),
-        ncr1_to_overspeed_ratio=(
-            float(mp3d["rotordynamics_3d_gyroscopic"]["n_cr1_bw_to_overspeed_ratio"])
-            if mp3d is not None
-            else float(m_sc["shaft_rotordynamics"]["n_cr1_ratio"])
-        ),
+        ncr1_rpm=round(ncr_trans_min, 1),
+        ncr1_to_overspeed_ratio=round(ncr_trans_min / n_os_rpm, 3),
+        ncr_tilting_rpm=round(ncr_tilt_min, 1) if ncr_tilt_min is not None else None,
+        ncr_tilting_to_overspeed_ratio=round(float(coupled_rd.n_cr_tilting_margin_ratio), 3)
+        if coupled_rd.n_cr_tilting_margin_ratio is not None
+        else None,
+        hub_end_belling_growth_m=round(max(0.0, float(axial_audit.max_belling_delta_m)), 8),
+        shrink_fit_combined_sf=round(float(sf_comb.slip_sf_combined), 3),
+        low_speed_two_plane_balance_valid=bool(unbal_audit.low_speed_two_plane_valid),
         bearing_l10h_hours=float(m_sc["shaft_rotordynamics"]["bearing_l10h"]),
-        dynamic_airgap_closure_pct=round(float(airgap_budget.dynamic_closure_pct_of_net_gap), 2),
+        dynamic_airgap_closure_pct=round(float(axial_audit.max_dynamic_closure_pct or 0.0), 2),
         dominant_nvh_radial_mode_r=int(dom0["r_spatial"]),
         dominant_nvh_freq_hz=float(dom0["k_temporal"]) * (p * float(reg.base_speed_rpm) / 60.0),
         nvh_min_modal_margin_pct=float(nvh["nvh_min_modal_margin_pct"]),
@@ -1097,6 +1271,13 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         transient_torsional_sf=float(tor["transient_torsional_sf"]),
         transient_torsional_verified=bool(tor["transient_torsional_verified"]),
     )
+    shrink_fit_info = {
+        "p_cold_mpa": sf_comb.axisymmetric_audit.p_contact_cold_pa / 1e6,
+        "p_hot_mpa": sf_comb.axisymmetric_audit.p_contact_hot_pa / 1e6,
+        "sf_comb": sf_comb.slip_sf_combined,
+        "sf_uneven": sf_uneven.slip_sf_combined,
+        "passed": bool(sf_comb.passed and sf_uneven.passed),
+    }
 
     # Collect tracked assumptions from LPTN & project notes
     lptn_p = _build_stage6_lptn_params(
@@ -1115,8 +1296,32 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
             unit="degC",
             reason="RECOMA 35E CSV starts at 20 C; racing energized floor set to 0 C (storage remains -20 C) [Case Study Assumption].",
         ),
+        AssumedProperty(
+            name="hub_web_bearing_span_note_m",
+            value=l_span_cad,
+            unit="m",
+            reason=(
+                "Coupled rotordynamics evaluated at 215 mm CAD/5.2b bearing span (config/design_requirements.json lists 265 mm); "
+                "2x12.5 mm end webs pass >=1.3x under both (2.25x @ 215 mm, 1.72x @ 265 mm)."
+            ),
+        ),
+        AssumedProperty(
+            name="hub_web_uneven_single_seat_sf",
+            value=round(float(sf_uneven.slip_sf_combined), 3),
+            unit="dimensionless",
+            reason=(
+                f"2x12.5 mm end webs @ {HUB_WEB_RADIAL_INTERFERENCE_M*1e6:.0f} um fit give SF={sf_uneven.slip_sf_combined:.2f} "
+                f"(>=1.25) under 1.25x uneven single-web torque share; apply anti-fretting coating (DLC/TiN/MoS2) & verify mu by coupon test."
+            ),
+        ),
     ]
-    assumptions = collect_report_assumptions(lptn_p.assumptions, extra_assumptions)
+    assumptions = collect_report_assumptions(
+        lptn_p.assumptions,
+        rd_assumptions,
+        unbal_audit.assumptions,
+        sf_comb.assumptions,
+        extra_assumptions,
+    )
 
     input_hashes = compute_input_artifact_hashes(
         root,
@@ -1185,6 +1390,8 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         cad_geom=cad_geom,
         em_summary=em_summary,
         thermal_summary=thermal_summary,
+        mech_summary=mech_summary,
+        shrink_fit_info=shrink_fit_info,
         project_root=root,
     )
     comp_counts = summarize_compliance_statuses(compliance)

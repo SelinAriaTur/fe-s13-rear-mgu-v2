@@ -285,6 +285,11 @@ class MechanicalNvhSummary(StrictReportModel):
     transient_torsional_peak_shear_pa: Optional[float] = Field(default=None, ge=0.0)
     transient_torsional_sf: Optional[float] = Field(default=None, gt=0.0)
     transient_torsional_verified: Optional[bool] = None
+    ncr_tilting_rpm: Optional[float] = Field(default=None, gt=0.0)
+    ncr_tilting_to_overspeed_ratio: Optional[float] = Field(default=None, gt=0.0)
+    hub_end_belling_growth_m: Optional[float] = Field(default=None, ge=0.0)
+    shrink_fit_combined_sf: Optional[float] = Field(default=None, gt=0.0)
+    low_speed_two_plane_balance_valid: Optional[bool] = None
 
     @model_validator(mode="after")
     def _persist_compressive_radial_flag(self) -> "MechanicalNvhSummary":
@@ -427,7 +432,8 @@ STAGE_7_HANDOFF_CHECKLIST: tuple[tuple[str, str], ...] = (
     (
         "Mechanical, Rotordynamics & BOM",
         "Run 3D elastoplastic structural FEA on IPM bridge fillets / outer-rotor ring overspeed (with magnet centrifugal load) and 3D stator-housing "
-        "modal FEA; verify 3D rotordynamics (gyroscopic whirl, shrink-fit & spline stiffness), bearing d_m*N, axial endplay, and shaft-vs-ring delta-CTE "
+        "modal FEA; verify 3D rotordynamics (gyroscopic whirl, hub-web tilting/conical modes, two-plane balancing validity, unsupported hub-end radial belling, "
+        "short-seat shrink-fit fretting & spline stiffness), bearing d_m*N, axial endplay, and shaft-vs-ring delta-CTE "
         "(halving diametral ISO fits); confirm OD-ground sleeve operational delta growth & CFRP creep witness-ring tests; reconcile final 3D CAD masses.",
     ),
 )
@@ -893,6 +899,18 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     tor_sf_req = sc_sf_req if sc_sf_req is not None else _DEFAULT_SHAFT_SC_SF_MIN
     torsional_transient_fail = tor_status == "FAIL"
     torsional_transient_pending = tor_status == "PENDING"
+    has_web = geom.has_hub_web
+    web_tilt_fail = (
+        mc.ncr_tilting_to_overspeed_ratio is not None
+        and mc.ncr_tilting_to_overspeed_ratio < 1.3
+    )
+    web_tilt_pending = has_web and (mc.ncr_tilting_to_overspeed_ratio is None)
+    web_fit_fail = (
+        mc.shrink_fit_combined_sf is not None
+        and mc.shrink_fit_combined_sf < tor_sf_req
+    )
+    web_fit_pending = has_web and (mc.shrink_fit_combined_sf is None)
+    web_belling_pending = has_web and (mc.hub_end_belling_growth_m is None)
     mech_hard_fail = (
         (not slv_ok)
         or adh_sf_fail
@@ -902,10 +920,20 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
         or (not gap_ok)
         or (not nvh_ok)
         or torsional_transient_fail
+        or web_tilt_fail
+        or web_fit_fail
     )
     if mech_hard_fail:
         mech_status: Literal["PASS", "FAIL", "PENDING"] = "FAIL"
-    elif (bearing_ok is None) or (shaft_ok is None) or adh_sf_pending or torsional_transient_pending:
+    elif (
+        (bearing_ok is None)
+        or (shaft_ok is None)
+        or adh_sf_pending
+        or torsional_transient_pending
+        or web_tilt_pending
+        or web_fit_pending
+        or web_belling_pending
+    ):
         mech_status = "PENDING"
     else:
         mech_status = "PASS"
@@ -918,50 +946,83 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     else:
         tor_criterion = ""
         tor_measured = ""
+    web_criterion = ""
+    web_measured = ""
+    if (
+        has_web
+        or mc.ncr_tilting_to_overspeed_ratio is not None
+        or mc.shrink_fit_combined_sf is not None
+        or mc.hub_end_belling_growth_m is not None
+    ):
+        web_criterion = f", hub_web(N_cr_tilt>=1.3x, fit_SF>={tor_sf_req:.2f}, belling)"
+        tilt_s = (
+            f"{mc.ncr_tilting_to_overspeed_ratio:.2f}x"
+            if mc.ncr_tilting_to_overspeed_ratio is not None
+            else ("PENDING" if has_web else "N/A")
+        )
+        fit_s = (
+            f"{mc.shrink_fit_combined_sf:.2f}"
+            if mc.shrink_fit_combined_sf is not None
+            else ("PENDING" if has_web else "N/A")
+        )
+        bell_s = (
+            f"{mc.hub_end_belling_growth_m*1e3:.3f}mm"
+            if mc.hub_end_belling_growth_m is not None
+            else ("PENDING" if has_web else "N/A")
+        )
+        web_measured = f", N_cr_tilt={tilt_s}, fit_SF={fit_s}, belling={bell_s}"
     items.append(
         Gate7SignoffItem(
             gate_item="Mechanical Containment, Shaft & Rotordynamics",
-            criterion=f"p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h {l10h_req_str}, gap < 35%, NVH >= 15%{tor_criterion}",
+            criterion=f"p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h {l10h_req_str}, gap < 35%, NVH >= 15%{tor_criterion}{web_criterion}",
             measured=(
                 f"N_cr1={mc.ncr1_to_overspeed_ratio:.2f}x, shaft_SF={mc.shaft_torsion_sf_sc_peak:.2f}, "
                 f"adh_SF={adh_sf_str}, L10h={mc.bearing_l10h_hours:.0f}h, "
-                f"gap_clos={mc.dynamic_airgap_closure_pct:.1f}%, NVH_margin={mc.nvh_min_modal_margin_pct:.1f}%{tor_measured}"
+                f"gap_clos={mc.dynamic_airgap_closure_pct:.1f}%, NVH_margin={mc.nvh_min_modal_margin_pct:.1f}%{tor_measured}{web_measured}"
             ),
             status=mech_status,
         )
     )
 
     if pkg.cad_manifest is not None:
-        clash_ok = pkg.cad_manifest.assembly_interference_passed is not False
-        parity_ok = pkg.em_summary.cad_vs_fea_parity_passed is not False
-        cad_ok = (
-            pkg.cad_manifest.step_roundtrip_passed
-            and pkg.cad_manifest.dxf_check_passed
-            and clash_ok
-            and parity_ok
+        clash_val = pkg.cad_manifest.assembly_interference_passed
+        parity_val = pkg.em_summary.cad_vs_fea_parity_passed
+        cad_hard_fail = (
+            (not pkg.cad_manifest.step_roundtrip_passed)
+            or (not pkg.cad_manifest.dxf_check_passed)
+            or (clash_val is False)
+            or (parity_val is False)
+        )
+        cad_pending = (clash_val is None) or (parity_val is None)
+        cad_status: Literal["PASS", "FAIL", "PENDING"] = (
+            "FAIL" if cad_hard_fail else ("PENDING" if cad_pending else "PASS")
         )
         cad_measured = (
             f"STEP={pkg.cad_manifest.step_roundtrip_passed}, DXF={pkg.cad_manifest.dxf_check_passed}"
         )
-        if pkg.cad_manifest.assembly_interference_passed is not None:
+        if clash_val is None:
+            cad_measured += ", Clashes=PENDING"
+        else:
             total_cm3 = sum(
                 float(p.get("overlap_volume_cm3", float(p.get("overlap_volume_m3", 0.0)) * 1e6))
                 for p in pkg.cad_manifest.interference_pairs
             )
             cad_measured += (
                 f", Clashes={len(pkg.cad_manifest.interference_pairs)}"
-                + (f" ({total_cm3:.2f} cm^3)" if not clash_ok else "")
+                + (f" ({total_cm3:.2f} cm^3)" if clash_val is False else "")
             )
-        if pkg.em_summary.cad_vs_fea_parity_passed is False:
+        if parity_val is False:
             cad_measured += ", CAD-vs-FEA mismatch"
-        elif pkg.em_summary.cad_vs_fea_parity_passed is True:
+        elif parity_val is True:
             cad_measured += ", CAD-vs-FEA=PASS"
+        else:
+            cad_measured += ", CAD-vs-FEA=PENDING"
         items.append(
             Gate7SignoffItem(
                 gate_item="CAD Deliverables (STEP AP214 & 2D DXF)",
                 criterion="Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass",
                 measured=cad_measured,
-                status="PASS" if cad_ok else "FAIL",
+                status=cad_status,
             )
         )
     else:
@@ -1054,6 +1115,10 @@ def _build_rec_context(pkg: DesignDeliverablePackage) -> RecommendationContext:
         stator_tooth_flux_density_t=pkg.em_summary.stator_tooth_flux_density_t,
         stator_yoke_flux_density_t=pkg.em_summary.stator_yoke_flux_density_t,
         stator_b_saturation_knee_t=pkg.requirements.stator_steel.b_saturation_knee_t,
+        has_hub_web=pkg.geometry.has_hub_web,
+        ncr_tilting_to_overspeed_ratio=pkg.mechanical_summary.ncr_tilting_to_overspeed_ratio,
+        shrink_fit_combined_sf=pkg.mechanical_summary.shrink_fit_combined_sf,
+        low_speed_two_plane_balance_valid=pkg.mechanical_summary.low_speed_two_plane_balance_valid,
     )
 
 
@@ -1333,6 +1398,26 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
         f"| Torsional Campbell Crossings & Stage 6 Transient Check | {crossings_str} | "
         f"Peak shear `{peak_shear_str}`, SF `{tor_sf_str}` - `{tor_ver_str}` |"
     )
+    if (
+        geom.has_hub_web
+        or mc.ncr_tilting_to_overspeed_ratio is not None
+        or mc.hub_end_belling_growth_m is not None
+        or mc.shrink_fit_combined_sf is not None
+        or mc.low_speed_two_plane_balance_valid is not None
+    ):
+        tilt_rpm_s = f"{mc.ncr_tilting_rpm:.0f} RPM" if mc.ncr_tilting_rpm is not None else "N/A"
+        tilt_rat_s = f"{mc.ncr_tilting_to_overspeed_ratio:.2f}x" if mc.ncr_tilting_to_overspeed_ratio is not None else "PENDING"
+        bell_s = f"{mc.hub_end_belling_growth_m*1e3:.3f} mm" if mc.hub_end_belling_growth_m is not None else "PENDING"
+        fit_s = f"{mc.shrink_fit_combined_sf:.2f}" if mc.shrink_fit_combined_sf is not None else "PENDING"
+        bal_s = (
+            "YES" if mc.low_speed_two_plane_balance_valid is True
+            else ("NO (high-speed trim req)" if mc.low_speed_two_plane_balance_valid is False else "N/A")
+        )
+        lines.append(
+            f"| Hub-Web Tilting Mode, Belling & Combined Shrink-Fit | "
+            f"`N_cr,tilt` {tilt_rpm_s} (`{tilt_rat_s}`), Belling `{bell_s}` | "
+            f"Combined Fit SF `{fit_s}`, Low-Speed 2-Plane Bal `{bal_s}` |"
+        )
     lines.append("")
 
     # Section 9: DFM & Pareto
@@ -1640,10 +1725,29 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
             f"Shaft SC SF={mc.shaft_torsion_sf_sc_peak:.2f}, Bearing L10h={mc.bearing_l10h_hours:.0f} h, "
             f"Airgap closure={mc.dynamic_airgap_closure_pct:.1f}%, Dominant NVH r={mc.dominant_nvh_radial_mode_r} @ {mc.dominant_nvh_freq_hz:.0f} Hz"
             + (
-                f", Torsional transient={tor_status_pdf}{tor_pdf_detail}."
+                f", Torsional transient={tor_status_pdf}{tor_pdf_detail}"
                 if mc.torsional_crossings_rpm
-                else "."
-            ),
+                else ""
+            )
+            + (
+                f", Hub-Web N_cr_tilt={f'{mc.ncr_tilting_to_overspeed_ratio:.2f}x' if mc.ncr_tilting_to_overspeed_ratio is not None else 'PENDING'}"
+                f", belling={f'{mc.hub_end_belling_growth_m*1e3:.3f} mm' if mc.hub_end_belling_growth_m is not None else 'PENDING'}"
+                f", fit_SF={f'{mc.shrink_fit_combined_sf:.2f}' if mc.shrink_fit_combined_sf is not None else 'PENDING'}"
+                + (
+                    f", 2-plane_bal={'OK' if mc.low_speed_two_plane_balance_valid else 'TRIM_REQ'}"
+                    if mc.low_speed_two_plane_balance_valid is not None
+                    else ""
+                )
+                if (
+                    geom.has_hub_web
+                    or mc.ncr_tilting_to_overspeed_ratio is not None
+                    or mc.hub_end_belling_growth_m is not None
+                    or mc.shrink_fit_combined_sf is not None
+                    or mc.low_speed_two_plane_balance_valid is not None
+                )
+                else ""
+            )
+            + ".",
             body,
         )
     )
