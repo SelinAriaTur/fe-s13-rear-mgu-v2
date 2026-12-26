@@ -4,7 +4,7 @@
     "revision": "v1.0",
     "date_utc": "2026-12-26T10:23:44Z",
     "author": "EM-Design-Workflow Agent",
-    "reviewer": "Principal Electrical Engineer",
+    "reviewer": "AI agent (no PE review)",
     "library_lock_sha": "8d426daf214bcbe5469db770ab807382c46dfbd9",
     "design_status": "CANDIDATE_REVIEW",
     "input_artifact_hashes": {

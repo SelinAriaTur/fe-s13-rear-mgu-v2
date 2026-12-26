@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Report ID / Revision** | `FE_S13_Rear_MGU_v2-DR-v1` / `v1.0` |
 | **Date (UTC)** | `2026-12-26T10:23:44Z` |
-| **Author / Reviewer** | EM-Design-Workflow Agent / Principal Electrical Engineer |
+| **Author / Reviewer** | EM-Design-Workflow Agent / AI agent (no PE review) |
 | **Design Status / Gate 7** | `CANDIDATE_REVIEW` / **HOLD_OPEN_ISSUES** |
 | **Schema & Upstream Lock** | `v2.3` / `8d426daf214bcbe5469db770ab807382c46dfbd9` |
 | **Topology** | `radial_inner_rotor` / `spm_halbach` / `distributed` (`6`-ph, `2p=8`, `Qs=48`) |

@@ -9,7 +9,7 @@
 | **Config Schema Contract** | `config/design_requirements.json` (Schema `v2.3`, raw SI units, `FROZEN_BASE`) |
 | **Scaffold Commit SHA** | `8d426daf214bcbe5469db770ab807382c46dfbd9` (`library_lock.json`) |
 | **Stage 3 Config Provenance SHA** | `4716233ffe2e5a12589a76589e8c1ea45ed35dd3` (`config/design_requirements.json` — preserved at freeze) |
-| **Summary SHA-256** | `be6bd3220168c7c47d431a0cb11d0d9aee1a1c664aacd845934eba85aa326918` |
+| **Summary SHA-256** | `d908129de250e14b922c3bd1964e5572ee4abf2722c531971d6e12772d90f997` |
 | **Gate 7 Automatic Readiness** | **`HOLD_OPEN_ISSUES`** (`7 / 10` PASS, `3 FAIL`, `0 PENDING`) |
 | **Active Corpus Confirmation** | **ACTIVE SOURCES ONLY — `docs/references/rejected/` was STRICTLY IGNORED.** |
 

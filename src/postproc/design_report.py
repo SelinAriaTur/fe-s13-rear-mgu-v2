@@ -47,7 +47,7 @@ class DocumentControl(StrictReportModel):
         default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     )
     author: str = Field(default="EM-Design-Workflow Agent", min_length=1)
-    reviewer: str = Field(default="Principal Electrical Engineer", min_length=1)
+    reviewer: str = Field(default="AI agent (no PE review)", min_length=1)
     library_lock_sha: Optional[str] = None
     design_status: Literal["CANDIDATE_REVIEW", "DESIGN_FREEZE", "HOLD"] = "CANDIDATE_REVIEW"
     input_artifact_hashes: dict[str, str] = Field(default_factory=dict)
