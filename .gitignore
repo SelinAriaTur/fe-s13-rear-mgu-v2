@@ -9,6 +9,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .venv/
+.venv-render/
 venv/
 .pytest_cache/
 .ruff_cache/

@@ -67,6 +67,19 @@ def test_detailed_3d_cad_and_bom_invariants() -> None:
     assert reg33["passes_1mm_on_net_clear_gap"] is False
 
 
+def test_cad_bom_closure_matches_design_package_summary() -> None:
+    closure = json.loads((HANDOFF_DIR / "cad_bom_closure.json").read_text(encoding="utf-8"))
+    summary_path = PROJECT_ROOT / "docs" / "deliverables" / "design_package_summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+    reg33 = closure["reg33_bore_sleeve_trade"]
+    pkg_closure_pct = float(summary["mechanical_summary"]["dynamic_airgap_closure_pct"])
+    assert reg33["dynamic_closure_pct_of_0p85mm"] == pytest.approx(pkg_closure_pct, abs=0.02)
+    assert reg33["estimated_dynamic_radial_closure_mm"] == pytest.approx(
+        pkg_closure_pct / 100.0 * reg33["current_net_clear_fluid_gap_mm"], abs=0.002
+    )
+
+
 def test_multiphysics_3d_fea_invariants() -> None:
     p = HANDOFF_DIR / "multiphysics_3d_results.json"
     assert p.is_file()

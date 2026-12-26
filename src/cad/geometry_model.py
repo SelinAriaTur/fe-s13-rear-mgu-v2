@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal, Optional
+from typing import Literal, Optional, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -159,6 +159,7 @@ class RadialMotorCadGeometry(StrictCadModel):
     magnet_thickness_m: float = Field(gt=0.0)
     magnet_pole_arc_ratio: float = Field(default=0.85, gt=0.0, le=1.0)
     halbach_segments_per_pole: int = Field(default=1, ge=1, le=8)
+    halbach_pole_axis_alignment: Literal["joint_centered", "block_centered"] = "joint_centered"
     magnet_corner_chamfer_m: float = Field(default=0.0003, ge=0.0)
     sleeve_thickness_m: float = Field(default=0.0, ge=0.0)
 
@@ -721,7 +722,18 @@ def build_motor_2d_profiles(geom: RadialMotorCadGeometry) -> Motor2DProfiles:
                 else:
                     # Discrete Halbach rotation across pole: -offset concentrates outward (inner rotor),
                     # +offset concentrates inward toward stator bore (outer rotor).
-                    offset_frac = (s_idx + 0.5) / n_seg - 0.5
+                    # Pole-axis alignment convention (only affects even n_seg, where pole_center = p_idx * pole_pitch
+                    # falls on a joint between blocks rather than at a block centre):
+                    # - "joint_centered": outward pole axis lies on the block joint at theta = 0 deg
+                    #   (offset_frac = (s_idx + 0.5) / n_seg - 0.5 -> +/-45 deg for n_seg = 2).
+                    # - "block_centered": outward pole axis lies at the centre of block s_idx = n_seg // 2
+                    #   (theta = +0.5 * seg_arc = 11.25 deg for p = 4, n_seg = 2), matching FEA mesh_generator.py
+                    #   where m_rel = 0, -90, -180, -270 deg for inner rotor n_seg = 2.
+                    # For odd n_seg (e.g. 1 or 3), both conventions place the pole axis on the centre block.
+                    if geom.halbach_pole_axis_alignment == "block_centered" and n_seg % 2 == 0:
+                        offset_frac = (s_idx - (n_seg // 2)) / n_seg
+                    else:
+                        offset_frac = (s_idx + 0.5) / n_seg - 0.5
                     halbach_sign = -1.0 if geom.flux_direction == "radial_inner_rotor" else 1.0
                     mag_angle = (
                         a_mid + halbach_sign * offset_frac * math.pi + (0.0 if polarity > 0 else math.pi)
@@ -997,13 +1009,34 @@ def compute_geometry_volumes_m3(
 
 @dataclass(frozen=True)
 class CadVsFeaParityResult:
-    """Parity audit comparing CAD slot/core radii and slot area against 2D FEA mesh metadata."""
+    """Parity audit comparing CAD radii, slot area, and magnetisation angles against 2D FEA mesh metadata."""
 
     passed: bool
     max_radius_err_m: float
     slot_area_rel_err_pct: float | None
     checked_radii: dict[str, tuple[float, float]]
     errors: tuple[str, ...]
+    max_magnetization_angle_err_deg: float | None = None
+    checked_magnet_segments: int = 0
+
+
+def _angle_diff_mod360_deg(a_deg: float, b_deg: float) -> float:
+    """Return signed angular difference ``a_deg - b_deg`` wrapped to ``[-180, 180)`` deg."""
+    return ((a_deg - b_deg + 180.0) % 360.0) - 180.0
+
+
+def _magnet_loop_center_angle_deg(loop: ClosedLoop2D) -> float:
+    """Return angular center of a magnet 2D loop in ``[0, 360)`` deg."""
+    if len(loop.segments) >= 2 and isinstance(loop.segments[1], ArcSegment2D):
+        arc = loop.segments[1]
+        return math.degrees(0.5 * (arc.start_angle_rad + arc.end_angle_rad)) % 360.0
+    pts: list[Point2D] = []
+    for seg in loop.segments:
+        pts.append(seg.start)
+        pts.append(seg.end)
+    cx = sum(p.x_m for p in pts) / len(pts)
+    cy = sum(p.y_m for p in pts) / len(pts)
+    return math.degrees(math.atan2(cy, cx)) % 360.0
 
 
 def verify_cad_matches_fea_geometry(
@@ -1013,8 +1046,11 @@ def verify_cad_matches_fea_geometry(
     fea_slot_area_m2: float | None = None,
     radius_tol_m: float = 5e-5,
     area_rel_tol: float = 0.01,
+    fea_magnet_segments: Sequence[dict[str, float | int]] | None = None,
+    magnet_center_tol_deg: float = 0.25,
+    magnet_angle_tol_deg: float = 0.1,
 ) -> CadVsFeaParityResult:
-    """Verify CAD radii and slot area agree with 2D FEA mesh metadata within tolerance."""
+    """Verify CAD radii, slot area, and optional per-block magnetisation angles against 2D FEA."""
     r_si = 0.5 * geom.stator_inner_diameter_m
     r_so = 0.5 * geom.stator_outer_diameter_m
     r_ri = 0.5 * geom.rotor_inner_diameter_m
@@ -1074,12 +1110,93 @@ def verify_cad_matches_fea_geometry(
                 f"FEA={fea_slot_area_m2*1e6:.2f} mm^2 ({area_err_pct:.2f}% > {area_rel_tol*100.0:.2f}%)."
             )
 
+    max_mag_angle_err_deg: float | None = None
+    checked_magnet_segments = 0
+    if fea_magnet_segments is not None:
+        profiles = build_motor_2d_profiles(geom)
+        cad_blocks = [
+            (
+                _magnet_loop_center_angle_deg(loop),
+                math.degrees(loop.magnetization_angle_rad) if loop.magnetization_angle_rad is not None else None,
+                loop.label,
+            )
+            for loop in profiles.magnet_loops
+        ]
+        if len(fea_magnet_segments) == 0:
+            errors.append("fea_magnet_segments is empty; expected at least one magnet segment.")
+        elif len(fea_magnet_segments) > len(cad_blocks):
+            errors.append(
+                f"Magnet segment count mismatch: FEA has {len(fea_magnet_segments)} segments "
+                f"but CAD has only {len(cad_blocks)}."
+            )
+        else:
+            used_cad_indices: set[int] = set()
+            max_mag_angle_err_deg = 0.0
+            for pos, seg in enumerate(fea_magnet_segments):
+                seg_idx = seg.get("index", pos)
+                fea_center_deg = float(seg["theta_center_deg"]) % 360.0
+                best_idx: int | None = None
+                best_cdiff = float("inf")
+                for c_idx, (c_deg, _, _) in enumerate(cad_blocks):
+                    cdiff = abs(_angle_diff_mod360_deg(c_deg, fea_center_deg))
+                    if cdiff < best_cdiff:
+                        best_cdiff = cdiff
+                        best_idx = c_idx
+                if best_idx is None or best_cdiff > magnet_center_tol_deg:
+                    errors.append(
+                        f"Magnet segment {seg_idx} at theta_center={fea_center_deg:.2f} deg has no CAD block "
+                        f"within {magnet_center_tol_deg:.2f} deg (nearest diff={best_cdiff:.3f} deg)."
+                    )
+                    continue
+                if best_idx in used_cad_indices:
+                    errors.append(
+                        f"Magnet segment {seg_idx} at theta_center={fea_center_deg:.2f} deg duplicated "
+                        f"match to CAD block {cad_blocks[best_idx][2]}."
+                    )
+                    continue
+                used_cad_indices.add(best_idx)
+                cad_center_deg, cad_m_global_deg, cad_label = cad_blocks[best_idx]
+                if cad_m_global_deg is None:
+                    errors.append(
+                        f"CAD block {cad_label} matched to FEA segment {seg_idx} is missing magnetization_angle_rad."
+                    )
+                    continue
+                checked_magnet_segments += 1
+                fea_m_global_deg = (
+                    float(seg["m_global_angle_deg"])
+                    if "m_global_angle_deg" in seg
+                    else (fea_center_deg + float(seg["m_angle_from_radial_deg"]))
+                )
+                err_global = abs(_angle_diff_mod360_deg(cad_m_global_deg, fea_m_global_deg))
+                err = err_global
+                cad_m_rel_deg = _angle_diff_mod360_deg(cad_m_global_deg, cad_center_deg)
+                if "m_angle_from_radial_deg" in seg:
+                    fea_m_rel_deg = float(seg["m_angle_from_radial_deg"])
+                    err_rel = abs(_angle_diff_mod360_deg(cad_m_rel_deg, fea_m_rel_deg))
+                    err = max(err, err_rel)
+                max_mag_angle_err_deg = max(max_mag_angle_err_deg, err)
+                if err > magnet_angle_tol_deg:
+                    fea_rel_str = (
+                        f"{float(seg['m_angle_from_radial_deg']):+.2f}"
+                        if "m_angle_from_radial_deg" in seg
+                        else "n/a"
+                    )
+                    errors.append(
+                        f"Magnetisation angle mismatch for seg {seg_idx} ({cad_label}) at "
+                        f"theta_center={fea_center_deg:.2f} deg: "
+                        f"CAD global={cad_m_global_deg:.2f} deg (rel={cad_m_rel_deg:+.2f} deg) vs "
+                        f"FEA global={fea_m_global_deg:.2f} deg (rel={fea_rel_str} deg), "
+                        f"|err|={err:.3f} deg > {magnet_angle_tol_deg:.3f} deg."
+                    )
+
     return CadVsFeaParityResult(
         passed=len(errors) == 0,
         max_radius_err_m=max_err,
         slot_area_rel_err_pct=area_err_pct,
         checked_radii=checked,
         errors=tuple(errors),
+        max_magnetization_angle_err_deg=max_mag_angle_err_deg,
+        checked_magnet_segments=checked_magnet_segments,
     )
 
 
@@ -1099,6 +1216,7 @@ def build_cad_geometry_from_config(
     magnet_thickness_m: float = 0.0,
     magnet_pole_arc_ratio: float = 0.85,
     halbach_segments_per_pole: int | None = None,
+    halbach_pole_axis_alignment: Literal["joint_centered", "block_centered"] = "joint_centered",
     sleeve_thickness_m: float | None = None,
     ipm_magnet_width_m: float | None = None,
     ipm_v_angle_deg: float = 120.0,
@@ -1223,6 +1341,7 @@ def build_cad_geometry_from_config(
         magnet_thickness_m=magnet_thickness_m,
         magnet_pole_arc_ratio=magnet_pole_arc_ratio,
         halbach_segments_per_pole=resolved_halbach,
+        halbach_pole_axis_alignment=halbach_pole_axis_alignment,
         sleeve_thickness_m=resolved_sleeve,
         ipm_magnet_width_m=ipm_magnet_width_m,
         ipm_v_angle_deg=ipm_v_angle_deg,

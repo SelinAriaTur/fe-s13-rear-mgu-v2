@@ -31,13 +31,9 @@ from src.cad.step_exporter import (
     check_step_files_interferences,
     verify_step_file,
 )
-from src.config_adapters import build_cfrp_sleeve_kwargs
 from src.config_loader import load_design_requirements
 from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH
-from src.mechanics.rotor_mechanics import (
-    evaluate_cfrp_sleeve_4corner,
-    evaluate_dynamic_airgap_budget,
-)
+from src.mechanics.rotor_mechanics import evaluate_dynamic_airgap_budget
 from src.postproc.bom_and_mass import (
     BomLineItem,
     build_bom_and_mass_rollup,
@@ -46,6 +42,7 @@ from src.postproc.bom_and_mass import (
 from src.postproc.build_stage7_deliverables import (
     build_frozen_cad_geometry,
     cfg_for_frozen_0p85mm_eval,
+    evaluate_frozen_hub_axial_growth,
 )
 from src.postproc.results_analyzer import DEFAULT_RESULTS_JSON_PATH as DEFAULT_63B_JSON_PATH
 from src.sizing.analytical_baseline import BEARING_RADIAL_CLEARANCE_M
@@ -543,27 +540,17 @@ def run_detailed_3d_cad_bom(project_root: Path | str | None = None) -> dict[str,
     bom_csv_path = out_dir / "detailed_bom_rollup.csv"
     export_bom_csv(bom_det, bom_csv_path)
 
-    # REG-33 Net Bore-Sleeve Clearance Quantitative Trade (direct from physics helper)
+    # REG-33 Net Bore-Sleeve Clearance Quantitative Trade (uses shared axial-growth profile incl. end webs)
     t_bore_slv_m = float(cfg.winding_and_cooling.stator_bore_sleeve_thickness_m or 0.0)
     t_bore_slv_mm = t_bore_slv_m * 1e3
     g_iron_to_slv_mm = g_mech_m * 1e3
     g_clear_fluid_mm = g_iron_to_slv_mm - t_bore_slv_mm
-    slv_kw = build_cfrp_sleeve_kwargs(
-        cfg,
-        r_hub_in_m=r_ri_m,
-        r_hub_out_m=r_ro_m - t_sl_m - h_m_m,
-        r_mag_out_m=r_ro_m - t_sl_m,
-        stack_length_m=l_stk_m,
-        radial_interference_m=float(g["sleeve_radial_interference_m"]),
-        t_sc_pk_nm=float(audit["sc_odes"]["worst_t_sc_pk_nm"]),
-        radial_thickness_m=t_sl_m,
-    )
-    slv_4c_obj = evaluate_cfrp_sleeve_4corner(**slv_kw)
+    axial_audit = evaluate_frozen_hub_axial_growth(cfg, cand)
     airgap_budget = evaluate_dynamic_airgap_budget(
         g_mech_nominal_m=g_mech_m,
         stator_bore_sleeve_thickness_m=t_bore_slv_m,
         rotor_sleeve_thickness_m=t_sl_m,
-        rotor_radial_growth_m=slv_4c_obj.u_sleeve_out_max_m,
+        rotor_radial_growth_m=axial_audit.max_u_sleeve_out_end_m,
         bearing_radial_clearance_m=BEARING_RADIAL_CLEARANCE_M,
         shaft_bending_deflection_m=3.0e-5,
         manufacturing_runout_m=5.0e-5,

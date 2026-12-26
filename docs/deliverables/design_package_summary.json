@@ -2,7 +2,7 @@
   "doc_control": {
     "report_id": "FE_S13_Rear_MGU_v2-DR-v1",
     "revision": "v1.0",
-    "date_utc": "2026-12-26T13:57:21Z",
+    "date_utc": "2026-12-26T14:49:12Z",
     "author": "EM-Design-Workflow Agent",
     "reviewer": "AI agent (no PE review)",
     "library_lock_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
@@ -355,6 +355,7 @@
     "magnet_thickness_m": 0.013,
     "magnet_pole_arc_ratio": 1.0,
     "halbach_segments_per_pole": 2,
+    "halbach_pole_axis_alignment": "block_centered",
     "magnet_corner_chamfer_m": 0.0003,
     "sleeve_thickness_m": 0.003,
     "ipm_magnet_width_m": null,
@@ -1335,8 +1336,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 150745,
-        "sha256": "f37bbcc7b112e7bd0516cb5f5d943e9a3c045deb2e35eeba14d85eaea5634f58"
+        "bytes": 150733,
+        "sha256": "5d1efb379e4a7d01976461f819de63da401a002d62ecb359b520cbd860bad608"
       },
       {
         "filename": "rotor_lamination_2d.dxf",
@@ -1364,8 +1365,8 @@
           "ROTOR_CORE",
           "SHAFT"
         ],
-        "bytes": 21998,
-        "sha256": "291a5464c3ecfb900d26ce2ed45f517a9d84efe9c9d1490c20c3f0bd7a1ec157"
+        "bytes": 21986,
+        "sha256": "8477863cf4fc6a547e6142680921b7c515a9f5c8f766d2a1699d48b00a3bf204"
       },
       {
         "filename": "magnet_segment_2d.dxf",
@@ -1391,8 +1392,8 @@
           "CENTERLINES",
           "MAGNETS"
         ],
-        "bytes": 19768,
-        "sha256": "e07e5f1ecdff71bf8292b8dd848b2441387dc73db3dc5700e4e64fb27539524a"
+        "bytes": 19753,
+        "sha256": "b3c71b208075582447c83a4622fc9914316b159ca6d8bd253c7397d5f2ad369d"
       },
       {
         "filename": "motor_cross_section_2d.dxf",
@@ -1427,8 +1428,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 166618,
-        "sha256": "1fab2f6449160ef30f85b963c840feb744664aafcfc59d8bbc3a2de2cdecc0c7"
+        "bytes": 166606,
+        "sha256": "191e5741261bc38159da5461cda1ad896215ffca87d22a8cf4568f979c98d0c2"
       }
     ],
     "step_files": [
@@ -1455,7 +1456,7 @@
           "stator_core"
         ],
         "bytes": 1529366,
-        "sha256": "daa688085e95da08cdd10a5dfc36a21abae341fbdeae7cbc7be91b546f7b5572"
+        "sha256": "f2250ea23db518b8008ae7b10c67b346e3b7f4c12e5a7816e033b1ce9c2987ee"
       },
       {
         "filename": "rotor_core.step",
@@ -1480,7 +1481,7 @@
           "rotor_core"
         ],
         "bytes": 17871,
-        "sha256": "7ef2318c7dc0f7d5f481f949f5b45accee26558aff5b34e88e6c7443f7a9be32"
+        "sha256": "2a3a29d5c03f951418c07f4705980d36a47763fc9a1ff166575c42587d31954b"
       },
       {
         "filename": "rotor_shaft.step",
@@ -1505,7 +1506,7 @@
           "rotor_shaft"
         ],
         "bytes": 145680,
-        "sha256": "dcc3bcbed757e653a049ce660c1a54afc22c2b9d825cd1d8eeb6c0292d345bfe"
+        "sha256": "fc6586af775a9def3bc2a42bd251ae18ac0391c59acf203aef08dbd558e9e27b"
       },
       {
         "filename": "rotor_magnets.step",
@@ -1530,7 +1531,7 @@
           "rotor_magnets"
         ],
         "bytes": 2533976,
-        "sha256": "84a43767f3cea6216574fcd4c94283f7a137b4b61b0b69002350308a3a89dc4a"
+        "sha256": "9290984de5af62ea08861af52451115add1486ac1310ee3610391a553f384db4"
       },
       {
         "filename": "rotor_sleeve.step",
@@ -1555,7 +1556,7 @@
           "rotor_sleeve"
         ],
         "bytes": 9667,
-        "sha256": "52b4a18aa8342140591eae4f5df89d75e8e4608020115f351e1faf39027cf90c"
+        "sha256": "5f6d6a723907ba32a147c5742f21caea7d65ce015377da0079c53002f46a0d88"
       },
       {
         "filename": "winding_envelope.step",
@@ -1580,7 +1581,7 @@
           "winding_envelope"
         ],
         "bytes": 21306,
-        "sha256": "4b269a1891ae7bb90ef7353a40afee36636cd5b7ea65cae81c5236de060603e0"
+        "sha256": "cd6ef62d202237c6b0054510c197642e8024e148740b0cabd01323d7f7bf53b4"
       },
       {
         "filename": "housing_envelope.step",
@@ -1605,7 +1606,7 @@
           "housing_envelope"
         ],
         "bytes": 9668,
-        "sha256": "ddc91926cb0b89c36bc394d23d1d104cb26900f226dc922233b99e5770429826"
+        "sha256": "631bb9d4e8d7eb9af32351cfe3dc11cad4206576372475104bd8b12872bc85d8"
       },
       {
         "filename": "motor_assembly.step",
@@ -1630,7 +1631,7 @@
           "motor_assembly"
         ],
         "bytes": 4304102,
-        "sha256": "9868288894661e47dc6638ae0c6049c00e1177a429c04317aeed17f37182bfd5"
+        "sha256": "39c1e554237431306b3aaf0cb8fa7ff4ce44204269e7d8bad1d6f4f31edb431c"
       }
     ],
     "analytical_volumes_m3": {

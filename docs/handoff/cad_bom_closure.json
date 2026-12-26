@@ -179,27 +179,27 @@
     "current_net_clear_fluid_gap_mm": 0.85,
     "min_required_clear_gap_mm": 1.0,
     "passes_1mm_on_net_clear_gap": false,
-    "estimated_dynamic_radial_closure_mm": 0.474,
-    "dynamic_closure_pct_of_1p25mm": 37.9,
-    "dynamic_closure_pct_of_0p85mm": 55.77,
-    "g_running_min_mm": 0.376,
+    "estimated_dynamic_radial_closure_mm": 0.542,
+    "dynamic_closure_pct_of_1p25mm": 43.4,
+    "dynamic_closure_pct_of_0p85mm": 63.81,
+    "g_running_min_mm": 0.308,
     "option_a_widen_stator_bore": {
       "change": "D_g: 122.00 -> 122.30 mm (+0.15 mm radial)",
       "net_clear_fluid_gap_mm": 1.0,
-      "dynamic_closure_pct": 47.4,
+      "dynamic_closure_pct": 54.2,
       "approx_torque_impact_pct": -1.2,
       "impact_on_rotor": "None (reuses rotor tooling & CFRP sleeve)"
     },
     "option_b_reduce_rotor_od": {
       "change": "D_ro: 119.50 -> 119.20 mm (-0.15 mm radial)",
       "net_clear_fluid_gap_mm": 1.0,
-      "dynamic_closure_pct": 47.4,
+      "dynamic_closure_pct": 54.2,
       "approx_torque_impact_pct": -1.6,
       "impact_on_stator": "None (reuses stator laminations & windings)"
     },
     "option_c_accept_0p85mm_fluid_gap": {
       "change": "Keep current geometry; record REG-33 as iron-to-sleeve gap (1.25 mm)",
-      "risk": "Dynamic radial closure on clear 0.85 mm gap is 55.8% (> 35% guideline) \u2014 requires tight eccentricity/runout stack-up & spin-pit verification."
+      "risk": "Dynamic radial closure on clear 0.85 mm gap is 63.8% (> 35% guideline) \u2014 requires tight eccentricity/runout stack-up & spin-pit verification."
     }
   }
 }

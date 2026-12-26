@@ -1,8 +1,8 @@
-"""Deterministic 2D DXF/Axial and 3D STEP Isometric CAD PNG Renderer.
+"""Render the axial section and DXF preview PNGs in ``docs/deliverables/cad/png/``.
 
-Reads directly from the freshly exported Stage 7 CAD artifacts under
-``docs/deliverables/cad/{step,dxf}/`` and ``docs/deliverables/design_package_summary.json``
-so every image is geometrically faithful to the frozen ``2 x 12.5 mm`` end-web design.
+Reads the Stage 7 DXF files and ``docs/deliverables/design_package_summary.json``. The images in
+``docs/deliverables/cad/render/`` come from other scripts: ``render_cad_2d.py`` (coloured 2D) and
+``render_cad_tessellate.py`` + ``render_cad_blender.py`` (3D isometrics).
 
 Run from repository root::
 
@@ -18,10 +18,8 @@ os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
 import json
 import math
 from pathlib import Path
-from typing import Any
 
 import ezdxf
-import gmsh
 import matplotlib
 
 matplotlib.use("Agg")
@@ -29,7 +27,6 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
-from PIL import Image
 
 from src.config_loader import load_design_requirements
 from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH
@@ -44,10 +41,8 @@ from src.postproc.build_stage7_deliverables import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CAD_DIR = PROJECT_ROOT / "docs" / "deliverables" / "cad"
-STEP_DIR = CAD_DIR / "step"
 DXF_DIR = CAD_DIR / "dxf"
 PNG_DIR = CAD_DIR / "png"
-RENDER_DIR = CAD_DIR / "render"
 SUMMARY_JSON = PROJECT_ROOT / "docs" / "deliverables" / "design_package_summary.json"
 
 
@@ -138,7 +133,7 @@ def render_axial_section_2d(out_path: Path) -> None:
         f"(R={r_sh_out:.1f}→{r_ri:.2f} mm, {HUB_WEB_RADIAL_INTERFERENCE_M*1e6:.0f} µm fit)\n"
         f"SF_comb={sf_comb:.2f} | open central bay"
     )
-    ax.annotate(
+    web_label = ax.annotate(
         web_txt,
         xy=(zcs_mm[1], 0.5 * (r_sh_out + r_ri)),
         xytext=(0.0, 2.0),
@@ -152,8 +147,14 @@ def render_axial_section_2d(out_path: Path) -> None:
     ax.annotate(
         "",
         xy=(zcs_mm[0], 0.5 * (r_sh_out + r_ri)),
-        xytext=(-28.0, 6.0),
-        arrowprops=dict(arrowstyle="->", color="#2e7d32", lw=1.0, connectionstyle="arc3,rad=-0.12"),
+        xytext=(0.0, 2.0),
+        arrowprops=dict(
+            arrowstyle="->",
+            color="#2e7d32",
+            lw=0.95,
+            connectionstyle="arc3,rad=-0.10",
+            patchA=web_label.get_bbox_patch(),  # start at the label border, not across its text
+        ),
         zorder=5,
     )
     ax.annotate(
@@ -288,430 +289,8 @@ def render_dxf_preview_png(dxf_path: Path, out_path: Path) -> None:
     plt.close(fig)
 
 
-# ---------------------------------------------------------------------------
-# 3. 3D STEP Isometric Cutaway Rasterizer (Gmsh OCC + Vectorized Z-Buffer)
-# ---------------------------------------------------------------------------
-
-
-def _normalize(v: np.ndarray) -> np.ndarray:
-    n = np.linalg.norm(v, axis=-1, keepdims=True)
-    return v / np.maximum(n, 1e-12)
-
-
-def _camera_basis(eye: np.ndarray, target: np.ndarray, up: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    fwd = _normalize(target - eye)
-    right = _normalize(np.cross(fwd, up))
-    true_up = np.cross(right, fwd)
-    return right, true_up, fwd
-
-
-def _cut_wedge_tool(r_mm: float, z0_mm: float, z1_mm: float, a0_deg: float, a1_deg: float) -> tuple[int, int]:
-    """Build a solid cylindrical sector wedge spanning [a0_deg, a1_deg] for OCC boolean cutaway."""
-    pts = [(0.0, 0.0)]
-    n = max(12, int(round(abs(a1_deg - a0_deg) / 6.0)))
-    for a in np.linspace(math.radians(a0_deg), math.radians(a1_deg), n + 1):
-        pts.append((r_mm * math.cos(a), r_mm * math.sin(a)))
-    pt_tags = [gmsh.model.occ.addPoint(x, y, z0_mm) for x, y in pts]
-    lines = [gmsh.model.occ.addLine(pt_tags[i], pt_tags[(i + 1) % len(pt_tags)]) for i in range(len(pt_tags))]
-    loop = gmsh.model.occ.addCurveLoop(lines)
-    face = gmsh.model.occ.addPlaneSurface([loop])
-    ext = gmsh.model.occ.extrude([(2, face)], 0.0, 0.0, z1_mm - z0_mm)
-    return next(dt for dt in ext if dt[0] == 3)
-
-
-def _extract_part_mesh(
-    vol_tags: list[tuple[int, int]],
-    color_fn,
-    shininess: float,
-    specular: float,
-    mesh_size_mm: float,
-    crease_angle_deg: float = 28.0,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Extract triangles (N,3,3), per-tri normals (N,3), per-tri colors (N,3), material params, and crease edges (E,2,3)."""
-    gmsh.model.occ.synchronize()
-    surf_tags = set()
-    for _, vt in vol_tags:
-        b = gmsh.model.getBoundary([(3, vt)], oriented=False, recursive=False)
-        for dim, st in b:
-            if dim == 2:
-                surf_tags.add(st)
-    gmsh.option.setNumber("Mesh.MeshSizeMin", max(0.4, 0.35 * mesh_size_mm))
-    gmsh.option.setNumber("Mesh.MeshSizeMax", mesh_size_mm)
-    gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 18)
-    gmsh.option.setNumber("Mesh.Algorithm", 6)
-    gmsh.model.mesh.generate(2)
-
-    node_tags, node_coords, _ = gmsh.model.mesh.getNodes()
-    coord_map = node_coords.reshape(-1, 3)
-    tag_to_idx = {int(t): i for i, t in enumerate(node_tags)}
-
-    tris_list: list[np.ndarray] = []
-    cols_list: list[np.ndarray] = []
-    for st in sorted(surf_tags):
-        etypes, _, enodes = gmsh.model.mesh.getElements(2, st)
-        for et, nds in zip(etypes, enodes):
-            if et != 2 or len(nds) == 0:
-                continue
-            arr = np.array([tag_to_idx[int(t)] for t in nds], dtype=np.int32).reshape(-1, 3)
-            tri_pts = coord_map[arr]
-            tris_list.append(tri_pts)
-            # Determine solid/face color from centroid
-            c_xyz = tri_pts.mean(axis=(0, 1))
-            rgb = np.array(color_fn(c_xyz), dtype=np.float32) / 255.0
-            cols_list.append(np.repeat(rgb[None, :], len(tri_pts), axis=0))
-
-    if not tris_list:
-        empty = np.zeros((0, 3, 3), dtype=np.float32)
-        return empty, np.zeros((0, 3), dtype=np.float32), np.zeros((0, 3), dtype=np.float32), np.array([shininess, specular], dtype=np.float32), np.zeros((0, 2, 3), dtype=np.float32), np.zeros((0, 3), dtype=np.float32)
-
-    tris = np.concatenate(tris_list, axis=0).astype(np.float32)
-    cols = np.concatenate(cols_list, axis=0).astype(np.float32)
-    # Use surface-level vertex normal for smooth cylindrical shading while keeping crease crispness
-    nrms = _normalize(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])).astype(np.float32)
-
-    # Extract CAD boundary curve segments as crisp outline edges (filtered by dihedral angle)
-    edge_segs: list[np.ndarray] = []
-    curve_tags = set()
-    for st in surf_tags:
-        b = gmsh.model.getBoundary([(2, st)], oriented=False, recursive=False)
-        for dim, ct in b:
-            if dim == 1:
-                curve_tags.add(abs(ct))
-    for ct in sorted(curve_tags):
-        etypes, _, enodes = gmsh.model.mesh.getElements(1, ct)
-        for et, nds in zip(etypes, enodes):
-            if et != 1 or len(nds) == 0:
-                continue
-            arr = np.array([tag_to_idx[int(t)] for t in nds], dtype=np.int32).reshape(-1, 2)
-            edge_segs.append(coord_map[arr])
-    edges = np.concatenate(edge_segs, axis=0).astype(np.float32) if edge_segs else np.zeros((0, 2, 3), dtype=np.float32)
-    del crease_angle_deg
-    return tris, nrms, cols, np.array([shininess, specular], dtype=np.float32), edges, np.zeros((0, 3), dtype=np.float32)
-
-
-def _load_step_part_mesh(
-    step_path: Path,
-    color_fn,
-    *,
-    shininess: float = 28.0,
-    specular: float = 0.25,
-    mesh_size_mm: float = 4.5,
-    cut_wedge: tuple[float, float, float, float, float] | None = None,
-    translate_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
-    rotate_z_deg: float = 0.0,
-    per_solid_color_fn=None,
-) -> dict[str, Any]:
-    gmsh.initialize()
-    gmsh.option.setNumber("General.Terminal", 0)
-    gmsh.model.add("part")
-    try:
-        gmsh.model.occ.importShapes(str(step_path))
-        gmsh.model.occ.synchronize()
-        vols = gmsh.model.getEntities(3)
-        if rotate_z_deg != 0.0:
-            gmsh.model.occ.rotate(vols, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, math.radians(rotate_z_deg))
-            gmsh.model.occ.synchronize()
-            vols = gmsh.model.getEntities(3)
-        if cut_wedge is not None:
-            tool = _cut_wedge_tool(*cut_wedge)
-            res, _ = gmsh.model.occ.cut(vols, [tool], removeObject=True, removeTool=True)
-            gmsh.model.occ.synchronize()
-            vols = [dt for dt in res if dt[0] == 3]
-        if translate_xyz != (0.0, 0.0, 0.0):
-            gmsh.model.occ.translate(vols, *translate_xyz)
-            gmsh.model.occ.synchronize()
-
-        # Assign per-solid color BEFORE meshing (great for Halbach pole coloring!)
-        solid_colors: dict[int, tuple[int, int, int]] = {}
-        surf_to_solid: dict[int, int] = {}
-        for _, vt in vols:
-            com = gmsh.model.occ.getCenterOfMass(3, vt)
-            if per_solid_color_fn is not None:
-                solid_colors[vt] = per_solid_color_fn(com)
-            else:
-                solid_colors[vt] = color_fn(com)
-            for dim, st in gmsh.model.getBoundary([(3, vt)], oriented=False, recursive=False):
-                if dim == 2:
-                    surf_to_solid[abs(st)] = vt
-
-        gmsh.option.setNumber("Mesh.MeshSizeMin", max(0.35, 0.35 * mesh_size_mm))
-        gmsh.option.setNumber("Mesh.MeshSizeMax", mesh_size_mm)
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 18)
-        gmsh.option.setNumber("Mesh.Algorithm", 6)
-        gmsh.model.mesh.generate(2)
-
-        node_tags, node_coords, _ = gmsh.model.mesh.getNodes()
-        coord_map = node_coords.reshape(-1, 3)
-        tag_to_idx = {int(t): i for i, t in enumerate(node_tags)}
-
-        tris_list, nrms_list, cols_list = [], [], []
-        surf_edge_curves: set[int] = set()
-        for st in sorted(surf_to_solid.keys()):
-            vt = surf_to_solid[st]
-            rgb = np.array(solid_colors[vt], dtype=np.float32) / 255.0
-            # Collect face boundary curves for crease edges
-            for dim, ct in gmsh.model.getBoundary([(2, st)], oriented=False, recursive=False):
-                if dim == 1:
-                    surf_edge_curves.add(abs(ct))
-            etypes, _, enodes = gmsh.model.mesh.getElements(2, st)
-            for et, nds in zip(etypes, enodes):
-                if et != 2 or len(nds) == 0:
-                    continue
-                arr = np.array([tag_to_idx[int(t)] for t in nds], dtype=np.int32).reshape(-1, 3)
-                tri_pts = coord_map[arr]
-                fn = _normalize(np.cross(tri_pts[:, 1] - tri_pts[:, 0], tri_pts[:, 2] - tri_pts[:, 0]))
-                # Smooth vertex normals per surface patch (preserves crisp CAD edges across faces!)
-                unique_ids, inv = np.unique(arr.ravel(), return_inverse=True)
-                vn = np.zeros((len(unique_ids), 3), dtype=np.float64)
-                np.add.at(vn, inv, np.repeat(fn, 3, axis=0))
-                vn = _normalize(vn).astype(np.float32)
-                tri_vn = vn[inv].reshape(-1, 3, 3)
-                tris_list.append(tri_pts.astype(np.float32))
-                nrms_list.append(tri_vn)
-                cols_list.append(np.repeat(rgb[None, :], len(tri_pts), axis=0))
-
-        # Keep only sharp/boundary curves (skip smooth internal facet lines)
-        edge_segs = []
-        for ct in sorted(surf_edge_curves):
-            etypes, _, enodes = gmsh.model.mesh.getElements(1, ct)
-            for et, nds in zip(etypes, enodes):
-                if et != 1 or len(nds) == 0:
-                    continue
-                arr = np.array([tag_to_idx[int(t)] for t in nds], dtype=np.int32).reshape(-1, 2)
-                edge_segs.append(coord_map[arr].astype(np.float32))
-
-        return {
-            "tris": np.concatenate(tris_list, axis=0),
-            "vnorms": np.concatenate(nrms_list, axis=0),
-            "colors": np.concatenate(cols_list, axis=0),
-            "shininess": shininess,
-            "specular": specular,
-            "edges": np.concatenate(edge_segs, axis=0) if edge_segs else np.zeros((0, 2, 3), dtype=np.float32),
-        }
-    finally:
-        gmsh.finalize()
-
-
-def _render_scene_orthographic(
-    parts: list[dict[str, Any]],
-    out_path: Path,
-    *,
-    eye_dir: tuple[float, float, float],
-    up_vec: tuple[float, float, float] = (0.0, 0.0, 1.0),
-    roll_deg: float = 0.0,
-    width_px: int = 2400,
-    height_px: int = 1650,
-    supersample: int = 2,
-    pad_frac: float = 0.06,
-    edge_opacity: float = 0.72,
-    draw_edges: bool = True,
-) -> None:
-    """Fast vectorized NumPy Z-buffered Phong/metallic orthographic renderer with crisp CAD outlines."""
-    W = width_px * supersample
-    H = height_px * supersample
-
-    all_pts = np.concatenate([p["tris"].reshape(-1, 3) for p in parts], axis=0)
-    center = 0.5 * (all_pts.min(axis=0) + all_pts.max(axis=0))
-    eye_d = _normalize(np.array(eye_dir, dtype=np.float64))
-    right, up, fwd = _camera_basis(eye_d, np.zeros(3), np.array(up_vec, dtype=np.float64))
-    if roll_deg != 0.0:
-        rr = math.radians(roll_deg)
-        c_r, s_r = math.cos(rr), math.sin(rr)
-        right, up = c_r * right + s_r * up, -s_r * right + c_r * up
-    # view dir from scene toward camera is -fwd = eye_d
-    view_dir = eye_d.astype(np.float32)
-
-    # Project bounds to fit cleanly with padding
-    rel = all_pts - center
-    px_all = rel @ right
-    py_all = rel @ up
-    xmin, xmax = float(px_all.min()), float(px_all.max())
-    ymin, ymax = float(py_all.min()), float(py_all.max())
-    span_x = xmax - xmin
-    span_y = ymax - ymin
-    scale = min((W * (1.0 - 2.0 * pad_frac)) / span_x, (H * (1.0 - 2.0 * pad_frac)) / span_y)
-    cx_w = 0.5 * (xmin + xmax)
-    cy_w = 0.5 * (ymin + ymax)
-
-    # Studio 3-point lighting in camera frame
-    l1 = _normalize(0.55 * right + 0.72 * up + 0.75 * view_dir).astype(np.float32)  # key
-    l2 = _normalize(-0.75 * right + 0.25 * up + 0.50 * view_dir).astype(np.float32)  # fill
-    l3 = _normalize(0.10 * right - 0.55 * up + 0.35 * view_dir).astype(np.float32)  # rim/bounce
-    h1 = _normalize(l1 + view_dir).astype(np.float32)
-
-    img = np.ones((H, W, 3), dtype=np.float32)  # white studio background
-    zbuf = np.full((H, W), -1e18, dtype=np.float32)
-
-    for part in parts:
-        tris = part["tris"] - center.astype(np.float32)
-        vnorms = part["vnorms"]
-        colors = part["colors"]
-        shin = float(part["shininess"])
-        spec_k = float(part["specular"])
-
-        # Project vertices: x right, y up (image row flips y), z toward camera
-        sx = (tris @ right.astype(np.float32) - cx_w) * scale + 0.5 * W
-        sy = 0.5 * H - (tris @ up.astype(np.float32) - cy_w) * scale
-        sz = tris @ view_dir  # larger = closer to camera
-
-        # Flip normals facing away from camera (for two-sided safety on open shells)
-        fn = _normalize(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]))
-        flip = (fn @ view_dir) < 0.0
-        vnorms_use = vnorms.copy()
-        vnorms_use[flip] = -vnorms_use[flip]
-
-        n_tri = len(tris)
-        for i in range(n_tri):
-            x0, x1, x2 = sx[i, 0], sx[i, 1], sx[i, 2]
-            y0, y1, y2 = sy[i, 0], sy[i, 1], sy[i, 2]
-            denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
-            if abs(denom) < 1e-6:
-                continue
-            bx0 = max(0, int(math.floor(min(x0, x1, x2))))
-            bx1 = min(W - 1, int(math.ceil(max(x0, x1, x2))))
-            by0 = max(0, int(math.floor(min(y0, y1, y2))))
-            by1 = min(H - 1, int(math.ceil(max(y0, y1, y2))))
-            if bx1 < bx0 or by1 < by0:
-                continue
-            xs_grid = np.arange(bx0, bx1 + 1, dtype=np.float32) + 0.5
-            ys_grid = np.arange(by0, by1 + 1, dtype=np.float32) + 0.5
-            xx, yy = np.meshgrid(xs_grid, ys_grid)
-            inv_d = 1.0 / denom
-            w0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) * inv_d
-            w1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) * inv_d
-            w2 = 1.0 - w0 - w1
-            inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
-            if not np.any(inside):
-                continue
-            zz = w0 * sz[i, 0] + w1 * sz[i, 1] + w2 * sz[i, 2]
-            zb_sub = zbuf[by0 : by1 + 1, bx0 : bx1 + 1]
-            mask = inside & (zz > zb_sub)
-            if not np.any(mask):
-                continue
-            zb_sub[mask] = zz[mask]
-            # Interpolate normal
-            wm0, wm1, wm2 = w0[mask], w1[mask], w2[mask]
-            n_px = (
-                wm0[:, None] * vnorms_use[i, 0]
-                + wm1[:, None] * vnorms_use[i, 1]
-                + wm2[:, None] * vnorms_use[i, 2]
-            )
-            n_px = _normalize(n_px)
-            # Lighting: ambient + hemisphere + key + fill + specular
-            nd1 = np.maximum(0.0, n_px @ l1)
-            nd2 = np.maximum(0.0, n_px @ l2)
-            nd3 = np.maximum(0.0, n_px @ l3)
-            spec = np.power(np.maximum(0.0, n_px @ h1), shin) * spec_k
-            hemi = 0.5 * (n_px[:, 1] + 1.0)
-            amb = 0.24 + 0.14 * hemi
-            diff = amb + 0.58 * nd1 + 0.24 * nd2 + 0.12 * nd3
-            base = colors[i]
-            shaded = np.clip(base[None, :] * diff[:, None] + spec[:, None] * np.array([1.0, 0.99, 0.97], dtype=np.float32), 0.0, 1.0)
-            img[by0 : by1 + 1, bx0 : bx1 + 1][mask] = shaded
-
-    # Crisp B-rep CAD edges (depth-tested slightly biased toward camera)
-    if draw_edges:
-        edge_col = np.array([0.10, 0.12, 0.15], dtype=np.float32)
-        z_bias = 0.65  # mm bias in front of surface
-        lw_px = max(1, supersample)
-        for part in parts:
-            edges = part["edges"]
-            if len(edges) == 0:
-                continue
-            ep = edges - center.astype(np.float32)
-            ex = (ep @ right.astype(np.float32) - cx_w) * scale + 0.5 * W
-            ey = 0.5 * H - (ep @ up.astype(np.float32) - cy_w) * scale
-            ez = ep @ view_dir
-            for i in range(len(edges)):
-                x0, y0, z0 = float(ex[i, 0]), float(ey[i, 0]), float(ez[i, 0])
-                x1, y1, z1 = float(ex[i, 1]), float(ey[i, 1]), float(ez[i, 1])
-                steps = int(max(abs(x1 - x0), abs(y1 - y0)))
-                if steps <= 0:
-                    continue
-                t = np.linspace(0.0, 1.0, steps + 1, dtype=np.float32)
-                xs_l = np.rint(x0 + (x1 - x0) * t).astype(np.int32)
-                ys_l = np.rint(y0 + (y1 - y0) * t).astype(np.int32)
-                zs_l = z0 + (z1 - z0) * t
-                ok = (xs_l >= 0) & (xs_l < W) & (ys_l >= 0) & (ys_l < H)
-                xs_l, ys_l, zs_l = xs_l[ok], ys_l[ok], zs_l[ok]
-                vis = zs_l >= (zbuf[ys_l, xs_l] - z_bias)
-                if not np.any(vis):
-                    continue
-                xv, yv = xs_l[vis], ys_l[vis]
-                for dx in range(0, lw_px):
-                    for dy in range(0, lw_px):
-                        xx = np.clip(xv + dx, 0, W - 1)
-                        yy = np.clip(yv + dy, 0, H - 1)
-                        img[yy, xx] = (1.0 - edge_opacity) * img[yy, xx] + edge_opacity * edge_col
-
-    pil_img = Image.fromarray(np.clip(img * 255.0, 0, 255).astype(np.uint8), mode="RGB")
-    if supersample > 1:
-        pil_img = pil_img.resize((width_px, height_px), resample=Image.Resampling.LANCZOS)
-    pil_img.save(out_path, dpi=(300, 300))
-
-
-def _halbach_pole_color(com_xyz: tuple[float, float, float]) -> tuple[int, int, int]:
-    ang = math.degrees(math.atan2(com_xyz[1], com_xyz[0])) % 360.0
-    # 8 poles (45 deg each): alternate red/blue matching reference renders
-    pole_idx = int(ang // 45.0)
-    return (214, 68, 60) if (pole_idx % 2 == 0) else (62, 118, 204)
-
-
-def render_3d_isometrics() -> None:
-    eye = (0.72, -0.82, 0.56)
-    up = (0.0, 0.0, 1.0)
-    # Roll -58 deg puts the motor Z-axis along the classic lower-left -> upper-right isometric diagonal.
-    # Cutaway wedge spanning -105 deg to +15 deg faces the camera and exposes both axial ends & interior.
-    cut_120 = (130.0, -140.0, 140.0, -105.0, 15.0)
-    shaft_col = lambda _: (224, 229, 236)
-
-    print("[Render 3D] rotor_section_isometric.png...")
-    rs_parts = [
-        _load_step_part_mesh(STEP_DIR / "rotor_shaft.step", shaft_col, shininess=56.0, specular=0.58, mesh_size_mm=3.5),
-        _load_step_part_mesh(STEP_DIR / "rotor_core.step", lambda _: (132, 140, 150), shininess=26.0, specular=0.28, mesh_size_mm=3.2, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "rotor_magnets.step", _halbach_pole_color, per_solid_color_fn=_halbach_pole_color, shininess=18.0, specular=0.14, mesh_size_mm=3.2, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "rotor_sleeve.step", lambda _: (62, 66, 72), shininess=16.0, specular=0.12, mesh_size_mm=3.5, cut_wedge=cut_120),
-    ]
-    _render_scene_orthographic(rs_parts, RENDER_DIR / "rotor_section_isometric.png", eye_dir=eye, up_vec=up, roll_deg=58.0, width_px=2400, height_px=1650, supersample=2, pad_frac=0.04)
-
-    print("[Render 3D] rotor_isometric.png...")
-    cut_window = (65.0, -52.0, 52.0, -90.0, 0.0)
-    ri_parts = [
-        _load_step_part_mesh(STEP_DIR / "rotor_shaft.step", shaft_col, shininess=56.0, specular=0.58, mesh_size_mm=3.5),
-        _load_step_part_mesh(STEP_DIR / "rotor_core.step", lambda _: (132, 140, 150), shininess=26.0, specular=0.28, mesh_size_mm=3.5),
-        _load_step_part_mesh(STEP_DIR / "rotor_magnets.step", _halbach_pole_color, per_solid_color_fn=_halbach_pole_color, shininess=18.0, specular=0.14, mesh_size_mm=3.5),
-        _load_step_part_mesh(STEP_DIR / "rotor_sleeve.step", lambda _: (62, 66, 72), shininess=16.0, specular=0.12, mesh_size_mm=3.5, cut_wedge=cut_window),
-    ]
-    _render_scene_orthographic(ri_parts, RENDER_DIR / "rotor_isometric.png", eye_dir=eye, up_vec=up, roll_deg=58.0, width_px=2400, height_px=1650, supersample=2, pad_frac=0.04)
-
-    print("[Render 3D] motor_cutaway_isometric.png...")
-    mc_parts = [
-        _load_step_part_mesh(STEP_DIR / "rotor_shaft.step", shaft_col, shininess=56.0, specular=0.58, mesh_size_mm=4.0),
-        _load_step_part_mesh(STEP_DIR / "rotor_core.step", lambda _: (132, 140, 150), shininess=26.0, specular=0.28, mesh_size_mm=3.8, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "rotor_magnets.step", _halbach_pole_color, per_solid_color_fn=_halbach_pole_color, shininess=18.0, specular=0.14, mesh_size_mm=4.0, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "rotor_sleeve.step", lambda _: (62, 66, 72), shininess=16.0, specular=0.12, mesh_size_mm=4.2, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "stator_core.step", lambda _: (168, 176, 184), shininess=24.0, specular=0.22, mesh_size_mm=4.8, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "winding_envelope.step", lambda _: (198, 114, 48), shininess=30.0, specular=0.30, mesh_size_mm=4.5, cut_wedge=cut_120),
-        _load_step_part_mesh(STEP_DIR / "housing_envelope.step", lambda _: (116, 150, 186), shininess=26.0, specular=0.26, mesh_size_mm=5.2, cut_wedge=cut_120),
-    ]
-    _render_scene_orthographic(mc_parts, RENDER_DIR / "motor_cutaway_isometric.png", eye_dir=eye, up_vec=up, roll_deg=58.0, width_px=2400, height_px=1850, supersample=2, pad_frac=0.04)
-
-    print("[Render 3D] motor_exploded_isometric.png...")
-    me_parts = [
-        _load_step_part_mesh(STEP_DIR / "rotor_shaft.step", shaft_col, shininess=56.0, specular=0.58, mesh_size_mm=4.2, translate_xyz=(0.0, 0.0, -250.0)),
-        _load_step_part_mesh(STEP_DIR / "rotor_core.step", lambda _: (132, 140, 150), shininess=26.0, specular=0.28, mesh_size_mm=3.8, cut_wedge=cut_120, translate_xyz=(0.0, 0.0, -250.0)),
-        _load_step_part_mesh(STEP_DIR / "rotor_magnets.step", _halbach_pole_color, per_solid_color_fn=_halbach_pole_color, shininess=18.0, specular=0.14, mesh_size_mm=4.2, translate_xyz=(0.0, 0.0, -45.0)),
-        _load_step_part_mesh(STEP_DIR / "rotor_sleeve.step", lambda _: (62, 66, 72), shininess=16.0, specular=0.12, mesh_size_mm=4.5, translate_xyz=(0.0, 0.0, 125.0)),
-        _load_step_part_mesh(STEP_DIR / "stator_core.step", lambda _: (168, 176, 184), shininess=24.0, specular=0.22, mesh_size_mm=5.5, translate_xyz=(0.0, 0.0, 325.0)),
-        _load_step_part_mesh(STEP_DIR / "winding_envelope.step", lambda _: (198, 114, 48), shininess=30.0, specular=0.30, mesh_size_mm=5.0, translate_xyz=(0.0, 0.0, 325.0)),
-        _load_step_part_mesh(STEP_DIR / "housing_envelope.step", lambda _: (116, 150, 186), shininess=26.0, specular=0.26, mesh_size_mm=5.8, translate_xyz=(0.0, 0.0, 565.0)),
-    ]
-    _render_scene_orthographic(me_parts, RENDER_DIR / "motor_exploded_isometric.png", eye_dir=(0.76, -0.78, 0.50), up_vec=up, roll_deg=58.0, width_px=2600, height_px=1560, supersample=2, pad_frac=0.04)
-
-
 def main() -> None:
     PNG_DIR.mkdir(parents=True, exist_ok=True)
-    RENDER_DIR.mkdir(parents=True, exist_ok=True)
 
     print("[Render 2D] motor_axial_section_2d.png...")
     render_axial_section_2d(PNG_DIR / "motor_axial_section_2d.png")
@@ -720,8 +299,7 @@ def main() -> None:
         print(f"[Render 2D] {name}.png...")
         render_dxf_preview_png(DXF_DIR / f"{name}.dxf", PNG_DIR / f"{name}.png")
 
-    render_3d_isometrics()
-    print("\n=== ALL CAD PNGS REGENERATED SUCCESSFULLY ===")
+    print("\n=== AXIAL SECTION AND DXF PREVIEWS REGENERATED SUCCESSFULLY ===")
 
 
 if __name__ == "__main__":

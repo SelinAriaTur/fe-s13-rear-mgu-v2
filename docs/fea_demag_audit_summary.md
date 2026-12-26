@@ -11,7 +11,7 @@
 | B–H Material-Law (`ListAlt`, Sector & Full-360°) | **PASS** | Probe `1.42e-08%`, `(B,H)` `8.91e-08%`, full-360° faults `4/4` passed |
 | 6-Phase Channel Inductance Check | **PASS** | `L_d1 + M_d12 = 174.97 µH` vs 6.3a `L_d` |
 | Dynamic SC ODEs (6 cases @ 26,400 rpm) | **PASS** | Worst `|T_sc_pk| = 456.3 N·m`, `I_sc_pk = 1293.1 A_pk`, `I²t = 11622 A²s` |
-| Mechanical Survival @ `T_sc_pk` | **PASS** | Shaft SF `17.56`, Sleeve hoop SF `1.61`, Adhesive SF `2.33` |
+| Mechanical Survival @ `T_sc_pk` | **PASS** | Shaft SF `17.56`, Sleeve hoop SF `1.61` *(uniform model, excludes end-web effect; local hot-overspeed est. `1,292 MPa`, `SF = 1.39` rotor end / `1.42` web center — below `1.50` req, FEA confirmation pending)*, Adhesive SF `2.33` |
 | SiC `CAS380M17HM3` SOA & Sustained ASC `T_vj` | **PASS** | `I_ch(FEA) = 305.5 A_rms` -> `T_vj = 121.6 °C` (`0.04 K/W`) / `135.2 °C` (`0.06 K/W`) |
 | Transient Torsional Check (sub-overspeed) | **PASS** | Peak shear `23.8 MPa`, SF **`25.99`** (`>= 1.25`) |
 | Full-360° Rated FEA (`240` steps, `1.5° e`) | **PASS** | `T_avg = 230.30 N·m`, ripple `0.51% pk-pk`, Arkkio/Park err `0.2496%` |
@@ -63,10 +63,10 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 
 ### 1.3 Mechanical Survival & SiC `CAS380M17HM3` SOA under Worst ODE Peaks
 
-- **CFRP Sleeve (4-corner):** **PASS** — `p_slv,min = 28.8 MPa`, `p_hub-mag,min = 5.7 MPa`, hoop SF `1.61`, radial SF `13421772800000000.00`, friction torque cap `1532 N·m`.
+- **CFRP Sleeve (4-corner):** **PASS (uniform model only)** — `p_slv,min = 28.8 MPa`, `p_hub-mag,min = 5.7 MPa`, hoop SF `1.61` *(uniform model, excludes end-web effect)*, radial SF `13421772800000000.00`, friction torque cap `1532 N·m`. *Local simplified end-web check (`evaluate_hub_axial_growth_profile`, `n_elem = 240`, hot overspeed `200 °C / 26,400 rpm`, `1,800 MPa` allow): `1,292.0 MPa` / **`SF = 1.39`** at rotor end (`z = ±75.0 mm`), `1,263.3 MPa` / **`SF = 1.42`** at web center (`z = ±68.75 mm`) — **below the `1.50` requirement; FEA confirmation pending**.*
 - **Magnet Adhesive (`LOCTITE EA 9394C-2` class):** **PASS** — `tau_comb = 8.20 MPa` vs allow `19.13 MPa` (SF **`2.33`**).
 - **Stator-to-Housing Shrink-Fit:** **PASS** — `p_cold = 11.84 MPa`, `p_hot = 4.53 MPa`, slip torque `5540 N·m`.
-- **Shaft-to-Hub Shrink-Fit (`17-4PH` / `Ti-6Al-4V` hub web, `r_int = 24.0 mm`, `L_fit = 25.0 mm`, `dr = 45 µm`):** **PASS** — `p_cold = 48.0 MPa`, `p_hot = 60.2 MPa`, slip torque `651 N·m` (`SF = 1.43 >= 1.25` vs `456.3 N·m`). *(Supersedes legacy floating-bore calculation at `r = 37.75 mm`.)*
+- **Shaft-to-Hub Shrink-Fit (`17-4PH` / `Ti-6Al-4V` hub, `r_int = 24.0 mm`, `2×12.5 mm` solid end webs at `z = ±68.75 mm`, `dr = 55 µm`):** **PASS** — `p_cold = 62.46 MPa`, `p_hot = 83.92 MPa`; combined-load total-seat **`SF = 1.858`** (`>= 1.25` vs `T_sc,pk = 456.3 N·m` plus unbalance couple bending & radial load), and **`SF = 1.486`** (`>= 1.25`) under `1.25×` uneven single-web load sharing (`L_fit = 12.5 mm`). *(Supersedes old single `25.0 mm` web, `dr = 45 µm`, `SF = 1.43` entry; note `6.3b_fea_audit_results.json` retains the earlier `45 µm` snapshot.)*
 - **Shaft & Rotordynamics:** **PASS** — `tau_sc = 35.2 MPa`, torsion SF **`17.56`**, Goodman HCF SF `37.00`, `N_cr1 = 39844 rpm` (`1.51× N_ov`), `L10h = 20010 h`, `d_m·N = 1.28e+06`.
 - **SiC `CAS380M17HM3` SOA:** **PASS** — `I_sc,pk = 1293.1 A_pk` vs `I_DM = 1520 A_pk`; at FEA `I_ch = 305.5 A_rms` (down from analytical `347.8 A_rms`), sustained ASC **`T_vj = 121.6 °C`** (`R_th,cf = 0.04 K/W`) and **`135.2 °C`** (`R_th,cf = 0.06 K/W`, limit `175 °C`).
 

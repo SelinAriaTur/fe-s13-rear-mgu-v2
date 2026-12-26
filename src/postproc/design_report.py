@@ -1364,7 +1364,7 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     if mc.sleeve_min_contact_pressure_mpa is not None:
         lines.append(
             f"| Sleeve 4-Corner Contact Pressure | `{mc.sleeve_min_contact_pressure_mpa:.2f} MPa` ({mc.sleeve_governing_corner or 'governing'}), hub-mag `{_fmt_opt(mc.p_hub_magnet_min_mpa, '.2f', ' MPa')}` | "
-            f"Hoop SF `{_fmt_opt(mc.sleeve_min_hoop_sf)}` / Radial SF `{_fmt_radial_sf(mc)}` |"
+            f"Hoop SF `{_fmt_opt(mc.sleeve_min_hoop_sf)}` *(uniform model, excludes end-web effect)* / Radial SF `{_fmt_radial_sf(mc)}` |"
         )
     if mc.ipm_bridge_goodman_sf is not None:
         lines.append(f"| IPM Bridge / Ring Goodman SF | `{mc.ipm_bridge_goodman_sf:.2f}` | Min `>= 1.2` |")
@@ -1415,7 +1415,7 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
         )
         lines.append(
             f"| Hub-Web Tilting Mode, Belling & Combined Shrink-Fit | "
-            f"`N_cr,tilt` {tilt_rpm_s} (`{tilt_rat_s}`), Belling `{bell_s}` | "
+            f"`N_cr,tilt` {tilt_rpm_s} (`{tilt_rat_s}`), Belling `{bell_s}` *(rotor end minus web center)* | "
             f"Combined Fit SF `{fit_s}`, Low-Speed 2-Plane Bal `{bal_s}` |"
         )
     lines.append("")
@@ -1719,7 +1719,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
         tor_pdf_detail += ")"
     story.append(
         Paragraph(
-            f"Mechanics & NVH: Sleeve p_min={slv_p}, hub-mag p_min={hub_p} (hoop SF={slv_hsf}, delam SF={slv_dsf}), "
+            f"Mechanics & NVH: Sleeve p_min={slv_p}, hub-mag p_min={hub_p} (hoop SF={slv_hsf} [uniform model, excludes end-web effect], delam SF={slv_dsf}), "
             f"IPM bridge SF={ipm_sf}, Adhesive SC SF={adh_sf}, "
             f"N_cr1={mc.ncr1_rpm:.0f} RPM ({mc.ncr1_to_overspeed_ratio:.2f}x overspeed), "
             f"Shaft SC SF={mc.shaft_torsion_sf_sc_peak:.2f}, Bearing L10h={mc.bearing_l10h_hours:.0f} h, "
@@ -1731,7 +1731,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
             )
             + (
                 f", Hub-Web N_cr_tilt={f'{mc.ncr_tilting_to_overspeed_ratio:.2f}x' if mc.ncr_tilting_to_overspeed_ratio is not None else 'PENDING'}"
-                f", belling={f'{mc.hub_end_belling_growth_m*1e3:.3f} mm' if mc.hub_end_belling_growth_m is not None else 'PENDING'}"
+                f", belling={f'{mc.hub_end_belling_growth_m*1e3:.3f} mm' if mc.hub_end_belling_growth_m is not None else 'PENDING'} (end-vs-web)"
                 f", fit_SF={f'{mc.shrink_fit_combined_sf:.2f}' if mc.shrink_fit_combined_sf is not None else 'PENDING'}"
                 + (
                     f", 2-plane_bal={'OK' if mc.low_speed_two_plane_balance_valid else 'TRIM_REQ'}"

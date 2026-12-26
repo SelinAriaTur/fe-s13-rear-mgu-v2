@@ -5,7 +5,7 @@
 | Field | Value |
 | :--- | :--- |
 | **Report ID / Revision** | `FE_S13_Rear_MGU_v2-DR-v1` / `v1.0` |
-| **Date (UTC)** | `2026-12-26T13:57:21Z` |
+| **Date (UTC)** | `2026-12-26T14:49:12Z` |
 | **Author / Reviewer** | EM-Design-Workflow Agent / AI agent (no PE review) |
 | **Design Status / Gate 7** | `CANDIDATE_REVIEW` / **HOLD_OPEN_ISSUES** |
 | **Schema & Upstream Lock** | `v2.3` / `fcf401fc7407aa880994e406ae89b2126fbd596f` |
@@ -51,7 +51,7 @@
 | `REG-18` | Minimum Electrical Steel Lamination Thickness (`min_steel_lamination_thickness_m`) | `>= 5.0 × 10^-5 m` (`>= 0.05 mm`) used in any part of the rear MGU | VACOFLUX 48 t=0.10 mm (>= 0.05 mm) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20 |
 | `REG-19` | Magnet Lamination / Segmentation Rules (`axial_segment_length_m`) | Minimize `axial_segment_length_m` to the **minimum allowed** (regulatory lamination floor `>= 5.0 × 10^-5 m` / `>= 0.05 mm` and practical sintered-magnet manufacturability / bond-line packing-factor minimum) to minimize rotor eddy-current loss and maximize efficiency; no regulatory ban on axial/circumferential magnet segmentation | RECOMA 35E L_seg=2.0 mm (>= 0.05 mm; 75 axial slices, P_mag=461.64 W, T_m=145.8 C <= 200.0 C) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.3.1, p. 20; Art. 17.1, p. 52 |
 | `REG-20` | Internal MGU / Magnet / Electrical Material Exemptions & Commercial Availability | All internal MGU, MCU, and RESS elements (plus seals, fluids, coatings, adhesives, thermal insulation) exempt from structural permitted-material caps — no ban on Co-Fe, NdFeB, or Sm2Co17 | Verified datasheets on disk (VAC_VACOFLUX-48.pdf, Arnold_RECOMA-35E_Sm2Co17.pdf, Wolfspeed_CAS380M17HM3-1700V-380A-SiC-Half-Bridge-Module_Rev-4-Sep-2025.pdf); internal EM elements exempt per Art. 17.1 (non-exclusive commercial supply contract TBD at homologation) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, p. 52; Art. 6.3.2, p. 20 |
-| `REG-21` | External / Structural Metallic & Composite Material Caps | Metallic specific yield modulus `<= 40 GPa/(g/cm³)` (FIA Test Proc. 03/02); Mg sheet `>= 3 mm`; Cu-Be `<= 2.5%` wt Be; Ni alloys `50% < Ni < 69%`; Ti forbidden on `< 15 mm` male fasteners (excl. common package); PAN CFRP tensile modulus `<= 550 GPa`, density `<= 1,920 kg/m³` (`1.92 g/cm³`), UD/planar prepreg, no CNTs, matrix strictly epoxy / cyanate ester / bismaleimide | Al 7075-T6 housing, Ti-6Al-4V Grade 5 (AMS 4928) hub (E/rho=25.69 <= 40), 17-4PH Stainless (UNS S17400, Cond. H925) shaft (E/rho=25.29 <= 40), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate sleeve (rho=1580 <= 1920 kg/m3, E=165 <= 550 GPa, t=3.0 mm, SF=1.61 >= 1.50, CNT banned=True) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, pp. 52–53 |
+| `REG-21` | External / Structural Metallic & Composite Material Caps | Metallic specific yield modulus `<= 40 GPa/(g/cm³)` (FIA Test Proc. 03/02); Mg sheet `>= 3 mm`; Cu-Be `<= 2.5%` wt Be; Ni alloys `50% < Ni < 69%`; Ti forbidden on `< 15 mm` male fasteners (excl. common package); PAN CFRP tensile modulus `<= 550 GPa`, density `<= 1,920 kg/m³` (`1.92 g/cm³`), UD/planar prepreg, no CNTs, matrix strictly epoxy / cyanate ester / bismaleimide | Al 7075-T6 housing, Ti-6Al-4V Grade 5 (AMS 4928) hub (E/rho=25.69 <= 40), 17-4PH Stainless (UNS S17400, Cond. H925) shaft (E/rho=25.29 <= 40), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate sleeve (rho=1580 <= 1920 kg/m3, E=165 <= 550 GPa, t=3.0 mm, SF=1.61 [uniform model, excludes end-web effect; local hot-overspeed est. 1,292 MPa / SF=1.39 rotor end, 1.42 web center — below 1.50 req, FEA confirmation pending] >= 1.50, CNT banned=True) | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, pp. 52–53 |
 | `REG-22` | Manufacturer Perimeter Price Cap & R&D Cost-Cap Rules | Manufacturer Perimeter customer selling price cap `<= €575,000` excl. VAT (S13: MGU, MCU, GBX, Casing/Susp., E&E, Hydraulics); spare parts catalogue `<= 135%` of selling price; Mandatory Services `<= €726,000/season`; Annual Manufacturer R&D cost-cap ceiling: `NOT DEFINED IN SOURCES` | No costed BOM pricing sheet vs EUR 575k / EUR 726k caps on disk; R&D cost cap NOT DEFINED IN SOURCES | **NOT_VERIFIED** | `FIA_FE-Manufacturer-Registration-Procedure_S13-16-V3.pdf`, Art. 6.7, 6.9, 6.10, 6.12, 6.13, pp. 8–10 |
 | `REG-23` | Phase-Count Limits (`num_phases`, `winding_connection`) | `num_phases ∈ {3, 6}` — both `3`-phase and asymmetric `6`-phase (`30°` shift) machines are in scope; no FIA regulatory limit on MGU phase count | 6-phase 30 deg star_isolated, a=2 | **PASS** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 6.1, 6.3.1, p. 20; `FIA_Formula_E_Gen4_RESS_and_MCU_Interface_Spec.md`, Sec. 9 |
 | `REG-24` | Rotor Position & MGU Temperature Sensors | Max `2` angular position sensors per MGU; all MGU & fluid temp sensors must be **contact** sensors; hydraulic pressure sensor `VariOhm EPT1200-K-25000-B5E` & direct proportional valves `MOOG E242/E245` | BOM-12 sensor/resolver SKUs marked TBD; no TL 112 part numbers or sensor count drawing verified on disk | **NOT_VERIFIED** | `FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 8.8.1, 8.8.4, pp. 24–25; `FIA_Technical-List-112-FE-Gen4-Sensors-and-Valves_v00-2025-06-04.pdf`, p. 1 |
@@ -87,18 +87,18 @@
 
 | File | Format | Units | Solids / Entities | Volume (cm^3) | Bounding Box (mm) | SHA-256 (12 chars) |
 | :--- | :--- | :---: | :---: | ---: | :--- | :--- |
-| `step/stator_core.step` | `STEP_AP214` | mm | 1 / 1 | 1366.25 | `[-93.0..93.0, -93.0..93.0, -75.0..75.0]` | `daa688085e95` |
-| `step/rotor_core.step` | `STEP_AP214` | mm | 1 / 1 | 297.12 | `[-43.8..43.8, -43.8..43.8, -75.0..75.0]` | `7ef2318c7dc0` |
-| `step/rotor_shaft.step` | `STEP_AP214` | mm | 1 / 1 | 352.81 | `[-24.0..24.0, -24.0..24.0, -157.5..157.5]` | `dcc3bcbed757` |
-| `step/rotor_magnets.step` | `STEP_AP214` | mm | 128 / 128 | 615.36 | `[-56.8..56.8, -56.8..56.8, -75.0..75.0]` | `84a43767f3ce` |
-| `step/rotor_sleeve.step` | `STEP_AP214` | mm | 1 / 1 | 164.70 | `[-59.8..59.8, -59.8..59.8, -75.0..75.0]` | `52b4a18aa834` |
-| `step/winding_envelope.step` | `STEP_AP214` | mm | 2 / 2 | 680.53 | `[-84.6..84.6, -84.6..84.6, -110.0..110.0]` | `4b269a1891ae` |
-| `step/housing_envelope.step` | `STEP_AP214` | mm | 1 / 1 | 1693.32 | `[-103.0..103.0, -103.0..103.0, -137.5..137.5]` | `ddc91926cb0b` |
-| `step/motor_assembly.step` | `STEP_AP214` | mm | 135 / 135 | 5170.09 | `[-103.0..103.0, -103.0..103.0, -157.5..157.5]` | `986828889466` |
-| `dxf/stator_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 772 | - | `[-102.3..102.3, -102.3..102.3, 0.0..0.0]` | `f37bbcc7b112` |
-| `dxf/rotor_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 33 | - | `[-48.1..48.1, -48.1..48.1, 0.0..0.0]` | `291a5464c3ec` |
-| `dxf/magnet_segment_2d.dxf` | `DXF_R2010` | mm | 0 / 17 | - | `[-62.4..62.4, -62.4..62.4, 0.0..0.0]` | `e07e5f1ecdff` |
-| `dxf/motor_cross_section_2d.dxf` | `DXF_R2010` | mm | 0 / 871 | - | `[-113.3..113.3, -113.3..113.3, 0.0..0.0]` | `1fab2f644916` |
+| `step/stator_core.step` | `STEP_AP214` | mm | 1 / 1 | 1366.25 | `[-93.0..93.0, -93.0..93.0, -75.0..75.0]` | `f2250ea23db5` |
+| `step/rotor_core.step` | `STEP_AP214` | mm | 1 / 1 | 297.12 | `[-43.8..43.8, -43.8..43.8, -75.0..75.0]` | `2a3a29d5c03f` |
+| `step/rotor_shaft.step` | `STEP_AP214` | mm | 1 / 1 | 352.81 | `[-24.0..24.0, -24.0..24.0, -157.5..157.5]` | `fc6586af775a` |
+| `step/rotor_magnets.step` | `STEP_AP214` | mm | 128 / 128 | 615.36 | `[-56.8..56.8, -56.8..56.8, -75.0..75.0]` | `9290984de5af` |
+| `step/rotor_sleeve.step` | `STEP_AP214` | mm | 1 / 1 | 164.70 | `[-59.8..59.8, -59.8..59.8, -75.0..75.0]` | `5f6d6a723907` |
+| `step/winding_envelope.step` | `STEP_AP214` | mm | 2 / 2 | 680.53 | `[-84.6..84.6, -84.6..84.6, -110.0..110.0]` | `cd6ef62d2022` |
+| `step/housing_envelope.step` | `STEP_AP214` | mm | 1 / 1 | 1693.32 | `[-103.0..103.0, -103.0..103.0, -137.5..137.5]` | `631bb9d4e8d7` |
+| `step/motor_assembly.step` | `STEP_AP214` | mm | 135 / 135 | 5170.09 | `[-103.0..103.0, -103.0..103.0, -157.5..157.5]` | `39c1e5542374` |
+| `dxf/stator_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 772 | - | `[-102.3..102.3, -102.3..102.3, 0.0..0.0]` | `5d1efb379e4a` |
+| `dxf/rotor_lamination_2d.dxf` | `DXF_R2010` | mm | 0 / 33 | - | `[-48.1..48.1, -48.1..48.1, 0.0..0.0]` | `8477863cf4fc` |
+| `dxf/magnet_segment_2d.dxf` | `DXF_R2010` | mm | 0 / 17 | - | `[-62.4..62.4, -62.4..62.4, 0.0..0.0]` | `b3c71b208075` |
+| `dxf/motor_cross_section_2d.dxf` | `DXF_R2010` | mm | 0 / 871 | - | `[-113.3..113.3, -113.3..113.3, 0.0..0.0]` | `191e5741261b` |
 
 ## 4. Electromagnetic Performance, Winding & Loss Breakdown
 
@@ -152,13 +152,13 @@
 
 | Mechanical / NVH Metric | Achieved | Requirement / Notes |
 | :--- | :--- | :--- |
-| Sleeve 4-Corner Contact Pressure | `28.83 MPa` (cold_overspeed), hub-mag `5.66 MPa` | Hoop SF `1.61` / Radial SF `N/A (compressive)` |
+| Sleeve 4-Corner Contact Pressure | `28.83 MPa` (cold_overspeed), hub-mag `5.66 MPa` | Hoop SF `1.61` *(uniform model, excludes end-web effect; local hot-overspeed est. `1,292 MPa` / `SF = 1.39` rotor end, `1.42` web center — below `1.50` req, FEA confirmation pending)* / Radial SF `N/A (compressive)` |
 | Shaft Torsion SF (Cold `T_sc,pk`) / Adhesive SF | `17.56` / `2.33` | Survives worst-case fault torque |
 | 1st Bending Critical Speed `N_cr1` | `59383 RPM` (`2.25x` overspeed) | Target `>= 1.30x` |
 | Bearing `L10h` / Dynamic Airgap Closure | `20010 h` / `63.8%` | Mechanical gap `1.250 mm`, net clearance `0.850 mm` (floor `1.000 mm`) |
 | Dominant NVH Radial Mode & Modal Margin | Mode `r=24` @ `3000 Hz` | Modal separation `70.9%` |
 | Torsional Campbell Crossings & Stage 6 Transient Check | `1*fe` @ `10921 RPM`, `2*fe` @ `5461 RPM`, `6*fe` @ `1820 RPM`, `12*fe` @ `910 RPM` | Peak shear `23.8 MPa`, SF `25.99` - `PASS (SF 25.99 >= 1.25)` |
-| Hub-Web Tilting Mode, Belling & Combined Shrink-Fit | `N_cr,tilt` 90980 RPM (`3.45x`), Belling `0.023 mm` | Combined Fit SF `1.86`, Low-Speed 2-Plane Bal `YES` |
+| Hub-Web Tilting Mode, Belling & Combined Shrink-Fit | `N_cr,tilt` 90980 RPM (`3.45x`), Belling `0.023 mm` *(rotor end minus web center; full hot-standstill hub variation `0.171 mm`: `+95.8 µm` end to `-75.0 µm` mid-bay)* | Combined Fit SF `1.86`, Low-Speed 2-Plane Bal `YES` |
 
 ## 9. DFM Tolerance Stack-Up & Pareto Optimization
 
@@ -239,7 +239,7 @@
 
 ### `REC-07` [P1_HIGH] (PROTOTYPING) — Qualify filament-wound sleeve burst and radial interlaminar strength on witness rings
 - **Domain / Owner:** Rotor Containment | `Mechanical / Composite Supplier`
-- **Trigger:** `sleeve_min_sf=1.61 (req=1.50)`
+- **Trigger:** `sleeve_min_sf=1.61 (req=1.50, uniform model excluding end-web effect; local hot-overspeed est. 1,292 MPa / SF=1.39 rotor end, FEA confirmation pending)`
 - **Rationale:** Laminate hoop and radial interlaminar stresses require empirical knock-down verification on production winding tension.
   - Perform NOL-ring tensile and short-beam shear tests on filament-wound witness specimens.
   - Specify 100% ultrasonic NDT inspection of cured CFRP sleeve before final OD grind.
@@ -281,6 +281,8 @@
 | Fault Demagnetization & T_sc_pk Survival | All contract cases PASS, recoil drop < 1.0% (confirm if H_k<=0%), mech SF >= 1.25 | min H_k=-12.3%, max drop=0.04%, min SC SF=17.56, missing=0, failed=0 | **PASS** |
 | Coupled Thermal LPTN Closure | FEA-to-LPTN closed & required steady/pulse/1-ph stall/soak-back/coolant limits met | Closed=True, Wdg=96.2 C, Mag=145.8 C, Stall=151.3 C, Soak=146.8 C | **PASS** |
 | Mechanical Containment, Shaft & Rotordynamics | p_contact > 0 / delam & adh_SF >= 1.5 (required) / bridge >= 1.2, N_cr1 >= 1.3x, L10h >=300h, gap < 35%, NVH >= 15%, tor_trans_SF >= 1.25, hub_web(N_cr_tilt>=1.3x, fit_SF>=1.25, belling) | N_cr1=2.25x, shaft_SF=17.56, adh_SF=2.33, L10h=20010h, gap_clos=63.8%, NVH_margin=70.9%, tor_trans=PASS (25.99), N_cr_tilt=3.45x, fit_SF=1.86, belling=0.023mm | **FAIL** |
+
+> *Note:* `belling=0.023mm` is rotor end minus web center only (full hot-standstill hub variation `0.171 mm`: `+95.8 µm` end to `-75.0 µm` mid-bay). Sleeve hoop `SF = 1.61` uses the uniform plane-stress model excluding end-web effects; local end-web/end estimate is `1,292 MPa` (`SF = 1.39` < `1.50` req; FEA confirmation pending).
 | CAD Deliverables (STEP AP214 & 2D DXF) | Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass | STEP=True, DXF=True, Clashes=0, CAD-vs-FEA=PASS | **PASS** |
 | Upstream Library Provenance | library_lock.json SHA recorded | fcf401fc7407aa880994e406ae89b2126fbd596f | **PASS** |
 

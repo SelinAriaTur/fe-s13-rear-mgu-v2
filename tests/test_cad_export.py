@@ -942,3 +942,135 @@ def test_twin_hub_web_validation_volume_and_bom() -> None:
         cad_web = sum(float(gmsh.model.occ.getMass(3, tag)) for _, tag in solids) * 1e-9
     assert len(solids) == 2
     assert cad_web == pytest.approx(v_two, rel=0.005)
+
+
+def test_frozen_cad_magnetization_matches_fea_metadata() -> None:
+    """All 16 frozen CAD magnet block angles must match docs/stage_outputs/6.2_mesh_metadata.json mod 360 deg."""
+    from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH, DEFAULT_METADATA_PATH
+    from src.postproc.build_stage7_deliverables import (
+        build_frozen_cad_geometry,
+        verify_frozen_cad_vs_fea_parity,
+    )
+
+    meta_path = SCAFFOLD_ROOT / DEFAULT_METADATA_PATH
+    if not meta_path.is_file():
+        pytest.skip("6.2_mesh_metadata.json not present in checkout.")
+    cfg = load_design_requirements(SCAFFOLD_ROOT / DEFAULT_CONFIG_PATH)
+    cand = json.loads((SCAFFOLD_ROOT / DEFAULT_CANDIDATE_PATH).read_text(encoding="utf-8"))
+    geom = build_frozen_cad_geometry(cfg, cand)
+    res = verify_frozen_cad_vs_fea_parity(geom, meta_path)
+    assert res.passed is True, "\n".join(res.errors)
+    assert res.checked_magnet_segments == 16
+    assert res.max_magnetization_angle_err_deg is not None
+    assert res.max_magnetization_angle_err_deg <= 0.1
+
+
+def test_cad_vs_fea_parity_magnet_angles_mod360() -> None:
+    """verify_cad_matches_fea_geometry compares magnetisation angles modulo 360 deg and flags mismatches."""
+    from src.cad.geometry_model import _magnet_loop_center_angle_deg, verify_cad_matches_fea_geometry
+
+    g = _make_halbach_inner_geom()
+    prof = build_motor_2d_profiles(g)
+    r_si = 0.5 * g.stator_inner_diameter_m
+    good_radii = {"r_stator_bore": r_si, "r_stator_od": 0.5 * g.stator_outer_diameter_m}
+
+    # Shift FEA angles by +360 / -720 deg -> must still pass mod 360 deg
+    equiv_segs = []
+    for idx, lp in enumerate(prof.magnet_loops):
+        assert lp.magnetization_angle_rad is not None
+        c_deg = _magnet_loop_center_angle_deg(lp)
+        m_glob_deg = math.degrees(lp.magnetization_angle_rad)
+        m_rel_deg = ((m_glob_deg - c_deg + 180.0) % 360.0) - 180.0
+        shift = 360.0 if (idx % 2 == 0) else -720.0
+        equiv_segs.append({
+            "index": idx,
+            "theta_center_deg": c_deg,
+            "m_angle_from_radial_deg": m_rel_deg + shift,
+            "m_global_angle_deg": m_glob_deg - shift,
+        })
+    res_ok = verify_cad_matches_fea_geometry(g, good_radii, fea_magnet_segments=equiv_segs)
+    assert res_ok.passed is True, res_ok.errors
+    assert res_ok.checked_magnet_segments == len(prof.magnet_loops)
+    assert res_ok.max_magnetization_angle_err_deg == pytest.approx(0.0, abs=1e-9)
+
+    # Rotate one block by 45 deg -> must fail
+    bad_segs = [dict(s) for s in equiv_segs]
+    bad_segs[0]["m_angle_from_radial_deg"] = float(bad_segs[0]["m_angle_from_radial_deg"]) + 45.0
+    bad_segs[0]["m_global_angle_deg"] = float(bad_segs[0]["m_global_angle_deg"]) + 45.0
+    res_bad = verify_cad_matches_fea_geometry(g, good_radii, fea_magnet_segments=bad_segs)
+    assert res_bad.passed is False
+    assert res_bad.max_magnetization_angle_err_deg == pytest.approx(45.0, abs=1e-6)
+    assert any("Magnetisation angle mismatch for seg 0" in e for e in res_bad.errors)
+
+
+def test_halbach_pole_axis_alignment_modes_preserve_other_cases() -> None:
+    """Explicit joint_centered vs block_centered affects even n_seg without altering 1/3-seg or outer-rotor defaults."""
+    from src.cad.geometry_model import _angle_diff_mod360_deg, _magnet_loop_center_angle_deg
+
+    cfg = load_design_requirements(SCAFFOLD_ROOT / "config" / "design_requirements.example.json")
+    base_kw = dict(
+        cfg=cfg,
+        pole_pairs=4,
+        num_slots=48,
+        stator_outer_diameter_m=0.186,
+        stator_inner_diameter_m=0.122,
+        rotor_outer_diameter_m=0.1195,
+        rotor_inner_diameter_m=0.0755,
+        active_stack_length_m=0.15,
+        slot_opening_m=0.0024,
+        tooth_tip_height_m=0.0012,
+        slot_depth_m=0.02357,
+        tooth_width_m=0.00374,
+        magnet_thickness_m=0.013,
+        magnet_pole_arc_ratio=1.0,
+        halbach_segments_per_pole=2,
+        sleeve_thickness_m=0.003,
+        rotor_shaft_interface_type="hub_web",
+        hub_web_axial_thickness_m=0.0125,
+        hub_web_count=2,
+        hub_web_axial_spacing_m=0.1375,
+        shaft_outer_diameter_m=0.048,
+        bearing_journal_diameter_m=0.035,
+        bearing_span_m=0.200,
+    )
+    # Relax bore sleeve clearance check via cfg copy for test geometry matching 0.85 mm net gap
+    cfg_t = cfg.model_copy(
+        update={"regulatory_envelope": cfg.regulatory_envelope.model_copy(update={"mechanical_airgap_min_m": 0.00085})}
+    )
+    base_kw["cfg"] = cfg_t
+
+    def _rel_by_center(geom: RadialMotorCadGeometry) -> dict[float, float]:
+        prof = build_motor_2d_profiles(geom)
+        out: dict[float, float] = {}
+        for lp in prof.magnet_loops:
+            assert lp.magnetization_angle_rad is not None
+            c = round(_magnet_loop_center_angle_deg(lp), 2)
+            out[c] = round(_angle_diff_mod360_deg(math.degrees(lp.magnetization_angle_rad), c), 2)
+        return out
+
+    g_joint = build_cad_geometry_from_config(**base_kw, halbach_pole_axis_alignment="joint_centered")
+    g_block = build_cad_geometry_from_config(**base_kw, halbach_pole_axis_alignment="block_centered")
+    # Default must remain joint_centered
+    assert build_cad_geometry_from_config(**base_kw).halbach_pole_axis_alignment == "joint_centered"
+
+    joint_map = _rel_by_center(g_joint)
+    block_map = _rel_by_center(g_block)
+    assert set(joint_map.keys()) == set(block_map.keys())  # identical block centres / shapes
+    assert joint_map[11.25] == -45.0
+    assert joint_map[33.75] == -135.0
+    assert joint_map[56.25] == 135.0
+    assert joint_map[78.75] == 45.0
+    assert block_map[11.25] == 0.0
+    assert block_map[33.75] == -90.0
+    assert abs(block_map[56.25]) == 180.0
+    assert block_map[78.75] == 90.0
+
+    # Odd n_seg (3 segments/pole) produces identical angles under both modes
+    g3_j = _make_halbach_inner_geom().model_copy(update={"halbach_segments_per_pole": 3, "halbach_pole_axis_alignment": "joint_centered"})
+    g3_b = g3_j.model_copy(update={"halbach_pole_axis_alignment": "block_centered"})
+    assert _rel_by_center(g3_j) == _rel_by_center(g3_b)
+
+    # 1 segment/pole produces identical angles under both modes
+    g1_j = _make_halbach_inner_geom().model_copy(update={"halbach_segments_per_pole": 1, "halbach_pole_axis_alignment": "joint_centered"})
+    g1_b = g1_j.model_copy(update={"halbach_pole_axis_alignment": "block_centered"})
+    assert _rel_by_center(g1_j) == _rel_by_center(g1_b)

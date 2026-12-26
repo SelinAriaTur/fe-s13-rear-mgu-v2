@@ -41,6 +41,7 @@ from src.fea.solver_runner import DEFAULT_CHECKPOINT_JSON_PATH
 from src.materials.helpers import park_rms_to_peak, svpwm_voltage_limits
 from src.materials.material_defaults import AssumedProperty
 from src.mechanics.rotor_mechanics import (
+    HubAxialGrowthAudit,
     compute_rotor_inertias_kg_m2,
     evaluate_cfrp_sleeve_4corner,
     evaluate_coupled_rotor_rotordynamics,
@@ -125,6 +126,79 @@ ENGINEERING_ASSUMPTION_REGS = frozenset({
 })
 
 
+def evaluate_frozen_hub_axial_growth(
+    cfg: DesignRequirements,
+    cand_json: dict[str, Any],
+) -> HubAxialGrowthAudit:
+    """Evaluate axisymmetric hub axial-growth ('belling') profile for the frozen 2-web rotor."""
+    g = cand_json["geom"]
+    reg = cfg.regulatory_envelope
+    wc = cfg.winding_and_cooling
+    pm = cfg.permanent_magnet
+    rc = cfg.rotor_core_and_shaft
+
+    l_stk = float(g["stack_length_m"])
+    d_g = float(g["airgap_diameter_m"])
+    g_mech = float(g["mechanical_airgap_m"])
+    t_sl = float(g["rotor_sleeve_thickness_m"])
+    h_m = float(g["magnet_thickness_m"])
+    h_hub = float(g["rotor_hub_thickness_m"])
+    d_shaft = float(g["shaft_outer_diameter_m"])
+    r_ro = 0.5 * d_g - g_mech
+    r_mag_out = r_ro - t_sl
+    r_hub_out = r_mag_out - h_m
+    r_ri = r_hub_out - h_hub
+    r_sh_out = 0.5 * d_shaft
+    r_sh_in = 0.5 * float(rc.shaft_inner_diameter_m)
+    n_max_rpm = float(reg.max_operating_speed_rpm)
+    n_os_rpm = n_max_rpm * float(reg.overspeed_factor)
+    mag_cte = 0.5 * (float(pm.cte_parallel_per_k) + float(pm.cte_perp_per_k))
+
+    return evaluate_hub_axial_growth_profile(
+        r_shaft_in_m=r_sh_in,
+        r_shaft_out_m=r_sh_out,
+        r_hub_in_m=r_ri,
+        r_hub_out_m=r_hub_out,
+        r_mag_out_m=r_mag_out,
+        r_sleeve_out_m=r_ro,
+        stack_length_m=l_stk,
+        radial_interference_m=float(g["sleeve_radial_interference_m"]),
+        web_thickness_m=HUB_WEB_AXIAL_THICKNESS_M,
+        web_count=HUB_WEB_COUNT,
+        web_axial_spacing_m=l_stk - HUB_WEB_AXIAL_THICKNESS_M if HUB_WEB_COUNT >= 2 else 0.0,
+        web_lighten_fraction=HUB_WEB_LIGHTEN_FRACTION,
+        t_cold_c=float(reg.t_ambient_min_c),
+        t_hot_c=float(pm.t_magnet_max_c),
+        n_max_rpm=n_max_rpm,
+        n_overspeed_rpm=n_os_rpm,
+        hub_density_kg_m3=float(rc.mass_density_kg_m3),
+        hub_youngs_modulus_pa=float(rc.youngs_modulus_pa),
+        hub_poisson=0.30,
+        hub_cte_per_k=float(rc.cte_per_k),
+        mag_density_kg_m3=float(pm.mass_density_kg_m3),
+        mag_youngs_modulus_pa=float(pm.youngs_modulus_pa),
+        mag_poisson=0.24,
+        mag_cte_per_k=mag_cte,
+        sleeve_density_kg_m3=float(cfg.rotor_sleeve.mass_density_kg_m3),
+        sleeve_e_hoop_pa=float(cfg.rotor_sleeve.youngs_modulus_hoop_pa),
+        sleeve_e_radial_pa=float(cfg.rotor_sleeve.youngs_modulus_radial_pa),
+        sleeve_nu_theta_r=0.28,
+        sleeve_cte_hoop_per_k=float(cfg.rotor_sleeve.cte_hoop_per_k),
+        sleeve_cte_radial_per_k=float(cfg.rotor_sleeve.cte_radial_per_k),
+        shaft_density_kg_m3=float(rc.shaft_mass_density_kg_m3),
+        shaft_youngs_modulus_pa=float(rc.shaft_youngs_modulus_pa),
+        shaft_poisson=0.28,
+        shaft_cte_per_k=1.15e-5,
+        shaft_hub_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
+        g_mech_nominal_m=g_mech,
+        stator_bore_sleeve_thickness_m=float(wc.stator_bore_sleeve_thickness_m or 0.0),
+        bearing_radial_clearance_m=BEARING_RADIAL_CLEARANCE_M,
+        shaft_bending_deflection_m=3.0e-5,
+        manufacturing_runout_m=5.0e-5,
+        n_elem=240,
+    )
+
+
 def cfg_for_frozen_0p85mm_eval(cfg: DesignRequirements) -> DesignRequirements:
     """Return a copy relaxing mechanical_airgap_min_m ONLY to construct frozen 0.85 mm geometry.
 
@@ -173,6 +247,9 @@ def build_frozen_cad_geometry(
         magnet_thickness_m=h_m,
         magnet_pole_arc_ratio=1.0,
         halbach_segments_per_pole=2,
+        # Match 2D FEA mesh convention (src/fea/mesh_generator.py & docs/stage_outputs/6.2_mesh_metadata.json):
+        # outward pole axis is centered on the block at theta = +11.25 deg rather than on the joint at 0 deg.
+        halbach_pole_axis_alignment="block_centered",
         sleeve_thickness_m=t_sl,
         shaft_outer_diameter_m=d_shaft,
         rotor_shaft_interface_type="hub_web",
@@ -189,8 +266,9 @@ def verify_frozen_cad_vs_fea_parity(
     cad_geom: RadialMotorCadGeometry,
     mesh_metadata_path: Path,
 ) -> Any:
-    """Verify CAD slot/core radii against 2D FEA mesh metadata (accounting for wedge offset)."""
-    meta = json.loads(mesh_metadata_path.read_text(encoding="utf-8"))["sector"]
+    """Verify CAD slot/core radii and per-block magnetisation angles against 2D FEA mesh metadata."""
+    meta_all = json.loads(mesh_metadata_path.read_text(encoding="utf-8"))
+    meta = meta_all["sector"]
     radii = dict(meta["radii_m"])
     # In 6.2_mesh_metadata.json, r_lip_out is tooth-tip outer radius (0.0622 m, excl. wedge)
     # and r_cu_in is the slot body start radius (0.0637 m, incl. wedge).
@@ -201,7 +279,12 @@ def verify_frozen_cad_vs_fea_parity(
             f"Tooth-tip radius mismatch: CAD={r_lip_cad*1e3:.4f} mm vs FEA={r_lip_fea*1e3:.4f} mm"
         )
     radii["r_slot_body_start"] = float(radii["r_cu_in"])
-    return verify_cad_matches_fea_geometry(cad_geom, radii)
+    fea_magnet_segments = meta_all["full_360"]["magnet_segments"]
+    return verify_cad_matches_fea_geometry(
+        cad_geom,
+        radii,
+        fea_magnet_segments=fea_magnet_segments,
+    )
 
 
 def _load_detailed_non_active_bom_items(csv_path: Path) -> list[BomLineItem] | None:
@@ -677,7 +760,7 @@ def _build_compliance_items(
             f"{rc.shaft_material_name} shaft (E/rho={shaft_e_over_rho:.2f} <= 40), "
             f"{slv.material_type if slv else 'none'} sleeve (rho={slv_rho:.0f} <= 1920 kg/m3, "
             f"E={slv_e_gpa:.0f} <= 550 GPa, t={g['rotor_sleeve_thickness_m'] * 1e3:.1f} mm, "
-            f"SF={slv_hoop_sf:.2f} >= {slv_sf_req:.2f}, CNT banned={cnt_banned})",
+            f"SF={slv_hoop_sf:.2f} [uniform model, excludes end-web effect] >= {slv_sf_req:.2f}, CNT banned={cnt_banned})",
             "PASS" if reg21_ok else "FAIL",
         ),
         "REG-22": (
@@ -1166,50 +1249,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         bearing_journal_diameter_m=BEARING_JOURNAL_DIAMETER_M,
         center_section_length_m=SHAFT_CENTER_SPAN_M,
     )
-    mag_cte = 0.5 * (float(pm.cte_parallel_per_k) + float(pm.cte_perp_per_k))
-    axial_audit = evaluate_hub_axial_growth_profile(
-        r_shaft_in_m=r_sh_in,
-        r_shaft_out_m=r_sh_out,
-        r_hub_in_m=r_ri,
-        r_hub_out_m=r_hub_out,
-        r_mag_out_m=r_mag_out,
-        r_sleeve_out_m=r_ro,
-        stack_length_m=l_stk,
-        radial_interference_m=float(g["sleeve_radial_interference_m"]),
-        web_thickness_m=HUB_WEB_AXIAL_THICKNESS_M,
-        web_count=HUB_WEB_COUNT,
-        web_axial_spacing_m=l_stk - HUB_WEB_AXIAL_THICKNESS_M if HUB_WEB_COUNT >= 2 else 0.0,
-        web_lighten_fraction=HUB_WEB_LIGHTEN_FRACTION,
-        t_cold_c=float(reg.t_ambient_min_c),
-        t_hot_c=float(pm.t_magnet_max_c),
-        n_max_rpm=n_max_rpm,
-        n_overspeed_rpm=n_os_rpm,
-        hub_density_kg_m3=rho_hub,
-        hub_youngs_modulus_pa=float(rc.youngs_modulus_pa),
-        hub_poisson=0.30,
-        hub_cte_per_k=float(rc.cte_per_k),
-        mag_density_kg_m3=float(pm.mass_density_kg_m3),
-        mag_youngs_modulus_pa=float(pm.youngs_modulus_pa),
-        mag_poisson=0.24,
-        mag_cte_per_k=mag_cte,
-        sleeve_density_kg_m3=float(cfg.rotor_sleeve.mass_density_kg_m3),
-        sleeve_e_hoop_pa=float(cfg.rotor_sleeve.youngs_modulus_hoop_pa),
-        sleeve_e_radial_pa=float(cfg.rotor_sleeve.youngs_modulus_radial_pa),
-        sleeve_nu_theta_r=0.28,
-        sleeve_cte_hoop_per_k=float(cfg.rotor_sleeve.cte_hoop_per_k),
-        sleeve_cte_radial_per_k=float(cfg.rotor_sleeve.cte_radial_per_k),
-        shaft_density_kg_m3=float(rc.shaft_mass_density_kg_m3),
-        shaft_youngs_modulus_pa=float(rc.shaft_youngs_modulus_pa),
-        shaft_poisson=0.28,
-        shaft_cte_per_k=1.15e-5,
-        shaft_hub_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
-        g_mech_nominal_m=g_mech,
-        stator_bore_sleeve_thickness_m=float(wc.stator_bore_sleeve_thickness_m or 0.0),
-        bearing_radial_clearance_m=BEARING_RADIAL_CLEARANCE_M,
-        shaft_bending_deflection_m=3.0e-5,
-        manufacturing_runout_m=5.0e-5,
-        n_elem=240,
-    )
+    axial_audit = evaluate_frozen_hub_axial_growth(cfg, cand_json)
     sf_comb_kw = build_shaft_hub_shrink_fit_kwargs(
         cfg,
         cad_geom,

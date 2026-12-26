@@ -30,8 +30,8 @@
 ## 3. `REG-33` Net Bore-Sleeve Running-Clearance Trade (`0.85 mm` vs. `1.00 mm`)
 
 - Current iron-to-sleeve gap: **`1.25 mm`** minus **`0.40 mm`** bore sleeve = **`0.85 mm`** net fluid running clearance.
-- Estimated dynamic radial closure (`0.474 mm`): **`37.9%`** of `1.25 mm` vs. **`55.8%`** of `0.85 mm` (`> 35%` guideline!).
-- **Option A (Recommended for Iteration 2):** Widen stator bore `D_g: 122.00 → 122.30 mm` (`+0.15 mm` radial) → `1.00 mm` net gap (`47.4%` closure, `~-1.2%` torque, preserves rotor tooling).
+- Estimated dynamic radial closure (`0.542 mm`): **`43.4%`** of `1.25 mm` vs. **`63.8%`** of `0.85 mm` (`> 35%` guideline!).
+- **Option A (Recommended for Iteration 2):** Widen stator bore `D_g: 122.00 → 122.30 mm` (`+0.15 mm` radial) → `1.00 mm` net gap (`54.2%` closure, `~-1.2%` torque, preserves rotor tooling).
 - **Option B:** Reduce rotor OD `D_ro: 119.50 → 119.20 mm` (`-0.15 mm` radial) → `1.00 mm` net gap (`~-1.6%` torque, preserves stator laminations).
 - **Option C:** Retain `0.85 mm` net fluid gap; requires tight runout/concentricity tolerance and spin-pit clearance check.
 
