@@ -59,6 +59,38 @@ class StepVerificationResult:
 
 
 @dataclass(frozen=True)
+class AssemblyInterferencePair:
+    """Single overlapping pair of named 3D CAD solids."""
+
+    part_a: str
+    part_b: str
+    overlap_volume_m3: float
+
+    @property
+    def overlap_volume_cm3(self) -> float:
+        return self.overlap_volume_m3 * 1e6
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "part_a": self.part_a,
+            "part_b": self.part_b,
+            "overlap_volume_m3": self.overlap_volume_m3,
+            "overlap_volume_cm3": round(self.overlap_volume_cm3, 6),
+        }
+
+
+@dataclass(frozen=True)
+class AssemblyInterferenceResult:
+    """Result of pairwise OpenCASCADE 3D interference/clash checking."""
+
+    passed: bool
+    pairs_checked: int
+    tolerance_m3: float
+    interferences: tuple[AssemblyInterferencePair, ...]
+    total_overlap_m3: float
+
+
+@dataclass(frozen=True)
 class CadExportManifest:
     """Complete manifest of exported 2D DXF and 3D STEP CAD files and volume checks."""
 
@@ -72,6 +104,8 @@ class CadExportManifest:
     true_magnet_axial_segments: int
     exported_magnet_axial_segments: int
     manifest_path: str
+    assembly_interference_passed: bool = True
+    interference_pairs: tuple[dict[str, Any], ...] = ()
 
 
 @contextmanager
@@ -187,6 +221,35 @@ def _build_stator_core_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, i
     return _occ_extrude_faces_z(slotted_2d, -0.5 * l_stk_mm, l_stk_mm)
 
 
+def _build_hub_web_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, int]]:
+    """Build annular bridging web (with optional lightening holes) connecting shaft OD to hub ID."""
+    if not geom.has_hub_web or geom.hub_web_axial_thickness_m is None:
+        return []
+    r_in_mm = 0.5 * geom.shaft_outer_diameter_m * 1000.0
+    r_out_mm = 0.5 * geom.rotor_inner_diameter_m * 1000.0
+    t_mm = geom.hub_web_axial_thickness_m * 1000.0
+    web_faces = _occ_annulus_face(r_in_mm, r_out_mm)
+    web_solids = _occ_extrude_faces_z(web_faces, -0.5 * t_mm, t_mm)
+    if geom.hub_web_lighten_fraction > 0.0:
+        n_holes = 6
+        annulus_area = math.pi * (r_out_mm**2 - r_in_mm**2)
+        hole_area_each = (annulus_area * geom.hub_web_lighten_fraction) / n_holes
+        r_hole_max = max(0.0, 0.5 * (r_out_mm - r_in_mm) - 1.5)
+        r_hole = min(math.sqrt(hole_area_each / math.pi), r_hole_max)
+        if r_hole > 0.25:
+            r_mid = 0.5 * (r_in_mm + r_out_mm)
+            hole_tools: list[tuple[int, int]] = []
+            for k in range(n_holes):
+                ang = k * (2.0 * math.pi / n_holes)
+                cx = r_mid * math.cos(ang)
+                cy = r_mid * math.sin(ang)
+                cyl = gmsh.model.occ.addCylinder(cx, cy, -0.5 * t_mm - 1.0, 0.0, 0.0, t_mm + 2.0, r_hole)
+                hole_tools.append((3, cyl))
+            cut_web, _ = gmsh.model.occ.cut(web_solids, hole_tools)
+            web_solids = [dt for dt in cut_web if dt[0] == 3]
+    return web_solids
+
+
 def _build_rotor_core_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, int]]:
     profiles = build_motor_2d_profiles(geom)
     l_stk_mm = geom.active_stack_length_m * 1000.0
@@ -208,13 +271,24 @@ def _build_rotor_core_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, in
             cut_faces, _ = gmsh.model.occ.cut(core_faces, pocket_faces)
             core_2d = [dt for dt in cut_faces if dt[0] == 2]
             all_solids.extend(_occ_extrude_faces_z(core_2d, z0, dz_mm))
+        if geom.has_hub_web:
+            web_solids = _build_hub_web_solids(geom)
+            if web_solids:
+                fused, _ = gmsh.model.occ.fuse(all_solids, web_solids)
+                all_solids = [dt for dt in fused if dt[0] == 3]
         return all_solids
     core_faces = _occ_annulus_face(r_in_mm, r_out_mm)
     if profiles.ipm_pocket_loops:
         pocket_faces = [(2, _occ_face_from_loop(loop)) for loop in profiles.ipm_pocket_loops]
         cut_faces, _ = gmsh.model.occ.cut(core_faces, pocket_faces)
         core_faces = [dt for dt in cut_faces if dt[0] == 2]
-    return _occ_extrude_faces_z(core_faces, -0.5 * l_stk_mm, l_stk_mm)
+    core_solids = _occ_extrude_faces_z(core_faces, -0.5 * l_stk_mm, l_stk_mm)
+    if geom.has_hub_web:
+        web_solids = _build_hub_web_solids(geom)
+        if web_solids:
+            fused, _ = gmsh.model.occ.fuse(core_solids, web_solids)
+            core_solids = [dt for dt in fused if dt[0] == 3]
+    return core_solids
 
 
 def _build_magnet_solids(
@@ -267,6 +341,26 @@ def _build_shaft_solids(geom: RadialMotorCadGeometry) -> list[tuple[int, int]]:
     l_shaft_mm = geom.resolved_total_shaft_length_m * 1000.0
     r_in_mm = 0.5 * geom.shaft_inner_diameter_m * 1000.0
     r_out_mm = 0.5 * geom.shaft_outer_diameter_m * 1000.0
+    if geom.bearing_journal_diameter_m is not None and geom.bearing_journal_diameter_m < geom.shaft_outer_diameter_m:
+        r_j_mm = 0.5 * geom.bearing_journal_diameter_m * 1000.0
+        l_center_m = (
+            geom.bearing_span_m
+            if geom.bearing_span_m is not None
+            else min(geom.resolved_total_shaft_length_m, geom.active_stack_length_m + 0.02)
+        )
+        l_center_mm = l_center_m * 1000.0
+        f_full = _occ_annulus_face(0.0, r_j_mm)
+        s_full = _occ_extrude_faces_z(f_full, -0.5 * l_shaft_mm, l_shaft_mm)
+        f_mid = _occ_annulus_face(0.0, r_out_mm)
+        s_mid = _occ_extrude_faces_z(f_mid, -0.5 * l_center_mm, l_center_mm)
+        fused, _ = gmsh.model.occ.fuse(s_full, s_mid)
+        shaft_solids = [dt for dt in fused if dt[0] == 3]
+        if r_in_mm > 1e-6:
+            f_bore = _occ_annulus_face(0.0, r_in_mm)
+            s_bore = _occ_extrude_faces_z(f_bore, -0.5 * l_shaft_mm - 1.0, l_shaft_mm + 2.0)
+            cut_res, _ = gmsh.model.occ.cut(shaft_solids, s_bore)
+            shaft_solids = [dt for dt in cut_res if dt[0] == 3]
+        return shaft_solids
     faces = _occ_annulus_face(r_in_mm, r_out_mm)
     return _occ_extrude_faces_z(faces, -0.5 * l_shaft_mm, l_shaft_mm)
 
@@ -304,6 +398,110 @@ def _build_housing_envelope_solids(geom: RadialMotorCadGeometry) -> list[tuple[i
     l_env_mm = geom.total_axial_envelope_m * 1000.0
     faces = _occ_annulus_face(r_inner, r_outer)
     return _occ_extrude_faces_z(faces, -0.5 * l_env_mm, l_env_mm)
+
+
+def _bboxes_overlap(
+    bb_a: tuple[float, float, float, float, float, float],
+    bb_b: tuple[float, float, float, float, float, float],
+    shrink_mm: float = 1e-4,
+) -> bool:
+    return (
+        bb_a[3] - shrink_mm > bb_b[0]
+        and bb_b[3] - shrink_mm > bb_a[0]
+        and bb_a[4] - shrink_mm > bb_b[1]
+        and bb_b[4] - shrink_mm > bb_a[1]
+        and bb_a[5] - shrink_mm > bb_b[2]
+        and bb_b[5] - shrink_mm > bb_a[2]
+    )
+
+
+def check_assembly_interferences(
+    solids_by_part: dict[str, list[tuple[int, int]]],
+    *,
+    tol_m3: float = 1e-9,
+    allowed_pairs: set[frozenset[str]] | None = None,
+) -> AssemblyInterferenceResult:
+    """Check pairwise 3D boolean overlap volume among named solids in the active Gmsh OCC session."""
+    _gmsh = _require_gmsh()
+    _gmsh.model.occ.synchronize()
+    names = [name for name, sols in solids_by_part.items() if sols]
+    bboxes: dict[str, tuple[float, float, float, float, float, float]] = {}
+    for name in names:
+        xs_min: list[float] = []
+        ys_min: list[float] = []
+        zs_min: list[float] = []
+        xs_max: list[float] = []
+        ys_max: list[float] = []
+        zs_max: list[float] = []
+        for _, tag in solids_by_part[name]:
+            bb = _gmsh.model.getBoundingBox(3, tag)
+            xs_min.append(bb[0])
+            ys_min.append(bb[1])
+            zs_min.append(bb[2])
+            xs_max.append(bb[3])
+            ys_max.append(bb[4])
+            zs_max.append(bb[5])
+        bboxes[name] = (min(xs_min), min(ys_min), min(zs_min), max(xs_max), max(ys_max), max(zs_max))
+
+    allowed = allowed_pairs or set()
+    interferences: list[AssemblyInterferencePair] = []
+    pairs_checked = 0
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            na, nb = names[i], names[j]
+            if frozenset((na, nb)) in allowed:
+                continue
+            pairs_checked += 1
+            if not _bboxes_overlap(bboxes[na], bboxes[nb]):
+                continue
+            res, _ = _gmsh.model.occ.intersect(
+                solids_by_part[na],
+                solids_by_part[nb],
+                removeObject=False,
+                removeTool=False,
+            )
+            _gmsh.model.occ.synchronize()
+            hit_3d = [dt for dt in res if dt[0] == 3]
+            overlap_mm3 = sum(float(_gmsh.model.occ.getMass(3, tag)) for _, tag in hit_3d)
+            if res:
+                _gmsh.model.occ.remove(res, recursive=True)
+                _gmsh.model.occ.synchronize()
+            overlap_m3 = overlap_mm3 * 1e-9
+            if overlap_m3 > tol_m3:
+                interferences.append(
+                    AssemblyInterferencePair(part_a=na, part_b=nb, overlap_volume_m3=overlap_m3)
+                )
+
+    total_overlap = sum(p.overlap_volume_m3 for p in interferences)
+    return AssemblyInterferenceResult(
+        passed=len(interferences) == 0,
+        pairs_checked=pairs_checked,
+        tolerance_m3=tol_m3,
+        interferences=tuple(interferences),
+        total_overlap_m3=total_overlap,
+    )
+
+
+def check_step_files_interferences(
+    part_step_paths: dict[str, Path],
+    *,
+    tol_m3: float = 1e-9,
+    allowed_pairs: set[frozenset[str]] | None = None,
+) -> AssemblyInterferenceResult:
+    """Import individual STEP AP214 part files into a fresh OCC session and check pairwise clashes."""
+    _gmsh = _require_gmsh()
+    with _gmsh_session("check_interferences"):
+        solids_by_part: dict[str, list[tuple[int, int]]] = {}
+        for name, path in part_step_paths.items():
+            if not path.is_file():
+                raise FileNotFoundError(f"STEP file not found for interference check: {path}")
+            imported = _gmsh.model.occ.importShapes(str(path))
+            sols = [dt for dt in imported if dt[0] == 3]
+            if sols:
+                solids_by_part[name] = sols
+        return check_assembly_interferences(
+            solids_by_part, tol_m3=tol_m3, allowed_pairs=allowed_pairs
+        )
 
 
 def _measure_and_write_step(
@@ -434,24 +632,36 @@ def export_step_package(
                 if rec.volume_m3 is not None:
                     cad_volumes["housing_envelope"] = rec.volume_m3
 
-    # Consolidated multi-body STEP assembly
+    # Consolidated multi-body STEP assembly + pairwise OCC interference check
     with _gmsh_session("motor_assembly"):
-        asm_solids: list[tuple[int, int]] = []
-        asm_solids.extend(_build_stator_core_solids(geom))
-        asm_solids.extend(_build_rotor_core_solids(geom))
+        solids_by_part: dict[str, list[tuple[int, int]]] = {
+            "stator_core": _build_stator_core_solids(geom),
+            "rotor_core": _build_rotor_core_solids(geom),
+        }
         m_sols, _, _ = _build_magnet_solids(geom, max_axial_segments_in_step=max_axial_segments_in_step)
-        asm_solids.extend(m_sols)
-        asm_solids.extend(_build_sleeve_solids(geom))
-        asm_solids.extend(_build_shaft_solids(geom))
+        solids_by_part["rotor_magnets"] = m_sols
+        slv_sols = _build_sleeve_solids(geom)
+        if slv_sols:
+            solids_by_part["rotor_sleeve"] = slv_sols
+        solids_by_part["rotor_shaft"] = _build_shaft_solids(geom)
         if include_envelopes:
-            asm_solids.extend(_build_winding_envelope_solids(geom))
-            asm_solids.extend(_build_housing_envelope_solids(geom))
+            ew_sols = _build_winding_envelope_solids(geom)
+            if ew_sols:
+                solids_by_part["winding_envelope"] = ew_sols
+            hs_sols = _build_housing_envelope_solids(geom)
+            if hs_sols:
+                solids_by_part["housing_envelope"] = hs_sols
+        interference_res = check_assembly_interferences(solids_by_part)
+        asm_solids: list[tuple[int, int]] = [
+            dt for part_list in solids_by_part.values() for dt in part_list
+        ]
         asm_rec = _measure_and_write_step(
             asm_solids, step_dir / "motor_assembly.step", output_dir, "motor_assembly"
         )
         step_records.append(asm_rec)
 
     analytical_vols = compute_geometry_volumes_m3(geom, k_cu_net=k_cu_net)
+    interference_dicts = tuple(p.to_dict() for p in interference_res.interferences)
     manifest_path = output_dir / "cad_manifest.json"
     manifest = CadExportManifest(
         project_name=project_name,
@@ -464,6 +674,8 @@ def export_step_package(
         true_magnet_axial_segments=true_mag_segs,
         exported_magnet_axial_segments=exported_mag_segs,
         manifest_path=str(manifest_path),
+        assembly_interference_passed=interference_res.passed,
+        interference_pairs=interference_dicts,
     )
     manifest_payload = {
         "project_name": manifest.project_name,
@@ -471,6 +683,8 @@ def export_step_package(
         "units": manifest.units,
         "true_magnet_axial_segments": manifest.true_magnet_axial_segments,
         "exported_magnet_axial_segments": manifest.exported_magnet_axial_segments,
+        "assembly_interference_passed": manifest.assembly_interference_passed,
+        "interference_pairs": list(manifest.interference_pairs),
         "analytical_volumes_m3": manifest.analytical_volumes_m3,
         "cad_volumes_m3": manifest.cad_volumes_m3,
         "dxf_files": [r.__dict__ for r in manifest.dxf_files],

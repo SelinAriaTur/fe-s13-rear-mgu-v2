@@ -168,6 +168,19 @@ class Sleeve4CornerAudit:
     u_sleeve_out_max_m: float = 0.0
     hub_von_mises_max_pa: float = 0.0
 
+    @property
+    def radial_sf_display(self) -> str:
+        """Human-readable radial interlaminar SF (prints N/A (compressive) when <= tol)."""
+        sf = self.radial_safety_factor_achieved
+        if sf is None:
+            return "N/A"
+        if math.isinf(sf) and sf > 0.0:
+            return "N/A (compressive)"
+        return f"{sf:.2f}"
+
+
+_RADIAL_TENSILE_TOL_PA = 1.0
+
 
 @dataclass(frozen=True)
 class RotorStructuralAudit:
@@ -250,6 +263,9 @@ class AirgapClosureAudit:
     total_closure_m: float
     violations: tuple[str, ...]
     passed: bool
+    net_static_clearance_m: float = 0.0
+    dynamic_closure_only_m: float = 0.0
+    dynamic_closure_pct_of_net_gap: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -524,7 +540,8 @@ def evaluate_cfrp_sleeve_4corner(
             st_m_arr[idx] = c1_m * st1 + c2_m * st2 + stp
 
         p_contact = 0.0 if (p_hub_mag <= 0.0 and abs(sr_s_arr[0]) < 1.0) else -float(sr_s_arr[0])
-        sigma_r_tens_max = float(max(0.0, np.max(sr_s_arr)))
+        raw_sr_max = float(np.max(sr_s_arr))
+        sigma_r_tens_max = raw_sr_max if raw_sr_max > _RADIAL_TENSILE_TOL_PA else 0.0
         torque_slv_cap = mu_friction * max(0.0, p_contact) * contact_area * r_mag_out_m
         torque_hub_cap = mu_friction * max(0.0, p_hub_mag) * contact_area_hub * r_hub_out_m
         torque_cap = min(torque_slv_cap, torque_hub_cap)
@@ -564,7 +581,7 @@ def evaluate_cfrp_sleeve_4corner(
     if sleeve_allowable_radial_tensile_stress_pa is not None:
         sf_radial = (
             sleeve_allowable_radial_tensile_stress_pa / sig_r_max
-            if sig_r_max > 0.0
+            if sig_r_max > _RADIAL_TENSILE_TOL_PA
             else float("inf")
         )
 
@@ -1360,6 +1377,14 @@ def evaluate_dynamic_airgap_budget(
         raise ValueError(f"Unsupported flux_direction: {flux_direction!r}")
     g_running_min = g_mech_nominal_m - closure
     g_mag = g_mech_nominal_m + rotor_sleeve_thickness_m
+    net_static_clearance = g_mech_nominal_m - stator_bore_sleeve_thickness_m
+    if net_static_clearance <= 0.0:
+        raise ValueError(
+            f"stator_bore_sleeve_thickness_m ({stator_bore_sleeve_thickness_m:.6f} m) must be "
+            f"< g_mech_nominal_m ({g_mech_nominal_m:.6f} m)."
+        )
+    dynamic_closure_only = closure - stator_bore_sleeve_thickness_m
+    dynamic_closure_pct_net = max(0.0, 100.0 * dynamic_closure_only / net_static_clearance)
 
     violations: list[str] = []
     if g_running_min < min_running_clearance_m:
@@ -1374,6 +1399,9 @@ def evaluate_dynamic_airgap_budget(
         total_closure_m=closure,
         violations=tuple(violations),
         passed=len(violations) == 0,
+        net_static_clearance_m=net_static_clearance,
+        dynamic_closure_only_m=dynamic_closure_only,
+        dynamic_closure_pct_of_net_gap=dynamic_closure_pct_net,
     )
 
 

@@ -37,6 +37,7 @@ build/
 # Third-Party Supplier Datasheets & Technical Regulations (stay local on disk; never commit)
 docs/references/**/*.pdf
 docs/references/**/*.html
+docs/deliverables/*.pdf
 
 # Local Confidential / Personal Context Staging
 confidential/

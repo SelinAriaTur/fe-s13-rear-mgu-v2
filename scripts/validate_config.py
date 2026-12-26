@@ -93,6 +93,14 @@ def _pydantic_fields_at(parent_parts: tuple[Any, ...]) -> list[str]:
     return []
 
 
+def _display_path(path: Path) -> str:
+    """Format path relative to PROJECT_ROOT when inside it to avoid leaking local home paths."""
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name if path.is_absolute() else str(path)
+
+
 def validate_config_file(
     config_path: Path,
     *,
@@ -106,12 +114,12 @@ def validate_config_file(
     warnings_list: list[str] = []
 
     if not config_path.is_file():
-        return [f"{config_path}: file not found."], warnings_list
+        return [f"{_display_path(config_path)}: file not found."], warnings_list
 
     try:
         raw = json.loads(config_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        return [f"{config_path}: invalid JSON at line {exc.lineno} col {exc.colno}: {exc.msg}"], warnings_list
+        return [f"{_display_path(config_path)}: invalid JSON at line {exc.lineno} col {exc.colno}: {exc.msg}"], warnings_list
 
     schema_obj: dict[str, Any] | None = None
     if schema_path is not None and schema_path.is_file():
@@ -204,6 +212,16 @@ def validate_config_file(
                 warnings_list.extend(feas.errors)
         else:
             errors.extend(feas.errors)
+            if feas.errors:
+                warnings_list.append(
+                    "feasibility: run `python3 scripts/feasibility_screen.py --mode gate3 --write-conflict` "
+                    "to generate a Gate-Reopen conflict report with quantified single-parameter relaxations."
+                )
+            if getattr(cfg.electrical_operating_limits, "base_speed_control_mode", "mtpa") == "early_fw_waiver":
+                warnings_list.append(
+                    "feasibility: base_speed_control_mode='early_fw_waiver' is active — verify this waiver "
+                    "is explicitly recorded in docs/Baseline_Requirements_Master.md."
+                )
             if strict_feasibility:
                 errors.extend(feas.warnings)
             else:
@@ -265,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     warn_note = f" with {len(warnings_list)} warning(s)" if warnings_list else ""
-    print(f"Configuration validation PASSED{warn_note}: {args.config}")
+    print(f"Configuration validation PASSED{warn_note}: {_display_path(args.config)}")
     return 0
 
 

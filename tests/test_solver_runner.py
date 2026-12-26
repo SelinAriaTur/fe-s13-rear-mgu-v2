@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ from src.fea.mesh_generator import (
     DEFAULT_CONFIG_PATH,
     DEFAULT_METADATA_PATH,
     DEFAULT_SECTOR_MSH_PATH,
+    generate_motor_mesh,
     load_candidate_geometry,
 )
 from src.fea.solver_runner import (
@@ -50,6 +52,27 @@ from src.materials.helpers import MU_0
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture(scope="module")
+def sector_msh_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return local sector mesh if present, else generate into tmp_path (skip if gmsh missing)."""
+    existing = PROJECT_ROOT / DEFAULT_SECTOR_MSH_PATH
+    if existing.is_file():
+        return existing
+    pytest.importorskip("gmsh")
+    cfg = load_design_requirements(PROJECT_ROOT / DEFAULT_CONFIG_PATH)
+    cfg_eval = cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
+    cand = load_candidate_geometry(PROJECT_ROOT / DEFAULT_CANDIDATE_PATH)
+    out_msh = tmp_path_factory.mktemp("msh") / "6.2_mesh_sector.msh"
+    generate_motor_mesh(cfg_eval, cand, out_msh, full_domain=False, for_moving_band=True)
+    return out_msh
+
+
 def test_winding_phase_map_6phase_symmetry() -> None:
     cfg = load_design_requirements(PROJECT_ROOT / DEFAULT_CONFIG_PATH)
     cand = load_candidate_geometry(PROJECT_ROOT / DEFAULT_CANDIDATE_PATH)
@@ -68,9 +91,9 @@ def test_winding_phase_map_6phase_symmetry() -> None:
     assert len(seen_layers) == 24
 
 
-def test_shifted_sector_mesh_creates_conformal_mb(tmp_path: Path) -> None:
+def test_shifted_sector_mesh_creates_conformal_mb(tmp_path: Path, sector_msh_path: Path) -> None:
     meta = json.loads((PROJECT_ROOT / DEFAULT_METADATA_PATH).read_text(encoding="utf-8"))["sector"]
-    base_msh = PROJECT_ROOT / DEFAULT_SECTOR_MSH_PATH
+    base_msh = sector_msh_path
     for shift in (0, 10):
         out_msh = tmp_path / f"shift_{shift}.msh"
         info = build_shifted_sector_mesh(base_msh, meta, shift, out_msh)
@@ -81,12 +104,14 @@ def test_shifted_sector_mesh_creates_conformal_mb(tmp_path: Path) -> None:
         assert mb_tris == 2 * int(meta["stator_mb_segments"])
 
 
-def test_live_getdp_noload_and_loaded_consistency() -> None:
+def test_live_getdp_noload_and_loaded_consistency(sector_msh_path: Path) -> None:
+    if shutil.which("getdp") is None:
+        pytest.skip("getdp binary not installed.")
     cfg = load_design_requirements(PROJECT_ROOT / DEFAULT_CONFIG_PATH)
     cand_path = PROJECT_ROOT / DEFAULT_CANDIDATE_PATH
     cand = load_candidate_geometry(cand_path)
     meta = json.loads((PROJECT_ROOT / DEFAULT_METADATA_PATH).read_text(encoding="utf-8"))["sector"]
-    base_msh = PROJECT_ROOT / DEFAULT_SECTOR_MSH_PATH
+    base_msh = sector_msh_path
     bh_csv = resolve_catalog_csvs(PROJECT_ROOT, cfg.stator_steel.catalog_id)["bh"]
     b2_nu, h_t, bg_t = _build_bh_nu_table(bh_csv, cfg.stator_steel.stacking_factor_kst)
     l_ew = _compute_l_ew_h(cfg, cand, cand_path)
@@ -159,12 +184,14 @@ def test_pro_templates_use_listalt_and_pass_table_probe() -> None:
         assert probe["max_rel_err_pct"] < 0.1
 
 
-def test_live_saturated_sector_material_law_and_ampere() -> None:
+def test_live_saturated_sector_material_law_and_ampere(sector_msh_path: Path) -> None:
+    if shutil.which("getdp") is None:
+        pytest.skip("getdp binary not installed.")
     cfg = load_design_requirements(PROJECT_ROOT / DEFAULT_CONFIG_PATH)
     cand_path = PROJECT_ROOT / DEFAULT_CANDIDATE_PATH
     cand = load_candidate_geometry(cand_path)
     meta = json.loads((PROJECT_ROOT / DEFAULT_METADATA_PATH).read_text(encoding="utf-8"))["sector"]
-    base_msh = PROJECT_ROOT / DEFAULT_SECTOR_MSH_PATH
+    base_msh = sector_msh_path
     bh_csv = resolve_catalog_csvs(PROJECT_ROOT, cfg.stator_steel.catalog_id)["bh"]
     b2_nu, h_t, bg_t = _build_bh_nu_table(bh_csv, cfg.stator_steel.stacking_factor_kst)
     l_ew = _compute_l_ew_h(cfg, cand, cand_path)

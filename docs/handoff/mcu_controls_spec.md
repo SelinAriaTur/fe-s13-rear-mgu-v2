@@ -8,12 +8,12 @@
 
 | Operating Point | Mode | Speed (rpm) | Req. Torque (Nm) | Unthrottled `P_dc` (kW) | Clamped? | Clamped Torque (Nm) | Clamped `P_dc` (kW) | `REG-34` |
 | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
-| `OP1_LAUNCH_EXIT` | `drive` | 8000 | 415.0 | 369.2 | YES | 394.7 | 350.0 | **PASS** |
-| `OP2_RACE_ACCEL` | `drive` | 13000 | 190.0 | 264.4 | NO | 190.0 | 264.4 | **PASS** |
-| `OP3_CRUISE_EM` | `drive` | 16500 | 65.0 | 115.4 | NO | 65.0 | 115.4 | **PASS** |
-| `OP4_TOP_SPEED_FW` | `drive` | 21000 | 135.0 | 304.9 | NO | 135.0 | 304.9 | **PASS** |
-| `OP5_PEAK_REGEN` | `regen` | 14500 | -230.0 | -340.8 | NO | -230.0 | -340.8 | **PASS** |
-| `OP6_LIFT_REGEN` | `regen` | 9500 | -80.0 | -77.6 | NO | -80.0 | -77.6 | **PASS** |
+| `OP1_LAUNCH_EXIT` | `drive` | 8000 | 415.0 | 369.6 | YES | 394.2 | 350.0 | **PASS** |
+| `OP2_RACE_ACCEL` | `drive` | 13000 | 190.0 | 265.0 | NO | 190.0 | 265.0 | **PASS** |
+| `OP3_CRUISE_EM` | `drive` | 16500 | 65.0 | 116.1 | NO | 65.0 | 116.1 | **PASS** |
+| `OP4_TOP_SPEED_FW` | `drive` | 21000 | 135.0 | 305.8 | NO | 135.0 | 305.8 | **PASS** |
+| `OP5_PEAK_REGEN` | `regen` | 14500 | -230.0 | -340.1 | NO | -230.0 | -340.1 | **PASS** |
+| `OP6_LIFT_REGEN` | `regen` | 9500 | -80.0 | -77.1 | NO | -80.0 | -77.1 | **PASS** |
 
 ## 2. `REC-04` — `< 10 µs` Dual-Channel Fail-Safe ASC Latch Timing Budget
 

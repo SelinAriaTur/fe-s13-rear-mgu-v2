@@ -16,6 +16,7 @@ from src.postproc.build_stage7_deliverables import (
     DEFAULT_BASELINE_MD_PATH,
     DEFAULT_DELIVERABLES_DIR,
     _build_compliance_items,
+    build_frozen_cad_geometry,
 )
 from src.postproc.design_report import (
     ElectromagneticSummary,
@@ -36,28 +37,7 @@ def _load_compliance_inputs() -> dict:
     audit_63b = json.loads((PROJECT_ROOT / DEFAULT_63B_JSON_PATH).read_text(encoding="utf-8"))
     s71 = json.loads((PROJECT_ROOT / DEFAULT_STAGE71_JSON_PATH).read_text(encoding="utf-8"))
     summary = json.loads((DELIV_DIR / "design_package_summary.json").read_text(encoding="utf-8"))
-    g = cand_json["geom"]
-    r_ro = 0.5 * float(g["airgap_diameter_m"]) - float(g["mechanical_airgap_m"])
-    r_ri = r_ro - float(g["rotor_sleeve_thickness_m"]) - float(g["magnet_thickness_m"]) - float(g["rotor_hub_thickness_m"])
-    cad_geom = build_cad_geometry_from_config(
-        cfg=cfg,
-        pole_pairs=int(g["pole_pairs"]),
-        num_slots=int(g["num_slots"]),
-        stator_outer_diameter_m=float(g["stator_outer_diameter_m"]),
-        stator_inner_diameter_m=float(g["airgap_diameter_m"]),
-        rotor_outer_diameter_m=2.0 * r_ro,
-        rotor_inner_diameter_m=2.0 * r_ri,
-        active_stack_length_m=float(g["stack_length_m"]),
-        slot_opening_m=float(g["slot_opening_m"]),
-        tooth_tip_height_m=0.0012,
-        slot_depth_m=float(g["slot_height_m"]),
-        tooth_width_m=float(g["tooth_width_m"]),
-        magnet_thickness_m=float(g["magnet_thickness_m"]),
-        magnet_pole_arc_ratio=1.0,
-        halbach_segments_per_pole=2,
-        sleeve_thickness_m=float(g["rotor_sleeve_thickness_m"]),
-        shaft_outer_diameter_m=float(g["shaft_outer_diameter_m"]),
-    )
+    cad_geom = build_frozen_cad_geometry(cfg, cand_json)
     bom_summary = MassBudgetSummary.model_validate(summary["bom_and_mass"]["summary"])
     em_summary = ElectromagneticSummary.model_validate(summary["em_summary"])
     return {
@@ -92,19 +72,32 @@ def test_stage73_deliverables_exist_and_verified() -> None:
     cm = summary["cad_manifest"]
     assert cm["step_roundtrip_passed"] is True
     assert cm["dxf_check_passed"] is True
+    assert cm["assembly_interference_passed"] is True
     assert summary["em_summary"]["core_loss_fit_status"] == "PASS"
+    assert summary["em_summary"]["cad_vs_fea_parity_passed"] is True
+    assert summary["em_summary"]["magnet_eddy_loss_rated_w"] == pytest.approx(461.64, abs=1.0)
     assert summary["mechanical_summary"]["transient_torsional_sf"] >= 1.25
     assert summary["thermal_summary"]["fea_to_lptn_closed"] is True
+    assert summary["thermal_summary"]["steady_magnet_temp_c"] == pytest.approx(145.8, abs=1.5)
     active_em_nom = summary["bom_and_mass"]["summary"]["active_em_rss_kg"]["nom_kg"]
     active_plus_insul_nom = summary["bom_and_mass"]["summary"]["active_plus_insulation_rss_kg"]["nom_kg"]
     assert 0.0 < active_em_nom <= 24.0
     assert 0.0 < active_plus_insul_nom <= 24.0
+    # Copper mass parity vs EM winding resistance/loss model (<= 3%)
+    bom_cu_nom = sum(
+        it["mass_nom_kg"]
+        for it in summary["bom_and_mass"]["items"]
+        if it["item_id"] in ("BOM-05", "BOM-06")
+    )
+    exp_cu = summary["em_summary"]["expected_copper_mass_kg"]
+    assert exp_cu is not None and abs(bom_cu_nom - exp_cu) / exp_cu <= 0.03
 
     cm_rows = {row["constraint_id"]: row for row in summary["compliance_matrix"]}
     assert len(cm_rows) == 36
     assert "VACOFLUX 48" in cm_rows["REG-18"]["achieved_value"]
     assert "RECOMA 35E" in cm_rows["REG-19"]["achieved_value"]
     assert "Ti-6Al-4V" in cm_rows["REG-21"]["achieved_value"]
+    assert cm_rows["REG-33"]["status"] == "FAIL"
     expected_band = f"±{summary['bom_and_mass']['summary']['mass_declaration_band_pct']:.2f}%"
     assert expected_band in cm_rows["REG-31"]["achieved_value"]
 
@@ -117,6 +110,12 @@ def test_stage73_deliverables_exist_and_verified() -> None:
     assert reg_gate["status"] == "FAIL"
     for label in ("PASS", "FAIL", "WAIVER_REQ", "NOT_VERIFIED"):
         assert label in reg_gate["measured"]
+    assert summary["negative_hk_margin_confirmed"] is True
+    case04 = next(fc for fc in summary["fault_cases"] if fc["case_id"] == "CASE-04")
+    assert case04["hk_margin_pct"] < 0.0
+    assert 0.0 < case04["irreversible_flux_drop_pct"] < 0.5
+    demag_gate = next(it for it in summary["gate7_checklist"] if "Demagnetization" in it["gate_item"])
+    assert demag_gate["status"] == "PASS"
 
 
 def test_compliance_missing_entry_is_not_verified(tmp_path: Path) -> None:
@@ -147,7 +146,14 @@ def test_compliance_missing_entry_is_not_verified(tmp_path: Path) -> None:
     assert by_id["REG-01"].status == "PASS"
     assert by_id["REG-99"].status == "NOT_VERIFIED"
     counts = summarize_compliance_statuses(items)
-    assert counts == {"PASS": 1, "FAIL": 0, "WAIVER_REQ": 0, "NOT_VERIFIED": 1, "total": 2}
+    assert counts == {
+        "PASS": 1,
+        "FAIL": 0,
+        "WAIVER_REQ": 0,
+        "WAIVER_ACCEPTED": 0,
+        "NOT_VERIFIED": 1,
+        "total": 2,
+    }
 
 
 def test_compliance_exceeding_limit_never_passes() -> None:

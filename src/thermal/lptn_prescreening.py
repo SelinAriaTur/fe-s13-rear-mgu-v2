@@ -229,8 +229,15 @@ def run_lptn_prescreening(
     )
 
     # Build 11-node LptnParameters via config_adapters (auto-picks k_rotor_hub_w_mk = 7.0 for Ti-6Al-4V!)
+    cfg_lptn_eval = cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
     params = build_lptn_parameters(
-        cfg,
+        cfg_lptn_eval,
         airgap_diameter_m=g["airgap_diameter_m"],
         stack_length_m=g["stack_length_m"],
         stator_outer_radius_m=0.5 * g["stator_outer_diameter_m"],

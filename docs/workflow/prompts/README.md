@@ -1,6 +1,6 @@
 # Local Workflow Prompts (Pinned from EM-Design-Workflow)
 
-Snapshot commit: `99635d1a8fd2e6fb4edba7779e5f92bace5c47bc`
+Snapshot commit: `8d426daf214bcbe5469db770ab807382c46dfbd9`
 
 Say **"Run Prompt N.M"** (or invoke the matching Antigravity workspace skill `/prompt-N-M`) to execute any prompt directly from this project repository.
 

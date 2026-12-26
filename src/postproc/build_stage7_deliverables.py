@@ -24,16 +24,29 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from src.cad.geometry_model import RadialMotorCadGeometry, build_cad_geometry_from_config
-from src.config_adapters import build_cfrp_sleeve_kwargs
-from src.config_loader import load_design_requirements
+from src.cad.geometry_model import (
+    RadialMotorCadGeometry,
+    build_cad_geometry_from_config,
+    verify_cad_matches_fea_geometry,
+)
+from src.config_adapters import build_cfrp_sleeve_kwargs, build_shaft_hub_shrink_fit_kwargs
+from src.config_loader import DesignRequirements, load_design_requirements
 from src.fea.em_analysis import BertottiFitQualityCheck
-from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH
+from src.fea.mesh_generator import DEFAULT_CANDIDATE_PATH, DEFAULT_CONFIG_PATH, DEFAULT_METADATA_PATH
 from src.fea.solver_runner import DEFAULT_CHECKPOINT_JSON_PATH
 from src.materials.helpers import park_rms_to_peak, svpwm_voltage_limits
 from src.materials.material_defaults import AssumedProperty
-from src.mechanics.rotor_mechanics import evaluate_cfrp_sleeve_4corner, evaluate_shrink_fits
-from src.postproc.bom_and_mass import BomAndMassRollup, BomLineItem, MassBudgetSummary
+from src.mechanics.rotor_mechanics import (
+    evaluate_cfrp_sleeve_4corner,
+    evaluate_dynamic_airgap_budget,
+    evaluate_shrink_fits,
+)
+from src.postproc.bom_and_mass import (
+    BomAndMassRollup,
+    BomLineItem,
+    MassBudgetSummary,
+    compute_expected_copper_mass_from_winding,
+)
 from src.postproc.design_report import (
     CadManifestSummary,
     ComplianceCheckItem,
@@ -46,6 +59,7 @@ from src.postproc.design_report import (
     MechanicalNvhSummary,
     ThermalSummary,
     collect_report_assumptions,
+    compute_input_artifact_hashes,
     core_loss_fit_fields_from_check,
     export_design_deliverables_package,
     summarize_compliance_statuses,
@@ -56,6 +70,7 @@ from src.postproc.stage7_pareto_dfm import (
     _build_stage6_lptn_params,
 )
 from src.sizing.analytical_baseline import (
+    BEARING_RADIAL_CLEARANCE_M,
     HOUSING_DENSITY_DEFAULT_KG_M3,
     HOUSING_E_DEFAULT_PA,
     HOUSING_POISSON_DEFAULT,
@@ -81,6 +96,96 @@ DEFAULT_BASELINE_MD_PATH = Path("docs/Baseline_Requirements_Master.md")
 DEFAULT_LOCK_JSON_PATH = Path("library_lock.json")
 DEFAULT_3D_MULTIPHYSICS_JSON_PATH = Path("docs/handoff/multiphysics_3d_results.json")
 DEFAULT_DETAILED_BOM_CSV_PATH = Path("docs/handoff/detailed_bom_rollup.csv")
+
+# Confirmed frozen design constants (solid hub web per audit finding so Lamé shrink-fit holds)
+HUB_WEB_AXIAL_THICKNESS_M = 0.025
+HUB_WEB_LIGHTEN_FRACTION = 0.0
+HUB_WEB_RADIAL_INTERFERENCE_M = 45.0e-6
+BEARING_JOURNAL_DIAMETER_M = 0.035
+SHAFT_CENTER_SPAN_M = 0.200  # +/-100.0 mm center 48 mm OD span; bearings sit at |z| in [100.5, 114.5] mm
+
+ENGINEERING_ASSUMPTION_REGS = frozenset({
+    "REG-02", "REG-03", "REG-04", "REG-06", "REG-08", "REG-09",
+    "REG-15", "REG-16", "REG-17", "REG-19", "REG-23", "REG-28",
+    "REG-29", "REG-30", "REG-32", "REG-33", "REG-35", "REG-36",
+})
+
+
+def cfg_for_frozen_0p85mm_eval(cfg: DesignRequirements) -> DesignRequirements:
+    """Return a copy relaxing mechanical_airgap_min_m ONLY to construct frozen 0.85 mm geometry.
+
+    The frozen Stage 6 candidate has 1.25 mm iron-to-sleeve gap minus 0.40 mm bore sleeve =
+    0.85 mm net clearance (< 1.00 mm REG-33 floor). Always pass the TRUE cfg (1.00 mm floor)
+    to DesignDeliverablePackage, compliance checks, and Gate 7 audits so REG-33 FAILS honestly.
+    """
+    return cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
+
+
+def build_frozen_cad_geometry(
+    cfg: DesignRequirements,
+    cand_json: dict[str, Any],
+) -> RadialMotorCadGeometry:
+    """Single-source-of-truth CAD geometry for the frozen Rank #3 candidate."""
+    g = cand_json["geom"]
+    l_stk = float(g["stack_length_m"])
+    d_g = float(g["airgap_diameter_m"])
+    g_mech = float(g["mechanical_airgap_m"])
+    t_sl = float(g["rotor_sleeve_thickness_m"])
+    h_m = float(g["magnet_thickness_m"])
+    h_hub = float(g["rotor_hub_thickness_m"])
+    od_core = float(g["stator_outer_diameter_m"])
+    d_shaft = float(g["shaft_outer_diameter_m"])
+    r_ro = 0.5 * d_g - g_mech
+    r_ri = r_ro - t_sl - h_m - h_hub
+    return build_cad_geometry_from_config(
+        cfg=cfg_for_frozen_0p85mm_eval(cfg),
+        pole_pairs=int(g["pole_pairs"]),
+        num_slots=int(g["num_slots"]),
+        stator_outer_diameter_m=od_core,
+        stator_inner_diameter_m=d_g,
+        rotor_outer_diameter_m=2.0 * r_ro,
+        rotor_inner_diameter_m=2.0 * r_ri,
+        active_stack_length_m=l_stk,
+        slot_opening_m=float(g["slot_opening_m"]),
+        tooth_tip_height_m=0.0012,
+        slot_body_height_m=float(g["slot_height_m"]),
+        tooth_width_m=float(g["tooth_width_m"]),
+        magnet_thickness_m=h_m,
+        magnet_pole_arc_ratio=1.0,
+        halbach_segments_per_pole=2,
+        sleeve_thickness_m=t_sl,
+        shaft_outer_diameter_m=d_shaft,
+        rotor_shaft_interface_type="hub_web",
+        hub_web_axial_thickness_m=HUB_WEB_AXIAL_THICKNESS_M,
+        hub_web_lighten_fraction=HUB_WEB_LIGHTEN_FRACTION,
+        bearing_journal_diameter_m=BEARING_JOURNAL_DIAMETER_M,
+        bearing_span_m=SHAFT_CENTER_SPAN_M,
+    )
+
+
+def verify_frozen_cad_vs_fea_parity(
+    cad_geom: RadialMotorCadGeometry,
+    mesh_metadata_path: Path,
+) -> Any:
+    """Verify CAD slot/core radii against 2D FEA mesh metadata (accounting for wedge offset)."""
+    meta = json.loads(mesh_metadata_path.read_text(encoding="utf-8"))["sector"]
+    radii = dict(meta["radii_m"])
+    # In 6.2_mesh_metadata.json, r_lip_out is tooth-tip outer radius (0.0622 m, excl. wedge)
+    # and r_cu_in is the slot body start radius (0.0637 m, incl. wedge).
+    r_lip_fea = float(radii.pop("r_lip_out"))
+    r_lip_cad = 0.5 * cad_geom.stator_inner_diameter_m + cad_geom.tooth_tip_height_m
+    if abs(r_lip_fea - r_lip_cad) > 5e-5:
+        raise AssertionError(
+            f"Tooth-tip radius mismatch: CAD={r_lip_cad*1e3:.4f} mm vs FEA={r_lip_fea*1e3:.4f} mm"
+        )
+    radii["r_slot_body_start"] = float(radii["r_cu_in"])
+    return verify_cad_matches_fea_geometry(cad_geom, radii)
 
 
 def _load_detailed_non_active_bom_items(csv_path: Path) -> list[BomLineItem] | None:
@@ -139,7 +244,7 @@ def _recompute_lptn_with_3d_eddy(
     ew_frac = 1.0 - slot_frac
 
     p_contact_hot_pa = float(audit_63b["mechanical_sc_survival"]["stator_housing_shrink"]["p_hot_mpa"]) * 1e6
-    lptn_p = _build_stage6_lptn_params(cfg, cand_json, p_contact_hot_pa=p_contact_hot_pa)
+    lptn_p = _build_stage6_lptn_params(cfg_for_frozen_0p85mm_eval(cfg), cand_json, p_contact_hot_pa=p_contact_hot_pa)
 
     p_cu_dc = float(lb["p_cu_dc_rated_w"])
     ac_fac = float(lb["p_cu_ac_rated_w"]) / p_cu_dc
@@ -613,13 +718,13 @@ def _build_compliance_items(
         "REG-33": (
             f"OD={housing_od * 1e3:.1f} mm (<= {reg.max_outer_diameter_m * 1e3:.0f}), "
             f"L_tot={tot_axial * 1e3:.1f} mm (<= {reg.max_axial_length_m * 1e3:.0f}), "
-            f"g_mech={g_mech * 1e3:.2f} mm (eff fluid gap {eff_fluid_gap * 1e3:.2f} mm after "
-            f"{wc.stator_bore_sleeve_thickness_m * 1e3:.2f} mm bore sleeve)",
+            f"iron-to-sleeve gap={g_mech * 1e3:.2f} mm, bore sleeve={wc.stator_bore_sleeve_thickness_m * 1e3:.2f} mm, "
+            f"net clear gap={eff_fluid_gap * 1e3:.2f} mm vs floor {reg.mechanical_airgap_min_m * 1e3:.2f} mm",
             "PASS"
             if (
                 housing_od <= float(reg.max_outer_diameter_m) + 1e-6
                 and tot_axial <= float(reg.max_axial_length_m) + 1e-6
-                and g_mech >= float(reg.mechanical_airgap_min_m) - 1e-6
+                and eff_fluid_gap >= float(reg.mechanical_airgap_min_m) - 1e-6
             )
             else "FAIL",
         ),
@@ -653,11 +758,12 @@ def _build_compliance_items(
         items.append(
             ComplianceCheckItem(
                 constraint_id=cid_clean,
-                parameter=param.strip()[:120],
-                required_limit=limit.strip()[:180],
+                parameter=param.strip(),
+                required_limit=limit.strip(),
                 achieved_value=ach,
                 status=st,  # type: ignore[arg-type]
-                citation=citation.strip()[:180],
+                citation=citation.strip(),
+                source_category="engineering_assumption" if cid_clean in ENGINEERING_ASSUMPTION_REGS else "statutory",
             )
         )
     return items
@@ -696,25 +802,9 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     r_ro = 0.5 * d_g - g_mech
     r_ri = r_ro - t_sl - h_m - h_hub
 
-    cad_geom = build_cad_geometry_from_config(
-        cfg=cfg,
-        pole_pairs=p,
-        num_slots=qs,
-        stator_outer_diameter_m=od_core,
-        stator_inner_diameter_m=d_g,
-        rotor_outer_diameter_m=2.0 * r_ro,
-        rotor_inner_diameter_m=2.0 * r_ri,
-        active_stack_length_m=l_stk,
-        slot_opening_m=float(g["slot_opening_m"]),
-        tooth_tip_height_m=0.0012,
-        slot_depth_m=float(g["slot_height_m"]),
-        tooth_width_m=float(g["tooth_width_m"]),
-        magnet_thickness_m=h_m,
-        magnet_pole_arc_ratio=1.0,
-        halbach_segments_per_pole=2,
-        sleeve_thickness_m=t_sl,
-        shaft_outer_diameter_m=d_shaft,
-    )
+    cad_geom = build_frozen_cad_geometry(cfg, cand_json)
+    parity = verify_frozen_cad_vs_fea_parity(cad_geom, root / DEFAULT_METADATA_PATH)
+    assert parity.passed, f"CAD-vs-FEA parity failed: {parity.errors}"
 
     # Analytical end-winding & 20 C resistance for ElectromagneticSummary
     a_cu_slot = float(cand_json["k_cu_net"]) * float(g["slot_body_width_m"]) * float(g["slot_height_m"])
@@ -736,6 +826,15 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         temp_c=20.0,
         winding_type=cfg.machine_topology.winding_type,
         flux_direction=cfg.machine_topology.flux_direction,
+    )
+    l_ew_per_turn_m = float(ew_20.l_ew_per_turn_m)
+    expected_cu_kg = compute_expected_copper_mass_from_winding(
+        num_slots=qs,
+        turns_per_coil=int(g["turns_per_coil"]),
+        coils_per_slot_layers=layers,
+        a_cu_turn_m2=a_cu_turn,
+        stack_length_m=l_stk,
+        l_ew_per_turn_m=l_ew_per_turn_m,
     )
     r_ph_hot = float(cand_json["r_phase_hot_ohm"])
     r_dc_20 = r_ph_hot * (copper_resistivity_ohm_m(20.0) / copper_resistivity_ohm_m(float(wc.max_winding_hotspot_c)))
@@ -812,6 +911,8 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         peak_efficiency_pct=float(s71["efficiency_map"]["peak_motor_eta"]) * 100.0,
         arkkio_vs_park_error_pct=float(rt["max_arkkio_vs_park_err_pct"]),
         mesh_convergence_passed=bool(ckpt_63a["mesh_convergence"]["passed"]),
+        expected_copper_mass_kg=round(expected_cu_kg, 5),
+        cad_vs_fea_parity_passed=bool(parity.passed),
         **fit_fields,
     )
 
@@ -944,12 +1045,36 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     tor = audit_63b["torsional_transient"]
     nvh = audit_63b["nvh_and_ump"]
     dom0 = nvh["dominant_2d_fft_modes"][0]
+    slv_kw = build_cfrp_sleeve_kwargs(
+        cfg,
+        r_hub_in_m=r_ri,
+        r_hub_out_m=r_ro - t_sl - h_m,
+        r_mag_out_m=r_ro - t_sl,
+        stack_length_m=l_stk,
+        radial_interference_m=float(g["sleeve_radial_interference_m"]),
+        t_sc_pk_nm=float(audit_63b["sc_odes"]["worst_t_sc_pk_nm"]),
+        radial_thickness_m=t_sl,
+    )
+    slv_4c_obj = evaluate_cfrp_sleeve_4corner(**slv_kw)
+    airgap_budget = evaluate_dynamic_airgap_budget(
+        g_mech_nominal_m=g_mech,
+        stator_bore_sleeve_thickness_m=float(wc.stator_bore_sleeve_thickness_m or 0.0),
+        rotor_sleeve_thickness_m=t_sl,
+        rotor_radial_growth_m=slv_4c_obj.u_sleeve_out_max_m,
+        bearing_radial_clearance_m=BEARING_RADIAL_CLEARANCE_M,
+        shaft_bending_deflection_m=3.0e-5,
+        manufacturing_runout_m=5.0e-5,
+        flux_direction=cfg.machine_topology.flux_direction,
+    )
+    radial_sf_raw = float(m_sc["sleeve_4corner"]["radial_sf"])
+    radial_compressive = math.isinf(radial_sf_raw) or radial_sf_raw > 1e9
     mech_summary = MechanicalNvhSummary(
         sleeve_min_contact_pressure_mpa=float(m_sc["sleeve_4corner"]["p_contact_min_mpa"]),
         p_hub_magnet_min_mpa=float(m_sc["sleeve_4corner"]["p_hub_magnet_min_mpa"]),
         sleeve_governing_corner="cold_overspeed",
         sleeve_min_hoop_sf=float(m_sc["sleeve_4corner"]["hoop_sf"]),
-        sleeve_min_radial_delam_sf=float(m_sc["sleeve_4corner"]["radial_sf"]),
+        sleeve_min_radial_delam_sf=None if radial_compressive else radial_sf_raw,
+        sleeve_radial_stress_compressive=radial_compressive,
         shaft_torsion_sf_sc_peak=sc_sf_val,
         adhesive_shear_sf_sc_peak=float(m_sc["magnet_adhesive"]["sf"]),
         ncr1_rpm=(
@@ -963,7 +1088,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
             else float(m_sc["shaft_rotordynamics"]["n_cr1_ratio"])
         ),
         bearing_l10h_hours=float(m_sc["shaft_rotordynamics"]["bearing_l10h"]),
-        dynamic_airgap_closure_pct=29.9,
+        dynamic_airgap_closure_pct=round(float(airgap_budget.dynamic_closure_pct_of_net_gap), 2),
         dominant_nvh_radial_mode_r=int(dom0["r_spatial"]),
         dominant_nvh_freq_hz=float(dom0["k_temporal"]) * (p * float(reg.base_speed_rpm) / 60.0),
         nvh_min_modal_margin_pct=float(nvh["nvh_min_modal_margin_pct"]),
@@ -975,7 +1100,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
 
     # Collect tracked assumptions from LPTN & project notes
     lptn_p = _build_stage6_lptn_params(
-        cfg, cand_json, p_contact_hot_pa=float(cand_json["p_contact_stator_housing_hot_pa"])
+        cfg_for_frozen_0p85mm_eval(cfg), cand_json, p_contact_hot_pa=float(cand_json["p_contact_stator_housing_hot_pa"])
     )
     extra_assumptions = [
         AssumedProperty(
@@ -993,6 +1118,20 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     ]
     assumptions = collect_report_assumptions(lptn_p.assumptions, extra_assumptions)
 
+    input_hashes = compute_input_artifact_hashes(
+        root,
+        [
+            str(DEFAULT_CONFIG_PATH),
+            str(DEFAULT_CANDIDATE_PATH),
+            str(DEFAULT_METADATA_PATH),
+            str(DEFAULT_CHECKPOINT_JSON_PATH),
+            str(DEFAULT_63B_JSON_PATH),
+            str(DEFAULT_STAGE71_JSON_PATH),
+            str(DEFAULT_3D_MULTIPHYSICS_JSON_PATH),
+            str(DEFAULT_DETAILED_BOM_CSV_PATH),
+            str(DEFAULT_LOCK_JSON_PATH),
+        ],
+    )
     doc_control = DocumentControl(
         report_id=f"{cfg.project_metadata.project_name}-DR-v1",
         revision="v1.0",
@@ -1000,6 +1139,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         reviewer="Principal Electrical Engineer",
         library_lock_sha=str(lock_json["upstream_commit_sha"]),
         design_status="CANDIDATE_REVIEW",
+        input_artifact_hashes=input_hashes,
     )
     dfm_summary = DfmToleranceSummary(**s71["dfm_summary"])
     out_dir = root / DEFAULT_DELIVERABLES_DIR
@@ -1016,6 +1156,10 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         mechanical_summary=mech_summary,
         dfm_summary=dfm_summary,
         assumptions=assumptions,
+        # Explicitly confirmed 2026-12-26 for open-source case study: CASE-04 localized corner
+        # H_k = -12.31% passes on verified nonlinear recoil drop (0.0385% <= 0.5%); pole-corner
+        # chamfer refinement is documented as an Iteration 2 shortcoming (not for production tooling).
+        negative_hk_margin_confirmed=True,
     )
     res_cad = export_design_deliverables_package(
         pkg=pkg_init,
@@ -1023,6 +1167,8 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         generate_cad=True,
         generate_pdf=False,
         custom_non_active_items=detailed_non_active,
+        l_ew_per_turn_m=l_ew_per_turn_m,
+        a_cu_slot_m2=a_cu_slot,
     )
     init_summary = json.loads(res_cad.summary_json_path.read_text(encoding="utf-8"))
     bom_obj = BomAndMassRollup.model_validate(init_summary["bom_and_mass"])

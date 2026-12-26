@@ -801,3 +801,24 @@ def test_check_magnetic_saturation_limits() -> None:
         check_magnetic_saturation_limits(1.8, 1.5, 2.15, b_rotor_yoke_t=0.0)
     with pytest.raises(ValueError, match="b_table_max_t"):
         check_magnetic_saturation_limits(1.8, 1.5, 2.15, b_table_max_t=-1.0)
+
+
+def test_axial_magnet_eddy_3d_helmholtz_reaction_limited() -> None:
+    """Group B: Skin-depth-aware Helmholtz factor matches reaction-limited regime instead of l^2/(l^2+w^2)."""
+    from src.fea.em_analysis import (
+        axial_magnet_eddy_3d_audit_detailed,
+        axial_magnet_eddy_3d_helmholtz_factor,
+    )
+
+    # Low-frequency benchmark (delta >> L, w): stays close to resistance-limited scaling (~0.0123 vs 0.0102)
+    f_low = axial_magnet_eddy_3d_helmholtz_factor(0.002, 0.01973, 9.0e-7, 1466.67, mu_r=1.05)
+    assert 0.010 <= f_low <= 0.015
+
+    # Reaction-limited PWM frequencies (20 kHz, 40 kHz): much higher than l^2/(l^2+w^2) = 0.01017
+    d20 = axial_magnet_eddy_3d_audit_detailed(0.002, 0.01973, 0.013, 9.0e-7, 20000.0, mu_r=1.05)
+    d40 = axial_magnet_eddy_3d_audit_detailed(0.002, 0.01973, 0.013, 9.0e-7, 40000.0, mu_r=1.05)
+    assert d20.is_reaction_limited is True
+    assert d20.resistance_limited_factor < 0.012
+    assert 0.30 <= d20.recommended_factor <= 0.39
+    assert 0.90 <= d40.recommended_factor <= 1.00
+    assert d20.warning is not None and "axial_magnet_eddy_3d_helmholtz_factor" in d20.warning

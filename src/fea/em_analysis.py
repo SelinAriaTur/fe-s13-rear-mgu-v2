@@ -503,6 +503,62 @@ def axial_magnet_eddy_3d_factor(
     return l2 / (l2 + w2)
 
 
+@dataclass(frozen=True)
+class MagnetEddy3dAudit:
+    """Detailed 2D-to-3D finite-length magnet eddy-current scaling audit."""
+
+    resistance_limited_factor: float
+    helmholtz_3d_factor: float
+    recommended_factor: float
+    skin_depth_m: float
+    w_over_delta: float
+    l_over_delta: float
+    is_reaction_limited: bool
+    warning: str | None
+
+
+def axial_magnet_eddy_3d_helmholtz_factor(
+    axial_segment_length_m: float,
+    circumf_segment_width_m: float,
+    resistivity_ohm_m: float,
+    frequency_hz: float,
+    mu_r: float = 1.05,
+    n_terms: int = 60,
+) -> float:
+    """Return 2D-to-3D Helmholtz diffusion eddy-loss ratio for a rectangular magnet block.
+
+    Evaluates the Poynting-theorem double-Fourier ratio P_3D(w, L, delta) / P_2D(w, delta),
+    capturing both resistance-limited end-turn constriction and high-frequency reaction
+    shielding suppression in thin axial slices.
+    """
+    if axial_segment_length_m <= 0.0 or circumf_segment_width_m <= 0.0:
+        raise ValueError("axial_segment_length_m and circumf_segment_width_m must be > 0.")
+    if n_terms < 5:
+        raise ValueError("n_terms must be >= 5.")
+    delta = skin_depth_m(resistivity_ohm_m, frequency_hz, mu_r=mu_r)
+    w = circumf_segment_width_m
+    length = axial_segment_length_m
+    u = w / delta
+    if u > 50.0:
+        p2d = 1.0 / u
+    elif u < 1e-4:
+        p2d = (u**2) / 6.0
+    else:
+        p2d = (1.0 / u) * (math.sinh(u) - math.sin(u)) / (math.cosh(u) + math.cos(u))
+
+    alpha = 2.0 / (delta * delta)
+    series_sum = 0.0
+    for m in range(1, 2 * n_terms, 2):
+        km2 = (m * math.pi / w) ** 2
+        m2 = float(m * m)
+        for n in range(1, 2 * n_terms, 2):
+            kn2 = (n * math.pi / length) ** 2
+            lam = km2 + kn2
+            series_sum += (alpha * lam) / (m2 * float(n * n) * (lam * lam + alpha * alpha))
+    p3d = (64.0 / (math.pi**4)) * series_sum
+    return float(p3d / max(p2d, 1e-30))
+
+
 def axial_magnet_eddy_3d_audit(
     axial_segment_length_m: float,
     circumf_segment_width_m: float,
@@ -511,7 +567,14 @@ def axial_magnet_eddy_3d_audit(
     frequency_hz: float,
     mu_r: float = 1.05,
 ) -> tuple[float, bool, str | None]:
-    """Return (3D factor, is_reaction_limited, warning) guarding anomalous segmentation."""
+    """Return (3D factor, is_reaction_limited, warning) guarding anomalous segmentation.
+
+    Note: The returned factor is the resistance-limited ``l^2/(l^2+w^2)`` ratio for
+    backward compatibility. When ``is_reaction_limited`` is True, DO NOT multiply
+    a reaction-shielded 2D ``a-v`` loss by this factor — use
+    ``axial_magnet_eddy_3d_helmholtz_factor()`` / ``axial_magnet_eddy_3d_audit_detailed()``
+    or a 3D ``a-v`` FEA solve instead.
+    """
     factor = axial_magnet_eddy_3d_factor(axial_segment_length_m, circumf_segment_width_m)
     if magnet_thickness_m <= 0.0:
         raise ValueError("magnet_thickness_m must be > 0.")
@@ -521,10 +584,50 @@ def axial_magnet_eddy_3d_audit(
     if reaction_limited:
         warn = (
             f"Magnet thickness {magnet_thickness_m*1e3:.2f} mm >= 0.5*delta ({0.5*delta*1e3:.2f} mm) at "
-            f"{frequency_hz:.0f} Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses "
-            "due to suppressed reaction shielding; verify with 3D a-v FEA."
+            f"{frequency_hz:.0f} Hz: resistance-limited l^2/(l^2+w^2) factor may severely underestimate "
+            "eddy losses due to suppressed reaction shielding; use axial_magnet_eddy_3d_helmholtz_factor() "
+            "/ axial_magnet_eddy_3d_audit_detailed() or verify with 3D a-v FEA."
         )
     return factor, reaction_limited, warn
+
+
+def axial_magnet_eddy_3d_audit_detailed(
+    axial_segment_length_m: float,
+    circumf_segment_width_m: float,
+    magnet_thickness_m: float,
+    resistivity_ohm_m: float,
+    frequency_hz: float,
+    mu_r: float = 1.05,
+    n_terms: int = 60,
+) -> MagnetEddy3dAudit:
+    """Return full 2D-to-3D eddy audit recommending the skin-depth-aware Helmholtz ratio."""
+    res_lim, reaction_limited, warn = axial_magnet_eddy_3d_audit(
+        axial_segment_length_m=axial_segment_length_m,
+        circumf_segment_width_m=circumf_segment_width_m,
+        magnet_thickness_m=magnet_thickness_m,
+        resistivity_ohm_m=resistivity_ohm_m,
+        frequency_hz=frequency_hz,
+        mu_r=mu_r,
+    )
+    delta = skin_depth_m(resistivity_ohm_m, frequency_hz, mu_r=mu_r)
+    helm_fac = axial_magnet_eddy_3d_helmholtz_factor(
+        axial_segment_length_m=axial_segment_length_m,
+        circumf_segment_width_m=circumf_segment_width_m,
+        resistivity_ohm_m=resistivity_ohm_m,
+        frequency_hz=frequency_hz,
+        mu_r=mu_r,
+        n_terms=n_terms,
+    )
+    return MagnetEddy3dAudit(
+        resistance_limited_factor=res_lim,
+        helmholtz_3d_factor=helm_fac,
+        recommended_factor=helm_fac,
+        skin_depth_m=delta,
+        w_over_delta=circumf_segment_width_m / delta,
+        l_over_delta=axial_segment_length_m / delta,
+        is_reaction_limited=reaction_limited,
+        warning=warn,
+    )
 
 
 def check_bh_saturation_extrapolation(

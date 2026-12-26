@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -49,6 +50,47 @@ class DocumentControl(StrictReportModel):
     reviewer: str = Field(default="Principal Electrical Engineer", min_length=1)
     library_lock_sha: Optional[str] = None
     design_status: Literal["CANDIDATE_REVIEW", "DESIGN_FREEZE", "HOLD"] = "CANDIDATE_REVIEW"
+    input_artifact_hashes: dict[str, str] = Field(default_factory=dict)
+
+
+def compute_input_artifact_hashes(
+    project_root: Path,
+    rel_paths: Sequence[str],
+) -> dict[str, str]:
+    """Return {posix_rel_path: sha256_hex} for each existing input artifact under project_root."""
+    root = project_root.resolve()
+    hashes: dict[str, str] = {}
+    for rel in rel_paths:
+        p = root / rel
+        if p.is_file():
+            h = hashlib.sha256()
+            with p.open("rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            hashes[Path(rel).as_posix()] = h.hexdigest()
+    return hashes
+
+
+class WaiverRecord(StrictReportModel):
+    """Documented engineering-assumption waiver (never valid for statutory limits)."""
+
+    approver: str = Field(min_length=1)
+    date: str = Field(min_length=1)
+    rationale: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_waiver_fields(self) -> "WaiverRecord":
+        if not self.approver.strip():
+            raise ValueError("WaiverRecord.approver must not be blank.")
+        if not self.rationale.strip():
+            raise ValueError("WaiverRecord.rationale must not be blank.")
+        try:
+            datetime.strptime(self.date.strip(), "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError(
+                f"WaiverRecord.date must be a valid ISO date YYYY-MM-DD, got {self.date!r}."
+            ) from exc
+        return self
 
 
 class ComplianceCheckItem(StrictReportModel):
@@ -56,15 +98,39 @@ class ComplianceCheckItem(StrictReportModel):
     parameter: str = Field(min_length=1)
     required_limit: str = Field(min_length=1)
     achieved_value: str = Field(min_length=1)
-    status: Literal["PASS", "FAIL", "WAIVER_REQ", "NOT_VERIFIED"]
+    status: Literal["PASS", "FAIL", "WAIVER_REQ", "WAIVER_ACCEPTED", "NOT_VERIFIED"]
     citation: str = Field(min_length=1)
+    source_category: Literal["statutory", "engineering_assumption"] = "statutory"
+    waiver: Optional[WaiverRecord] = None
+
+    @model_validator(mode="after")
+    def _validate_waiver_acceptance(self) -> "ComplianceCheckItem":
+        if self.status == "WAIVER_ACCEPTED":
+            if self.source_category != "engineering_assumption":
+                raise ValueError(
+                    f"{self.constraint_id}: WAIVER_ACCEPTED is only allowed for "
+                    "source_category='engineering_assumption', never for statutory limits."
+                )
+            if self.waiver is None:
+                raise ValueError(
+                    f"{self.constraint_id}: WAIVER_ACCEPTED requires a WaiverRecord "
+                    "(approver, date, rationale)."
+                )
+        return self
 
 
 def summarize_compliance_statuses(
     compliance_matrix: Sequence[ComplianceCheckItem],
 ) -> dict[str, int]:
-    """Return counts for PASS, FAIL, WAIVER_REQ, NOT_VERIFIED, and total rows."""
-    counts = {"PASS": 0, "FAIL": 0, "WAIVER_REQ": 0, "NOT_VERIFIED": 0, "total": 0}
+    """Return counts for PASS, FAIL, WAIVER_REQ, WAIVER_ACCEPTED, NOT_VERIFIED, and total rows."""
+    counts = {
+        "PASS": 0,
+        "FAIL": 0,
+        "WAIVER_REQ": 0,
+        "WAIVER_ACCEPTED": 0,
+        "NOT_VERIFIED": 0,
+        "total": 0,
+    }
     for row in compliance_matrix:
         counts[row.status] += 1
         counts["total"] += 1
@@ -74,8 +140,18 @@ def summarize_compliance_statuses(
 def _format_compliance_status_counts(counts: dict[str, int]) -> str:
     return (
         f"{counts['PASS']} PASS, {counts['FAIL']} FAIL, "
-        f"{counts['WAIVER_REQ']} WAIVER_REQ, {counts['NOT_VERIFIED']} NOT_VERIFIED "
-        f"(of {counts['total']})"
+        f"{counts['WAIVER_REQ']} WAIVER_REQ, {counts['WAIVER_ACCEPTED']} WAIVER_ACCEPTED, "
+        f"{counts['NOT_VERIFIED']} NOT_VERIFIED (of {counts['total']})"
+    )
+
+
+def _format_gate7_status_counts(gate7: Sequence["Gate7SignoffItem"]) -> str:
+    counts = {"PASS": 0, "WAIVER_ACCEPTED": 0, "FAIL": 0, "PENDING": 0}
+    for item in gate7:
+        counts[item.status] += 1
+    return (
+        f"{counts['PASS']} PASS, {counts['WAIVER_ACCEPTED']} WAIVER_ACCEPTED, "
+        f"{counts['FAIL']} FAIL, {counts['PENDING']} PENDING (of {len(gate7)})"
     )
 
 
@@ -114,6 +190,8 @@ class ElectromagneticSummary(StrictReportModel):
     core_loss_fit_status: Optional[Literal["PASS", "WARN", "FAIL", "INSUFFICIENT_DATA"]] = None
     core_loss_fit_range_note: Optional[str] = None
     saturation_exceedance_confirmed: bool = False
+    expected_copper_mass_kg: Optional[float] = Field(default=None, gt=0.0)
+    cad_vs_fea_parity_passed: Optional[bool] = None
     flux_map_lut_path: str = "docs/flux_map_lut.csv"
 
     @model_validator(mode="after")
@@ -148,6 +226,8 @@ class InverterInsulationSummary(StrictReportModel):
     adiabatic_pulse_delta_t_k: float = Field(ge=0.0)
     inverter_efficiency_weighted_pct: Optional[float] = Field(default=None, gt=0.0, lt=100.0)
     requires_edm_mitigation: bool = True
+    power_factor_waiver: Optional[WaiverRecord] = None
+    asc_current_waiver: Optional[WaiverRecord] = None
 
 
 class FaultCaseResult(StrictReportModel):
@@ -190,6 +270,7 @@ class MechanicalNvhSummary(StrictReportModel):
     sleeve_governing_corner: Optional[str] = None
     sleeve_min_hoop_sf: Optional[float] = None
     sleeve_min_radial_delam_sf: Optional[float] = None
+    sleeve_radial_stress_compressive: bool = False
     ipm_bridge_goodman_sf: Optional[float] = None
     shaft_torsion_sf_sc_peak: float = Field(gt=0.0)
     adhesive_shear_sf_sc_peak: Optional[float] = None
@@ -204,6 +285,16 @@ class MechanicalNvhSummary(StrictReportModel):
     transient_torsional_peak_shear_pa: Optional[float] = Field(default=None, ge=0.0)
     transient_torsional_sf: Optional[float] = Field(default=None, gt=0.0)
     transient_torsional_verified: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def _persist_compressive_radial_flag(self) -> "MechanicalNvhSummary":
+        if (
+            self.sleeve_min_radial_delam_sf is not None
+            and math.isinf(self.sleeve_min_radial_delam_sf)
+            and self.sleeve_min_radial_delam_sf > 0.0
+        ):
+            self.sleeve_radial_stress_compressive = True
+        return self
 
 
 class DfmToleranceSummary(StrictReportModel):
@@ -220,7 +311,17 @@ class Gate7SignoffItem(StrictReportModel):
     gate_item: str = Field(min_length=1)
     criterion: str = Field(min_length=1)
     measured: str = Field(min_length=1)
-    status: Literal["PASS", "FAIL", "PENDING"]
+    status: Literal["PASS", "FAIL", "PENDING", "WAIVER_ACCEPTED"]
+    waivers: list[WaiverRecord] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _require_waivers_when_accepted(self) -> "Gate7SignoffItem":
+        if self.status == "WAIVER_ACCEPTED" and not self.waivers:
+            raise ValueError(
+                f"{self.gate_item}: Gate7SignoffItem with status='WAIVER_ACCEPTED' "
+                "requires at least one WaiverRecord."
+            )
+        return self
 
 
 class CadManifestSummary(StrictReportModel):
@@ -236,6 +337,8 @@ class CadManifestSummary(StrictReportModel):
     cad_volumes_m3: dict[str, float] = Field(default_factory=dict)
     step_roundtrip_passed: bool = False
     dxf_check_passed: bool = False
+    assembly_interference_passed: Optional[bool] = None
+    interference_pairs: list[dict[str, Any]] = Field(default_factory=list)
 
 
 _DEFAULT_SHAFT_SC_SF_MIN = 1.25
@@ -283,6 +386,7 @@ class DesignDeliverablePackage(StrictReportModel):
     recommendations: list[EngineeringRecommendation] = Field(default_factory=list)
     gate7_checklist: list[Gate7SignoffItem] = Field(default_factory=list)
     assumptions: list[AssumedProperty] = Field(default_factory=list)
+    negative_hk_margin_confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -344,36 +448,76 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     counts = summarize_compliance_statuses(pkg.compliance_matrix)
     od_ok = geom.housing_outer_diameter_m <= env.max_outer_diameter_m + 1e-6
     ax_ok = geom.total_axial_envelope_m <= env.max_axial_length_m + 1e-6
-    has_hard_fail = (counts["FAIL"] > 0) or (counts["WAIVER_REQ"] > 0) or (not od_ok) or (not ax_ok)
-    has_unverified = counts["NOT_VERIFIED"] > 0
-    reg_status: Literal["PASS", "FAIL", "PENDING"] = (
-        "FAIL"
-        if has_hard_fail
-        else ("PENDING" if (not pkg.compliance_matrix or has_unverified) else "PASS")
+    net_gap_m = geom.net_mechanical_airgap_m
+    gap_floor_ok = net_gap_m >= env.mechanical_airgap_min_m - 1e-6
+    has_hard_fail = (
+        (counts["FAIL"] > 0)
+        or (counts["WAIVER_REQ"] > 0)
+        or (not od_ok)
+        or (not ax_ok)
+        or (not gap_floor_ok)
     )
+    has_unverified = counts["NOT_VERIFIED"] > 0
+    accepted_reg_waivers = [
+        r.waiver
+        for r in pkg.compliance_matrix
+        if r.status == "WAIVER_ACCEPTED" and r.waiver is not None
+    ]
+    if has_hard_fail:
+        reg_status: Literal["PASS", "FAIL", "PENDING", "WAIVER_ACCEPTED"] = "FAIL"
+    elif not pkg.compliance_matrix or has_unverified:
+        reg_status = "PENDING"
+    elif counts["WAIVER_ACCEPTED"] > 0:
+        reg_status = "WAIVER_ACCEPTED"
+    else:
+        reg_status = "PASS"
     items.append(
         Gate7SignoffItem(
             gate_item="Regulatory & Homologation Audit",
-            criterion="Zero FAIL/WAIVER_REQ/NOT_VERIFIED rows & OD/axial <= envelope limits",
+            criterion="Zero FAIL/WAIVER_REQ/NOT_VERIFIED rows & OD/axial/net airgap within envelope limits",
             measured=(
                 f"{_format_compliance_status_counts(counts)}, "
                 f"OD {geom.housing_outer_diameter_m*1e3:.1f}/{env.max_outer_diameter_m*1e3:.1f} mm, "
-                f"L {geom.total_axial_envelope_m*1e3:.1f}/{env.max_axial_length_m*1e3:.1f} mm"
+                f"L {geom.total_axial_envelope_m*1e3:.1f}/{env.max_axial_length_m*1e3:.1f} mm, "
+                f"g_net {net_gap_m*1e3:.2f}/{env.mechanical_airgap_min_m*1e3:.2f} mm"
                 if pkg.compliance_matrix
-                else "No matrix rows supplied"
+                else (
+                    f"No matrix rows supplied, "
+                    f"g_net {net_gap_m*1e3:.2f}/{env.mechanical_airgap_min_m*1e3:.2f} mm"
+                )
             ),
             status=reg_status,
+            waivers=accepted_reg_waivers if reg_status == "WAIVER_ACCEPTED" else [],
         )
     )
 
     if pkg.bom_and_mass is not None:
         ms = pkg.bom_and_mass.summary
+        mass_ok = ms.passes_active_mass_nom
+        measured_mass = (
+            f"Nom {ms.active_plus_insulation_rss_kg.nom_kg:.3f} kg "
+            f"(WC max {ms.active_plus_insulation_worst_case_kg.max_kg:.3f} kg)"
+        )
+        if pkg.em_summary.expected_copper_mass_kg is not None:
+            m_cu_bom = sum(
+                it.mass_nom_kg
+                for it in pkg.bom_and_mass.items
+                if it.item_id in ("BOM-05", "BOM-06") or "winding copper" in it.part_name.lower()
+            )
+            m_cu_exp = pkg.em_summary.expected_copper_mass_kg
+            cu_err_pct = abs(m_cu_bom - m_cu_exp) / m_cu_exp * 100.0
+            if cu_err_pct > 3.0:
+                mass_ok = False
+                measured_mass += (
+                    f"; Cu BOM-vs-EM mismatch {cu_err_pct:.1f}% (> 3.0%: "
+                    f"BOM {m_cu_bom:.2f} vs EM {m_cu_exp:.2f} kg)"
+                )
         items.append(
             Gate7SignoffItem(
                 gate_item="Active Mass Budget",
-                criterion=f"<= {ms.regulatory_active_mass_limit_kg:.2f} kg",
-                measured=f"Nom {ms.active_plus_insulation_rss_kg.nom_kg:.3f} kg (WC max {ms.active_plus_insulation_worst_case_kg.max_kg:.3f} kg)",
-                status="PASS" if ms.passes_active_mass_nom else "FAIL",
+                criterion=f"<= {ms.regulatory_active_mass_limit_kg:.2f} kg & Cu BOM-vs-EM <= 3%",
+                measured=measured_mass,
+                status="PASS" if mass_ok else "FAIL",
             )
         )
     else:
@@ -480,29 +624,72 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
 
     inv = pkg.inverter_summary
     i_ch_arms = inv.asc_characteristic_current_a_pk / math.sqrt(2.0)
-    ucg_ok = (
-        (inv.cold_ucg_e_ll_pk_v <= elec.v_dc_bus_max_v + 1e-6)
-        if elec.ucg_safe_state == "active_open_circuit"
-        else (i_ch_arms <= elec.i_phase_cont_arms + 1e-6)
-    )
-    inv_ok = (
+    svpwm_ok = (
         inv.svpwm_headroom_pct >= 0.0
         and inv.svpwm_v_ll_pk_req_at_base_v <= inv.svpwm_v_ll_pk_avail_at_vmin_v + 1e-6
-        and inv.pdiv_margin_pct >= 0.0
-        and inv.pwm_to_fund_ratio_at_nmax >= elec.min_pwm_to_fund_ratio - 1e-9
-        # Optional by requirement: min_power_factor_rated only enforced if set in config
-        and (elec.min_power_factor_rated is None or inv.power_factor_rated >= elec.min_power_factor_rated - 1e-9)
-        and ucg_ok
     )
+    pdiv_ok = inv.pdiv_margin_pct >= 0.0
+    pwm_ok = inv.pwm_to_fund_ratio_at_nmax >= elec.min_pwm_to_fund_ratio - 1e-9
+    aoc_ok = (
+        (inv.cold_ucg_e_ll_pk_v <= elec.v_dc_bus_max_v + 1e-6)
+        if elec.ucg_safe_state == "active_open_circuit"
+        else True
+    )
+    # Waivable engineering-assumption checks: rated PF floor and ASC current allowance
+    pf_ok = (
+        elec.min_power_factor_rated is None
+        or inv.power_factor_rated >= elec.min_power_factor_rated - 1e-9
+    )
+    asc_lim_arms = (
+        getattr(elec, "asc_current_limit_arms", None)
+        if getattr(elec, "asc_current_limit_arms", None) is not None
+        else elec.i_phase_cont_arms
+    )
+    asc_ok = (
+        True
+        if elec.ucg_safe_state != "active_short_circuit"
+        else (i_ch_arms <= asc_lim_arms + 1e-6)
+    )
+    pf_waived = (not pf_ok) and (inv.power_factor_waiver is not None)
+    asc_waived = (not asc_ok) and (inv.asc_current_waiver is not None)
+
+    inv_hard_fail = (
+        (not (svpwm_ok and pdiv_ok and pwm_ok and aoc_ok))
+        or (not pf_ok and not pf_waived)
+        or (not asc_ok and not asc_waived)
+    )
+    inv_waivers: list[WaiverRecord] = []
+    inv_waiver_tags: list[str] = []
+    if not inv_hard_fail:
+        if pf_waived and inv.power_factor_waiver is not None:
+            inv_waivers.append(inv.power_factor_waiver)
+            inv_waiver_tags.append(
+                f"PF waived by {inv.power_factor_waiver.approver} ({inv.power_factor_waiver.date})"
+            )
+        if asc_waived and inv.asc_current_waiver is not None:
+            inv_waivers.append(inv.asc_current_waiver)
+            inv_waiver_tags.append(
+                f"ASC waived by {inv.asc_current_waiver.approver} ({inv.asc_current_waiver.date})"
+            )
+    if inv_hard_fail:
+        inv_status: Literal["PASS", "FAIL", "PENDING", "WAIVER_ACCEPTED"] = "FAIL"
+    elif inv_waivers:
+        inv_status = "WAIVER_ACCEPTED"
+    else:
+        inv_status = "PASS"
+    inv_measured = (
+        f"SVPWM {inv.svpwm_headroom_pct:+.1f}%, PDIV {inv.pdiv_margin_pct:+.1f}%, "
+        f"PF {inv.power_factor_rated:.2f}, PWM {inv.pwm_to_fund_ratio_at_nmax:.1f}, I_ch {i_ch_arms:.0f} Arms"
+    )
+    if inv_waiver_tags:
+        inv_measured += f" [{'; '.join(inv_waiver_tags)}]"
     items.append(
         Gate7SignoffItem(
             gate_item="Inverter SVPWM, UCG/ASC & PDIV Co-Design",
-            criterion="SVPWM >= 0%, PDIV >= 0%, PWM ratio/PF/UCG safe state ok",
-            measured=(
-                f"SVPWM {inv.svpwm_headroom_pct:+.1f}%, PDIV {inv.pdiv_margin_pct:+.1f}%, "
-                f"PF {inv.power_factor_rated:.2f}, PWM {inv.pwm_to_fund_ratio_at_nmax:.1f}, I_ch {i_ch_arms:.0f} Arms"
-            ),
-            status="PASS" if inv_ok else "FAIL",
+            criterion="SVPWM >= 0%, PDIV >= 0%, PWM ratio/PF/UCG safe state ok (PF/ASC waivable)",
+            measured=inv_measured,
+            status=inv_status,
+            waivers=inv_waivers,
         )
     )
 
@@ -548,10 +735,16 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
             sc_sf_req is not None
             and any((f.sc_mech_sf is not None) and (f.sc_mech_sf < sc_sf_req) for f in pkg.fault_cases)
         )
+        has_neg_hk_recoil = any(
+            f.hk_margin_pct <= 0.0
+            and f.irreversible_flux_drop_pct is not None
+            and f.irreversible_flux_drop_pct < 1.0
+            for f in pkg.fault_cases
+        )
         hard_fail = bool(missing_faults) or bool(failed_faults) or bool(demag_failed_ids) or sc_sf_failed
         if hard_fail:
             fault_status: Literal["PASS", "FAIL", "PENDING"] = "FAIL"
-        elif (sc_sf_req is None) or any_sc_sf_missing:
+        elif (sc_sf_req is None) or any_sc_sf_missing or (has_neg_hk_recoil and not pkg.negative_hk_margin_confirmed):
             fault_status = "PENDING"
         else:
             fault_status = "PASS"
@@ -560,17 +753,23 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
         sf_str = f"{min_sc_sf:.2f}" if (min_sc_sf is not None and not any_sc_sf_missing) else (
             f"{min_sc_sf:.2f} (incomplete)" if min_sc_sf is not None else "PENDING"
         )
+        confirm_note = (
+            " (confirm negative H_k margin)"
+            if (not hard_fail and has_neg_hk_recoil and not pkg.negative_hk_margin_confirmed)
+            else ""
+        )
         items.append(
             Gate7SignoffItem(
                 gate_item="Fault Demagnetization & T_sc_pk Survival",
                 criterion=(
-                    f"All contract cases PASS, recoil drop < 1.0%, mech SF >= {sc_sf_req:.2f}"
+                    f"All contract cases PASS, recoil drop < 1.0% (confirm if H_k<=0%), mech SF >= {sc_sf_req:.2f}"
                     if sc_sf_req is not None
                     else "All contract cases PASS, recoil drop < 1.0%, mech SF >= config requirement (MISSING)"
                 ),
                 measured=(
                     f"min H_k={min_hk:+.1f}%, max drop={drop_str}, min SC SF={sf_str}, "
                     f"missing={missing_faults or '0'}, failed={sorted(set(failed_faults + demag_failed_ids)) or '0'}"
+                    f"{confirm_note}"
                 ),
                 status=fault_status,
             )
@@ -656,12 +855,14 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
         slv_sf_req = req.rotor_sleeve.safety_factor_min
         delam_req_met = True
         if req.rotor_sleeve.allowable_radial_tensile_stress_pa is not None:
-            delam_req_met = (
+            delam_req_met = mc.sleeve_radial_stress_compressive or (
                 mc.sleeve_min_radial_delam_sf is not None
                 and mc.sleeve_min_radial_delam_sf >= slv_sf_req
             )
         elif mc.sleeve_min_radial_delam_sf is not None:
-            delam_req_met = mc.sleeve_min_radial_delam_sf >= slv_sf_req
+            delam_req_met = mc.sleeve_radial_stress_compressive or (
+                mc.sleeve_min_radial_delam_sf >= slv_sf_req
+            )
         slv_ok = (
             mc.sleeve_min_contact_pressure_mpa is not None
             and mc.sleeve_min_contact_pressure_mpa > 0.0
@@ -677,7 +878,9 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
         if mc.sleeve_min_contact_pressure_mpa is not None:
             slv_ok = slv_ok and (mc.sleeve_min_contact_pressure_mpa > 0.0)
         if mc.sleeve_min_radial_delam_sf is not None:
-            slv_ok = slv_ok and (mc.sleeve_min_radial_delam_sf >= 1.5)
+            slv_ok = slv_ok and (
+                mc.sleeve_radial_stress_compressive or (mc.sleeve_min_radial_delam_sf >= 1.5)
+            )
     # Required Gate 6 adhesive shear check (M1): None -> PENDING, < 1.5 -> FAIL
     adh_sf_pending = mc.adhesive_shear_sf_sc_peak is None
     adh_sf_fail = (mc.adhesive_shear_sf_sc_peak is not None) and (mc.adhesive_shear_sf_sc_peak < 1.5)
@@ -729,12 +932,35 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     )
 
     if pkg.cad_manifest is not None:
-        cad_ok = pkg.cad_manifest.step_roundtrip_passed and pkg.cad_manifest.dxf_check_passed
+        clash_ok = pkg.cad_manifest.assembly_interference_passed is not False
+        parity_ok = pkg.em_summary.cad_vs_fea_parity_passed is not False
+        cad_ok = (
+            pkg.cad_manifest.step_roundtrip_passed
+            and pkg.cad_manifest.dxf_check_passed
+            and clash_ok
+            and parity_ok
+        )
+        cad_measured = (
+            f"STEP={pkg.cad_manifest.step_roundtrip_passed}, DXF={pkg.cad_manifest.dxf_check_passed}"
+        )
+        if pkg.cad_manifest.assembly_interference_passed is not None:
+            total_cm3 = sum(
+                float(p.get("overlap_volume_cm3", float(p.get("overlap_volume_m3", 0.0)) * 1e6))
+                for p in pkg.cad_manifest.interference_pairs
+            )
+            cad_measured += (
+                f", Clashes={len(pkg.cad_manifest.interference_pairs)}"
+                + (f" ({total_cm3:.2f} cm^3)" if not clash_ok else "")
+            )
+        if pkg.em_summary.cad_vs_fea_parity_passed is False:
+            cad_measured += ", CAD-vs-FEA mismatch"
+        elif pkg.em_summary.cad_vs_fea_parity_passed is True:
+            cad_measured += ", CAD-vs-FEA=PASS"
         items.append(
             Gate7SignoffItem(
                 gate_item="CAD Deliverables (STEP AP214 & 2D DXF)",
-                criterion="Round-trip OCC STEP & DXF verification pass",
-                measured=f"STEP={pkg.cad_manifest.step_roundtrip_passed}, DXF={pkg.cad_manifest.dxf_check_passed}",
+                criterion="Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass",
+                measured=cad_measured,
                 status="PASS" if cad_ok else "FAIL",
             )
         )
@@ -782,9 +1008,9 @@ def _build_rec_context(pkg: DesignDeliverablePackage) -> RecommendationContext:
                 pkg.mechanical_summary.sleeve_min_hoop_sf,
                 pkg.mechanical_summary.sleeve_min_radial_delam_sf,
             )
-            if v is not None
+            if v is not None and math.isfinite(v)
         ]
-        sleeve_sf = min(vals)
+        sleeve_sf = min(vals) if vals else None
 
     return RecommendationContext(
         rotor_type=pkg.geometry.rotor_type,
@@ -837,6 +1063,15 @@ def _fmt_opt(val: float | None, fmt: str = ".2f", suffix: str = "") -> str:
     return f"{val:{fmt}}{suffix}"
 
 
+def _fmt_radial_sf(mc: MechanicalNvhSummary) -> str:
+    if mc.sleeve_radial_stress_compressive:
+        return "N/A (compressive)"
+    sf = mc.sleeve_min_radial_delam_sf
+    if sf is not None and math.isinf(sf) and sf > 0.0:
+        return "N/A (compressive)"
+    return _fmt_opt(sf)
+
+
 def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     """Render the rich 12-section consolidated Engineering Design Report in Markdown."""
     req = pkg.requirements
@@ -853,7 +1088,11 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
 
     gate7 = pkg.gate7_checklist or evaluate_gate_7_readiness(pkg)
     recs = pkg.recommendations or generate_engineering_recommendations(_build_rec_context(pkg))
-    overall_gate = "READY_FOR_FREEZE" if all(g.status == "PASS" for g in gate7) else "HOLD_OPEN_ISSUES"
+    overall_gate = (
+        "READY_FOR_FREEZE"
+        if all(g.status in ("PASS", "WAIVER_ACCEPTED") for g in gate7)
+        else "HOLD_OPEN_ISSUES"
+    )
 
     lines: list[str] = []
     lines.append(f"# Consolidated Electric Machine Design Report — {req.project_metadata.project_name}")
@@ -933,6 +1172,16 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     if not pkg.compliance_matrix:
         lines.append("| `N/A` | No compliance rows populated | - | - | PENDING | - |")
     lines.append("")
+    accepted_rows = [r for r in pkg.compliance_matrix if r.status == "WAIVER_ACCEPTED" and r.waiver is not None]
+    if accepted_rows:
+        lines.append("### Accepted Engineering-Assumption Waivers")
+        lines.append("")
+        lines.append("| Constraint ID | Approver | Date | Rationale |")
+        lines.append("| :--- | :--- | :---: | :--- |")
+        for ar in accepted_rows:
+            assert ar.waiver is not None
+            lines.append(f"| `{ar.constraint_id}` | {ar.waiver.approver} | `{ar.waiver.date}` | {ar.waiver.rationale} |")
+        lines.append("")
 
     # Section 3: Final Frozen Geometry & CAD Deliverables
     lines.append("## 3. Final Frozen Geometry & CAD Deliverables Manifest (`STEP` & `DXF`)")
@@ -944,7 +1193,7 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     lines.append(f"| Stator Inner Diameter | {geom.stator_inner_diameter_m*1e3:.3f} | {geom.stator_inner_diameter_m:.6f} m | ±{geom.tolerances.stator_id_tol_m*1e3:.3f} mm |")
     lines.append(f"| Rotor Outer / Inner Diameter | {geom.rotor_outer_diameter_m*1e3:.3f} / {geom.rotor_inner_diameter_m*1e3:.3f} | {geom.rotor_outer_diameter_m:.6f} / {geom.rotor_inner_diameter_m:.6f} m | ±{geom.tolerances.rotor_od_tol_m*1e3:.3f} mm |")
     lines.append(f"| Shaft OD / ID / Total Length | {geom.shaft_outer_diameter_m*1e3:.2f} / {geom.shaft_inner_diameter_m*1e3:.2f} / {geom.resolved_total_shaft_length_m*1e3:.1f} | {geom.shaft_outer_diameter_m:.5f} / {geom.shaft_inner_diameter_m:.5f} m | ISO k5/h6 |")
-    lines.append(f"| Mechanical Air Gap / Bore Sleeve | {geom.airgap_mechanical_m*1e3:.3f} / {geom.stator_bore_sleeve_thickness_m*1e3:.3f} | {geom.airgap_mechanical_m:.6f} m | ±{geom.tolerances.airgap_eccentricity_pct:.1f}% ecc. |")
+    lines.append(f"| Mechanical Air Gap / Bore Sleeve / Net Clearance | {geom.airgap_mechanical_m*1e3:.3f} / {geom.stator_bore_sleeve_thickness_m*1e3:.3f} / {geom.net_mechanical_airgap_m*1e3:.3f} | {geom.net_mechanical_airgap_m:.6f} m net (floor >= {env.mechanical_airgap_min_m*1e3:.3f} mm) | ±{geom.tolerances.airgap_eccentricity_pct:.1f}% ecc. |")
     lines.append(f"| Active Stack Length / `k_st` | {geom.active_stack_length_m*1e3:.2f} | {geom.active_stack_length_m:.5f} m / {geom.stacking_factor_kst:.3f} | ±{geom.tolerances.stack_length_tol_m*1e3:.2f} mm |")
     lines.append(f"| End-Winding Overhang (DE / NDE) | {geom.end_winding_overhang_de_m*1e3:.2f} / {geom.end_winding_overhang_nde_m*1e3:.2f} | {geom.end_winding_overhang_de_m:.5f} m | Envelope |")
     lines.append(f"| Slot Depth / Tooth Width / Opening | {geom.slot_depth_m*1e3:.2f} / {geom.tooth_width_m*1e3:.2f} / {geom.slot_opening_m*1e3:.2f} | {geom.slot_depth_m:.5f} m | Wire-EDM/Stamp |")
@@ -953,9 +1202,16 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
 
     if pkg.cad_manifest is not None:
         cm = pkg.cad_manifest
+        clash_frag = (
+            f"Assembly Interferences = `{'PASS' if cm.assembly_interference_passed else 'FAIL'}` "
+            f"({len(cm.interference_pairs)} pair(s)) | "
+            if cm.assembly_interference_passed is not None
+            else ""
+        )
         lines.append(
             f"**CAD Verification:** STEP Round-Trip = `{'PASS' if cm.step_roundtrip_passed else 'FAIL'}` | "
             f"DXF Verification = `{'PASS' if cm.dxf_check_passed else 'FAIL'}` | "
+            f"{clash_frag}"
             f"Magnet Axial Segments = `{cm.true_magnet_axial_segments}` (exported in STEP: `{cm.exported_magnet_axial_segments}`)"
         )
         lines.append("")
@@ -999,18 +1255,26 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     lines.append(f"| UCG Open-Circuit `E_ll,pk` (Cold / Hot) | `{inv.cold_ucg_e_ll_pk_v:.1f} V` / `{inv.hot_ucg_e_ll_pk_v:.1f} V` | `V_dc_max={elec.v_dc_bus_max_v:.1f} V` |")
     lines.append(f"| IEC 60034-18-41 PDIV Surge | `{inv.pdiv_required_surge_v_pk:.0f} V_pk` req vs `{elec.pdiv_min_v_pk:.0f} V_pk` | Margin `{inv.pdiv_margin_pct:+.1f}%` |")
     lines.append(f"| Adiabatic Pulse `Delta T_cu` / MCU Eff. | `{inv.adiabatic_pulse_delta_t_k:.1f} K` / `{_fmt_opt(inv.inverter_efficiency_weighted_pct, '.2f', '%')}` | EDM Mitigation: `{'YES' if inv.requires_edm_mitigation else 'NO'}` |")
+    if inv.power_factor_waiver is not None:
+        w = inv.power_factor_waiver
+        lines.append(f"| Power Factor Waiver (`WAIVER_ACCEPTED`) | `{w.approver}` (`{w.date}`) | {w.rationale} |")
+    if inv.asc_current_waiver is not None:
+        w = inv.asc_current_waiver
+        lines.append(f"| ASC Current Waiver (`WAIVER_ACCEPTED`) | `{w.approver}` (`{w.date}`) | {w.rationale} |")
     lines.append("")
 
     # Section 6: Worst-Case Fault & Demagnetization Matrix
     lines.append("## 6. Worst-Case Fault & Demagnetization Audit")
     lines.append("")
-    lines.append("| Case ID | Source | `T_rot` (C) | `I_pk` (A) | `T_sc,pk` (Nm) | `min B_par` (T) | `H_k` Margin (%) | `SC Mech SF` | Status |")
-    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+    lines.append("| Case ID | Source | `T_rot` (C) | `I_pk` (A) | `T_sc,pk` (Nm) | `min B_par` (T) | `H_k` Margin (%) | `Irrev. Drop` (%) | `SC Mech SF` | Status |")
+    lines.append("| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
     for fc in pkg.fault_cases:
         sf_cell = f"{fc.sc_mech_sf:.2f}" if fc.sc_mech_sf is not None else "PENDING"
+        drop_cell = f"{fc.irreversible_flux_drop_pct:.3f}%" if fc.irreversible_flux_drop_pct is not None else "N/A"
+        st_cell = "FAIL" if not fc.passed else ("PASS (recoil)" if fc.hk_margin_pct <= 0.0 else "PASS")
         lines.append(
             f"| `{fc.case_id}` | `{fc.current_source}` | {fc.rotor_temp_c:.1f} | {fc.peak_phase_current_a_pk:.1f} | "
-            f"{fc.peak_fault_torque_nm:.1f} | {fc.min_b_parallel_t:.3f} | {fc.hk_margin_pct:+.2f}% | {sf_cell} | **{'PASS' if fc.passed else 'FAIL'}** |"
+            f"{fc.peak_fault_torque_nm:.1f} | {fc.min_b_parallel_t:.3f} | {fc.hk_margin_pct:+.2f}% | {drop_cell} | {sf_cell} | **{st_cell}** |"
         )
     lines.append("")
 
@@ -1035,13 +1299,13 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     if mc.sleeve_min_contact_pressure_mpa is not None:
         lines.append(
             f"| Sleeve 4-Corner Contact Pressure | `{mc.sleeve_min_contact_pressure_mpa:.2f} MPa` ({mc.sleeve_governing_corner or 'governing'}), hub-mag `{_fmt_opt(mc.p_hub_magnet_min_mpa, '.2f', ' MPa')}` | "
-            f"Hoop SF `{_fmt_opt(mc.sleeve_min_hoop_sf)}` / Radial SF `{_fmt_opt(mc.sleeve_min_radial_delam_sf)}` |"
+            f"Hoop SF `{_fmt_opt(mc.sleeve_min_hoop_sf)}` / Radial SF `{_fmt_radial_sf(mc)}` |"
         )
     if mc.ipm_bridge_goodman_sf is not None:
         lines.append(f"| IPM Bridge / Ring Goodman SF | `{mc.ipm_bridge_goodman_sf:.2f}` | Min `>= 1.2` |")
     lines.append(f"| Shaft Torsion SF (Cold `T_sc,pk`) / Adhesive SF | `{mc.shaft_torsion_sf_sc_peak:.2f}` / `{_fmt_opt(mc.adhesive_shear_sf_sc_peak)}` | Survives worst-case fault torque |")
     lines.append(f"| 1st Bending Critical Speed `N_cr1` | `{mc.ncr1_rpm:.0f} RPM` (`{mc.ncr1_to_overspeed_ratio:.2f}x` overspeed) | Target `>= 1.30x` |")
-    lines.append(f"| Bearing `L10h` / Dynamic Airgap Closure | `{mc.bearing_l10h_hours:.0f} h` / `{mc.dynamic_airgap_closure_pct:.1f}%` | Mechanical gap `{geom.airgap_mechanical_m*1e3:.3f} mm` |")
+    lines.append(f"| Bearing `L10h` / Dynamic Airgap Closure | `{mc.bearing_l10h_hours:.0f} h` / `{mc.dynamic_airgap_closure_pct:.1f}%` | Mechanical gap `{geom.airgap_mechanical_m*1e3:.3f} mm`, net clearance `{geom.net_mechanical_airgap_m*1e3:.3f} mm` (floor `{env.mechanical_airgap_min_m*1e3:.3f} mm`) |")
     lines.append(f"| Dominant NVH Radial Mode & Modal Margin | Mode `r={mc.dominant_nvh_radial_mode_r}` @ `{mc.dominant_nvh_freq_hz:.0f} Hz` | Modal separation `{mc.nvh_min_modal_margin_pct:.1f}%` |")
     crossings_str = (
         ", ".join(f"`{k}*fe` @ `{rpm:.0f} RPM`" for k, rpm in sorted(mc.torsional_crossings_rpm.items()))
@@ -1122,6 +1386,8 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
 
     # Section 12: Baseline v3 & Gate 7 Sign-off
     lines.append("## 12. Baseline v3 Freeze Block & Gate 7 Sign-Off")
+    lines.append("")
+    lines.append(f"- **Gate 7 Status Summary:** {_format_gate7_status_counts(gate7)}")
     lines.append("")
     lines.append("| Gate 7 Item | Criterion | Measured | Status |")
     lines.append("| :--- | :--- | :--- | :---: |")
@@ -1236,7 +1502,11 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
     geom = pkg.geometry
     gate7 = pkg.gate7_checklist or evaluate_gate_7_readiness(pkg)
     recs = pkg.recommendations or generate_engineering_recommendations(_build_rec_context(pkg))
-    overall_gate = "READY_FOR_FREEZE" if all(g.status == "PASS" for g in gate7) else "HOLD_OPEN_ISSUES"
+    overall_gate = (
+        "READY_FOR_FREEZE"
+        if all(g.status in ("PASS", "WAIVER_ACCEPTED") for g in gate7)
+        else "HOLD_OPEN_ISSUES"
+    )
 
     story.append(Paragraph(f"Consolidated Electric Machine Design Report: {req.project_metadata.project_name}", h1))
     story.append(
@@ -1288,8 +1558,10 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
 
     # Fault & Demag Table
     story.append(Paragraph("3. Fault Envelope & Demagnetization Safety Margins", h2))
-    fault_rows = [["Case ID", "Source", "T_rot (C)", "I_pk (A)", "T_sc,pk (Nm)", "H_k Margin", "SC Mech SF", "Status"]]
+    fault_rows = [["Case ID", "Source", "T_rot (C)", "I_pk (A)", "T_sc,pk (Nm)", "H_k Margin", "Irrev. Drop", "SC Mech SF", "Status"]]
     for fc in pkg.fault_cases:
+        drop_cell = f"{fc.irreversible_flux_drop_pct:.3f}%" if fc.irreversible_flux_drop_pct is not None else "N/A"
+        st_cell = "FAIL" if not fc.passed else ("PASS (recoil)" if fc.hk_margin_pct <= 0.0 else "PASS")
         fault_rows.append([
             fc.case_id,
             fc.current_source,
@@ -1297,10 +1569,11 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
             f"{fc.peak_phase_current_a_pk:.1f}",
             f"{fc.peak_fault_torque_nm:.1f}",
             f"{fc.hk_margin_pct:+.2f}%",
+            drop_cell,
             f"{fc.sc_mech_sf:.2f}" if fc.sc_mech_sf is not None else "PENDING",
-            "PASS" if fc.passed else "FAIL",
+            st_cell,
         ])
-    story.append(_styled_table(fault_rows, [0.14, 0.19, 0.09, 0.11, 0.13, 0.12, 0.12, 0.10]))
+    story.append(_styled_table(fault_rows, [0.13, 0.17, 0.08, 0.10, 0.12, 0.10, 0.10, 0.10, 0.10]))
 
     # BOM & Weight Range Table
     if pkg.bom_and_mass is not None:
@@ -1338,6 +1611,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
 
     # Gate 7 Checklist
     story.append(Paragraph("7. Gate 7 Readiness Checklist", h2))
+    story.append(Paragraph(f"Gate 7 Status Summary: {_format_gate7_status_counts(gate7)}.", body))
     g_rows = [["Gate Item", "Criterion", "Measured", "Status"]]
     for g in gate7:
         g_rows.append([g.gate_item, g.criterion, g.measured, g.status])
@@ -1348,7 +1622,7 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
     slv_p = f"{mc.sleeve_min_contact_pressure_mpa:.1f} MPa" if mc.sleeve_min_contact_pressure_mpa is not None else "N/A"
     hub_p = f"{mc.p_hub_magnet_min_mpa:.1f} MPa" if mc.p_hub_magnet_min_mpa is not None else "N/A"
     slv_hsf = f"{mc.sleeve_min_hoop_sf:.2f}" if mc.sleeve_min_hoop_sf is not None else "N/A"
-    slv_dsf = f"{mc.sleeve_min_radial_delam_sf:.2f}" if mc.sleeve_min_radial_delam_sf is not None else "N/A"
+    slv_dsf = _fmt_radial_sf(mc)
     ipm_sf = f"{mc.ipm_bridge_goodman_sf:.2f}" if mc.ipm_bridge_goodman_sf is not None else "N/A"
     adh_sf = f"{mc.adhesive_shear_sf_sc_peak:.2f}" if mc.adhesive_shear_sf_sc_peak is not None else "N/A"
     tor_status_pdf = _torsional_transient_status(mc, req.regulatory_envelope, req.rotor_core_and_shaft.sc_mech_safety_factor_min)
@@ -1390,6 +1664,8 @@ def export_design_deliverables_package(
     generate_pdf: bool = True,
     custom_non_active_items: list[BomLineItem] | None = None,
     mass_tolerances: MassToleranceAssumptions | None = None,
+    l_ew_per_turn_m: float | None = None,
+    a_cu_slot_m2: float | None = None,
 ) -> DeliverableExportResult:
     """Orchestrate STEP/DXF CAD export, verification, BOM rollup, recs, and Markdown/PDF/JSON reports."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1437,6 +1713,8 @@ def export_design_deliverables_package(
                     cad_volumes_m3=manifest.cad_volumes_m3,
                     step_roundtrip_passed=step_ok,
                     dxf_check_passed=dxf_ok,
+                    assembly_interference_passed=manifest.assembly_interference_passed,
+                    interference_pairs=list(manifest.interference_pairs),
                 )
             }
         )
@@ -1459,6 +1737,8 @@ def export_design_deliverables_package(
             cad_volumes_m3=cad_volumes,
             custom_non_active_items=custom_non_active_items,
             tolerances=mass_tolerances,
+            l_ew_per_turn_m=l_ew_per_turn_m,
+            a_cu_slot_m2=a_cu_slot_m2,
         )
         pkg = pkg.model_copy(update={"bom_and_mass": bom})
 
@@ -1472,7 +1752,9 @@ def export_design_deliverables_package(
     gate7 = evaluate_gate_7_readiness(pkg)
     pkg = pkg.model_copy(update={"gate7_checklist": gate7})
     gate7_status: Literal["READY_FOR_FREEZE", "HOLD_OPEN_ISSUES"] = (
-        "READY_FOR_FREEZE" if all(g.status == "PASS" for g in gate7) else "HOLD_OPEN_ISSUES"
+        "READY_FOR_FREEZE"
+        if all(g.status in ("PASS", "WAIVER_ACCEPTED") for g in gate7)
+        else "HOLD_OPEN_ISSUES"
     )
 
     report_md_path = output_dir / "design_report_v1.md"

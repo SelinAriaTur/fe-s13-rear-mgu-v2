@@ -1,6 +1,6 @@
 {
   "project_name": "FE_S13_Rear_MGU_v2",
-  "runtime_s": 0.36,
+  "runtime_s": 2.0,
   "eddy_3d_reaction_shielding": {
     "magnet_block_width_mm": 19.73,
     "magnet_radial_height_mm": 13.0,
@@ -14,7 +14,9 @@
         "w_m_over_delta": 1.622,
         "k_3d_getdp_fea": 0.012234,
         "k_3d_analytical_series": 0.012297,
+        "k_3d_helmholtz_em_analysis": 0.012298,
         "fea_vs_analytical_err_pct": 0.51,
+        "helmholtz_vs_getdp_err_pct": 0.53,
         "k_resistance_limited_stage6": 0.010168,
         "ratio_fea_to_stage6": 1.203
       },
@@ -25,7 +27,9 @@
         "w_m_over_delta": 5.989,
         "k_3d_getdp_fea": 0.341887,
         "k_3d_analytical_series": 0.343638,
+        "k_3d_helmholtz_em_analysis": 0.343682,
         "fea_vs_analytical_err_pct": 0.51,
+        "helmholtz_vs_getdp_err_pct": 0.52,
         "k_resistance_limited_stage6": 0.010168,
         "ratio_fea_to_stage6": 33.624
       },
@@ -36,14 +40,19 @@
         "w_m_over_delta": 8.47,
         "k_3d_getdp_fea": 0.949356,
         "k_3d_analytical_series": 0.954109,
+        "k_3d_helmholtz_em_analysis": 0.954245,
         "fea_vs_analytical_err_pct": 0.5,
+        "helmholtz_vs_getdp_err_pct": 0.51,
         "k_resistance_limited_stage6": 0.010168,
         "ratio_fea_to_stage6": 93.368
       }
     ],
-    "stage6_p_mag_pwm_w": 8.207,
+    "legacy_resistance_limited_stage6_w": 8.207,
+    "stage6_p_mag_pwm_w": 461.636,
     "verified_3d_p_mag_pwm_w": 461.636,
-    "finding": "Because L_seg=2.0 mm is smaller than skin depth at both f_e,max and f_sw, axial end-walls dominate diffusion and suppress reaction shielding; verified 3D GetDP P_mag,PWM = 461.64 W vs Stage 6.3b 8.21 W."
+    "verified_3d_helmholtz_p_mag_pwm_w": 464.031,
+    "helmholtz_vs_getdp_total_err_pct": 0.52,
+    "finding": "Because L_seg=2.0 mm is smaller than skin depth at both f_e,max and f_sw, axial end-walls dominate diffusion and suppress reaction shielding; verified 3D GetDP P_mag,PWM = 461.64 W matches axial_magnet_eddy_3d_helmholtz_factor() (464.03 W, 0.52% diff); legacy resistance-limited factor (8.21 W) is invalid."
   },
   "end_winding_3d_neumann": {
     "single_crown_length_mm": 98.4,
@@ -61,30 +70,51 @@
     "mesh_tets": 1447,
     "stage6_p_cu_rated_w": 4242.1,
     "stage6_p_fe_rated_w": 415.5,
+    "lptn_boundary_conditions": {
+      "h_coolant_in_slot_w_m2k": 573.12,
+      "h_coolant_ew_de_w_m2k": 950.0,
+      "h_contact_stator_housing_w_m2k": 3954.34,
+      "h_coolant_housing_w_m2k": 800.0,
+      "h_out_series_w_m2k": 665.39,
+      "h_vol_slot_w_m3k": 51497.6,
+      "k_slot_transverse_w_mk": 1.3114,
+      "k_slot_axial_w_mk": 194.88,
+      "k_stator_iron_radial_w_mk": 33.0,
+      "k_stator_iron_axial_w_mk": 1.5,
+      "t_coolant_inlet_c": 60.0,
+      "t_coolant_outlet_c": 67.15,
+      "t_oil_bulk_mean_c": 63.58
+    },
     "regions_c": {
       "slot_cu_bottom": {
-        "mean_c": 129.2,
-        "max_c": 146.33
+        "mean_c": 90.28,
+        "max_c": 95.84
       },
       "slot_cu_top": {
-        "mean_c": 119.47,
-        "max_c": 139.97
+        "mean_c": 87.72,
+        "max_c": 94.2
       },
       "end_winding": {
-        "mean_c": 75.06,
-        "max_c": 98.04
+        "mean_c": 75.36,
+        "max_c": 81.68
       },
       "stator_tooth": {
-        "mean_c": 124.46,
-        "max_c": 144.21
+        "mean_c": 89.08,
+        "max_c": 95.89
       },
       "stator_yoke": {
-        "mean_c": 106.69,
-        "max_c": 117.94
+        "mean_c": 83.65,
+        "max_c": 88.52
       }
     },
-    "axial_gradient_ew_minus_bot_k": -31.16,
-    "t_winding_max_c": 146.33,
+    "axial_gradient_ew_minus_bot_k": -8.6,
+    "lptn_reference_winding_c": 94.7,
+    "lptn_reference_magnet_c": 145.28,
+    "t_winding_3d_mean_c": 84.45,
+    "t_winding_max_c": 95.84,
+    "winding_3d_minus_lptn_mean_k": -10.25,
+    "winding_3d_minus_lptn_max_k": 1.14,
+    "reconciliation_note": "3D thermal FEA shares the exact LPTN anisotropic conductivities and convective HTC boundary conditions (h_slot=573.1, h_ew=950.0, h_series=665.4 W/(m^2*K), T_bulk=63.6 C), yielding T_w,mean=84.5 C / T_w,max=95.8 C vs LPTN 94.7 C (superseding the legacy 146 C run that used hardcoded cooling constants). Because both models share the same cooling BCs, this checks 3D spatial conduction/gradients \u2014 NOT independent CFD validation of the HTCs.",
     "hydraulic_manifold_sweep": [
       {
         "flow_fraction": 0.5,
@@ -240,25 +270,67 @@
     "external_cfd_note": "Full 3D two-phase spray CHT CFD (OpenFOAM) is not installed locally; remains an external CFD validation item."
   },
   "stator_housing_3d_modal": {
-    "solver": "Gmsh 3D Tet Mesh + SciPy Direct 3D Elasticity FEM (shift-invert eigsh)",
-    "mesh_nodes": 456,
-    "mesh_tets": 1276,
-    "homogenized_e_gpa": 150.35,
-    "homogenized_rho_kg_m3": 5962.4,
+    "solver": "Gmsh 3D P2 TET10 Mesh + SciPy Direct 3D Elasticity FEM (shift-invert eigsh, 2-level)",
+    "geometry_m": {
+      "r_yoke_in_m": 0.084571,
+      "r_stator_out_m": 0.093,
+      "r_housing_out_m": 0.103,
+      "stack_length_m": 0.15
+    },
+    "mesh_nodes": 4279,
+    "mesh_tets": 2041,
+    "homogenized_e_gpa": 122.92,
+    "homogenized_rho_kg_m3": 10298.1,
+    "analytical_thin_ring_r2_hz": 892.4,
     "lowest_3d_elastic_modes_hz": [
-      4461.2,
-      4534.7,
-      5119.1,
-      5161.2,
-      8479.3,
-      8516.1,
-      9574.0,
-      9607.3,
-      10748.8,
-      10833.9,
-      10867.5,
-      11443.5
+      907.4,
+      907.5,
+      1279.9,
+      1280.1,
+      2506.7,
+      2507.0,
+      3123.6,
+      3124.5,
+      4656.6,
+      4656.8,
+      4907.8,
+      4907.9
     ],
+    "mesh_convergence": {
+      "element_type": "P2_TET10",
+      "coarse_lc_m": 0.028,
+      "coarse_nodes": 2004,
+      "coarse_tets": 942,
+      "coarse_modes_hz": [
+        909.6,
+        909.6,
+        1287.5,
+        1288.0,
+        2519.9,
+        2521.2
+      ],
+      "fine_lc_m": 0.018,
+      "fine_nodes": 4279,
+      "fine_tets": 2041,
+      "fine_modes_hz": [
+        907.4,
+        907.5,
+        1279.9,
+        1280.1,
+        2506.7,
+        2507.0
+      ],
+      "rel_shift_pct_by_mode": [
+        0.24,
+        0.23,
+        0.59,
+        0.62,
+        0.53,
+        0.57
+      ],
+      "max_rel_shift_pct": 0.62,
+      "converged_5pct": true
+    },
     "stage6_2d_thick_ring_modes_hz": {
       "0": 5680.4,
       "2": 997.4,
@@ -269,7 +341,8 @@
       "8": 17211.2,
       "9": 20612.5
     },
-    "note": "3D ring includes axial/torsional/conical modes in addition to pure radial ovalizing (r=2,3,4,0) modes."
+    "bc_comparison_vs_2d": "Stage 6 2D thick-ring model (r=2: 997 Hz, r=3: 2,729 Hz, r=4: 5,012 Hz, r=0: 5,680 Hz) is a free-free bare stator yoke in plane stress. The 3D P2 TET10 model adds the 10 mm shrink-fitted Al 7075-T6 housing ring (r_in=84.571 mm, r_so=93.0 mm, r_ho=103.0 mm, L=150 mm) and folded teeth+copper mass, yielding r=2 ovaling at 907.4 Hz (vs 892.4 Hz analytical compound thin-ring) plus axial-twist/conical doublets (e.g. 1279.9 Hz) absent in 2D. Quadratic TET10 elements eliminate linear-TET4 shear locking (2-level shift 0.62% <= 5.0%).",
+    "note": "3D yoke+housing ring includes axial/torsional/conical modes in addition to pure radial ovalizing (r=2,3,4,0) modes."
   },
   "rotordynamics_3d_gyroscopic": {
     "n_cr1_bw_rpm": 43613.0,

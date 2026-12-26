@@ -35,13 +35,18 @@ from matplotlib.collections import PolyCollection
 from scipy.integrate import solve_ivp
 from scipy.interpolate import RegularGridInterpolator
 
-from src.config_adapters import build_cfrp_sleeve_kwargs, build_lptn_parameters
+from src.config_adapters import (
+    build_cfrp_sleeve_kwargs,
+    build_lptn_parameters,
+    build_shaft_hub_shrink_fit_kwargs,
+)
 from src.config_loader import DesignRequirements, load_design_requirements
 from src.fea.em_analysis import (
     MU_0,
     analytical_eccentricity_ump_n,
     arkkio_torque_nm,
     axial_magnet_eddy_3d_audit,
+    axial_magnet_eddy_3d_audit_detailed,
     check_core_loss_freq_extrapolation,
     check_torque_consistency,
     compute_stepping_plan,
@@ -1076,32 +1081,28 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
         t_outer_hot_c=105.0,
         max_assembly_temp_c=120.0,
     )
-    shaft_hub_shrink = evaluate_shrink_fits(
-        r_inner_id_m=r_shaft_in,
-        r_interface_m=r_hub_in,
-        r_outer_od_m=r_mag_in,
-        fit_length_m=l_stk,
-        radial_interference_m=SHAFT_HUB_INTERFERENCE_M,
-        t_cold_c=reg.t_ambient_min_c,
-        t_hot_c=t_hot_pm,
-        inner_density_kg_m3=rcs.shaft_mass_density_kg_m3 or 7750.0,
-        inner_e_pa=rcs.shaft_youngs_modulus_pa or 196.0e9,
-        inner_poisson=0.27,
-        inner_cte_per_k=11.3e-6,
-        inner_yield_pa=rcs.shaft_yield_strength_pa or 1070.0e6,
-        outer_density_kg_m3=rcs.mass_density_kg_m3,
-        outer_e_pa=rcs.youngs_modulus_pa,
-        outer_poisson=0.34,
-        outer_cte_per_k=rcs.cte_per_k,
-        outer_yield_pa=rcs.yield_strength_pa * HUB_HOT_YIELD_DERATE_FACTOR,
+    from src.postproc.build_stage7_deliverables import (
+        HUB_WEB_RADIAL_INTERFERENCE_M,
+        build_frozen_cad_geometry,
+    )
+
+    cad_geom_sh = build_frozen_cad_geometry(cfg, cand_json)
+    shaft_hub_kw = build_shaft_hub_shrink_fit_kwargs(
+        cfg,
+        cad_geom_sh,
+        radial_interference_m=HUB_WEB_RADIAL_INTERFERENCE_M,
         t_sc_pk_nm=worst_t_sc_pk,
-        n_overspeed_rpm=n_ov_rpm,
-        t_inner_cold_c=reg.t_ambient_min_c,
-        t_outer_cold_c=reg.t_ambient_min_c,
-        t_inner_hot_c=t_hot_pm - 20.0,
-        t_outer_hot_c=t_hot_pm,
+        shaft_cte_per_k=11.3e-6,
+        shaft_poisson=0.27,
+        hub_poisson=0.34,
         max_assembly_temp_c=350.0,
     )
+    shaft_hub_kw["outer_yield_pa"] = rcs.yield_strength_pa * HUB_HOT_YIELD_DERATE_FACTOR
+    shaft_hub_kw["t_inner_cold_c"] = reg.t_ambient_min_c
+    shaft_hub_kw["t_outer_cold_c"] = reg.t_ambient_min_c
+    shaft_hub_kw["t_inner_hot_c"] = t_hot_pm - 20.0
+    shaft_hub_kw["t_outer_hot_c"] = t_hot_pm
+    shaft_hub_shrink = evaluate_shrink_fits(**shaft_hub_kw)
     inertias = compute_rotor_inertias_kg_m2(
         stack_length_m=l_stk,
         shaft_outer_radius_m=r_shaft_out,
@@ -1500,7 +1501,7 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
         sigma_magnet_s_m=sigma_mag, sigma_sleeve_s_m=sigma_slv,
     )
     w_circ_mag = (2.0 * math.pi * 0.5 * (r_mag_in + r_mag_out)) / 16.0
-    f3d_nmax, react_lim_nmax, warn_3d_nmax = axial_magnet_eddy_3d_audit(
+    f3d_nmax_det = axial_magnet_eddy_3d_audit_detailed(
         axial_segment_length_m=pm.axial_segment_length_m or 0.002,
         circumf_segment_width_m=w_circ_mag,
         magnet_thickness_m=g["magnet_thickness_m"],
@@ -1508,7 +1509,7 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
         frequency_hz=f_e_max_hz,
         mu_r=mu_r_pm,
     )
-    f3d_fsw, react_lim_fsw, warn_3d_fsw = axial_magnet_eddy_3d_audit(
+    f3d_fsw_det = axial_magnet_eddy_3d_audit_detailed(
         axial_segment_length_m=pm.axial_segment_length_m or 0.002,
         circumf_segment_width_m=w_circ_mag,
         magnet_thickness_m=g["magnet_thickness_m"],
@@ -1516,13 +1517,36 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
         frequency_hz=el.f_switching_pwm_hz,
         mu_r=mu_r_pm,
     )
+    f3d_2fsw_det = axial_magnet_eddy_3d_audit_detailed(
+        axial_segment_length_m=pm.axial_segment_length_m or 0.002,
+        circumf_segment_width_m=w_circ_mag,
+        magnet_thickness_m=g["magnet_thickness_m"],
+        resistivity_ohm_m=float(pm.electrical_resistivity_ohm_m or 9.0e-7),
+        frequency_hz=2.0 * el.f_switching_pwm_hz,
+        mu_r=mu_r_pm,
+    )
+    f3d_nmax, react_lim_nmax, warn_3d_nmax = (
+        f3d_nmax_det.helmholtz_3d_factor,
+        f3d_nmax_det.is_reaction_limited,
+        f3d_nmax_det.warning,
+    )
+    f3d_fsw, react_lim_fsw, warn_3d_fsw = (
+        f3d_fsw_det.helmholtz_3d_factor,
+        f3d_fsw_det.is_reaction_limited,
+        f3d_fsw_det.warning,
+    )
     p_mag_eddy_2d_w = av_f1.p_mag_eddy_2d_w + av_f2.p_mag_eddy_2d_w
-    p_mag_eddy_3d_w = p_mag_eddy_2d_w * f3d_fsw
+    p_mag_eddy_legacy_res_lim_w = p_mag_eddy_2d_w * f3d_fsw_det.resistance_limited_factor
+    p_mag_eddy_3d_w = (
+        av_f1.p_mag_eddy_2d_w * f3d_fsw_det.helmholtz_3d_factor
+        + av_f2.p_mag_eddy_2d_w * f3d_2fsw_det.helmholtz_3d_factor
+    )
     p_slv_eddy_2d_w = av_f1.p_sleeve_eddy_2d_w + av_f2.p_sleeve_eddy_2d_w
     max_av_inet = max(av_f1.max_abs_net_current_a, av_f2.max_abs_net_current_a)
     print(
-        f"  -> a-v eddy (f_sw+2*f_sw): P_mag_2D={p_mag_eddy_2d_w:.2f} W (3D-factored={p_mag_eddy_3d_w:.2f} W, "
-        f"factor={f3d_fsw:.4f}, reaction_limited={react_lim_fsw}) | P_slv_2D={p_slv_eddy_2d_w:.2f} W | max|I_net|={max_av_inet:.2e} A"
+        f"  -> a-v eddy (f_sw+2*f_sw): P_mag_2D={p_mag_eddy_2d_w:.2f} W (3D-Helmholtz={p_mag_eddy_3d_w:.2f} W, "
+        f"legacy_res_lim={p_mag_eddy_legacy_res_lim_w:.2f} W, reaction_limited={react_lim_fsw}) | "
+        f"P_slv_2D={p_slv_eddy_2d_w:.2f} W | max|I_net|={max_av_inet:.2e} A"
     )
 
     # 2D Air-Gap Radial Force NVH FFT, Eccentricity UMP & Skew Thrust
@@ -1877,8 +1901,15 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
     pr_60 = cp_oil * (rho_oil * CASTROL_DC15_NU_60C_M2_S) / CASTROL_DC15_K_W_MK
     h_slot = convective_htc_channel_w_m2k(re_60, pr_60, CASTROL_DC15_K_W_MK, dh_slot, l_stk)
 
+    cfg_lptn_eval = cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
     lptn_params = build_lptn_parameters(
-        cfg,
+        cfg_lptn_eval,
         airgap_diameter_m=g["airgap_diameter_m"],
         stack_length_m=l_stk,
         stator_outer_radius_m=r_stator_od,
@@ -2145,9 +2176,11 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
             "av_fsw_20khz": {k: v for k, v in asdict(av_f1).items() if k != "net_currents_by_tag_a"},
             "av_2fsw_40khz": {k: v for k, v in asdict(av_f2).items() if k != "net_currents_by_tag_a"},
             "max_abs_net_current_a": max_av_inet,
-            "axial_3d_audit_nmax": {"factor": f3d_nmax, "is_reaction_limited": react_lim_nmax, "warning": warn_3d_nmax},
-            "axial_3d_audit_fsw": {"factor": f3d_fsw, "is_reaction_limited": react_lim_fsw, "warning": warn_3d_fsw},
+            "axial_3d_audit_nmax": {"factor": f3d_nmax, "resistance_limited_factor": f3d_nmax_det.resistance_limited_factor, "is_reaction_limited": react_lim_nmax, "warning": warn_3d_nmax},
+            "axial_3d_audit_fsw": {"factor": f3d_fsw, "resistance_limited_factor": f3d_fsw_det.resistance_limited_factor, "is_reaction_limited": react_lim_fsw, "warning": warn_3d_fsw},
             "p_mag_eddy_2d_w": p_mag_eddy_2d_w,
+            "p_mag_eddy_legacy_resistance_limited_w": p_mag_eddy_legacy_res_lim_w,
+            "p_mag_eddy_3d_helmholtz_w": p_mag_eddy_3d_w,
             "p_mag_eddy_3d_factored_w": p_mag_eddy_3d_w,
             "p_sleeve_eddy_2d_w": p_slv_eddy_2d_w,
         },

@@ -155,14 +155,17 @@ def _resolve_mechanical_airgap_m(
     cfg: DesignRequirements,
     candidate_mechanical_airgap_m: float | None,
 ) -> tuple[float, bool]:
-    """Resolve mechanical air-gap clearance: explicit candidate >= regulatory floor, or config min."""
-    min_gap = cfg.regulatory_envelope.mechanical_airgap_min_m
+    """Resolve iron-to-rotor mechanical air-gap (m): net clearance (gap minus bore sleeve) >= regulatory floor."""
+    min_net_gap = cfg.regulatory_envelope.mechanical_airgap_min_m
+    bore_sleeve = cfg.winding_and_cooling.stator_bore_sleeve_thickness_m
     if candidate_mechanical_airgap_m is None:
-        return min_gap, False
-    if candidate_mechanical_airgap_m < min_gap - 1e-9:
+        return min_net_gap + bore_sleeve, False
+    net_clearance = candidate_mechanical_airgap_m - bore_sleeve
+    if net_clearance < min_net_gap - 1e-9:
         raise ValueError(
-            f"candidate_mechanical_airgap_m {candidate_mechanical_airgap_m:.6f} m < "
-            f"regulatory floor {min_gap:.6f} m."
+            f"candidate_mechanical_airgap_m {candidate_mechanical_airgap_m:.6f} m gives net clearance "
+            f"{net_clearance:.6f} m after subtracting stator_bore_sleeve_thickness_m {bore_sleeve:.6f} m "
+            f"< regulatory floor {min_net_gap:.6f} m."
         )
     return candidate_mechanical_airgap_m, True
 
@@ -625,7 +628,15 @@ def build_lptn_parameters(
                 f"and r_shaft_out={r_shaft_out_geom:.6f} m; pass rotor_hub_thickness_m explicitly or fix geometry."
             )
         if shaft_outer_diameter_m is None:
-            gap_label = "candidate_mechanical_airgap_m" if airgap_is_candidate else "mechanical_airgap_min_m"
+            gap_label = (
+                "candidate_mechanical_airgap_m"
+                if airgap_is_candidate
+                else (
+                    "mechanical_airgap_min_m + stator_bore_sleeve_thickness_m"
+                    if wind.stator_bore_sleeve_thickness_m > 0.0
+                    else "mechanical_airgap_min_m"
+                )
+            )
             assumptions.append(
                 AssumedProperty(
                     name="rotor_hub_thickness_m",
@@ -904,7 +915,15 @@ def build_windage_kwargs(
         r_shaft_m = 0.5 * shaft_outer_diameter_m
     else:
         r_shaft_m = 0.5 * shaft_od_min
-        gap_label = "candidate_mechanical_airgap_m" if gap_is_candidate else "mechanical_airgap_min_m"
+        gap_label = (
+            "candidate_mechanical_airgap_m"
+            if gap_is_candidate
+            else (
+                "mechanical_airgap_min_m + stator_bore_sleeve_thickness_m"
+                if wind.stator_bore_sleeve_thickness_m > 0.0
+                else "mechanical_airgap_min_m"
+            )
+        )
         windage_assumptions.append(
             AssumedProperty(
                 name="windage_r_shaft_m",
@@ -1261,4 +1280,79 @@ def run_electrical_spec_precheck(
         "ucg_mtpv": ucg,
         "asc_steady_current_ok": asc_steady_current_ok,
         "all_passed": all_passed,
+    }
+
+
+def build_shaft_hub_shrink_fit_kwargs(
+    cfg: DesignRequirements,
+    geom: object,
+    *,
+    radial_interference_m: float,
+    t_sc_pk_nm: float,
+    fit_length_m: float | None = None,
+    shaft_cte_per_k: float = 1.15e-5,
+    shaft_poisson: float = 0.28,
+    hub_poisson: float = 0.30,
+    mu_friction: float = 0.15,
+    max_assembly_temp_c: float | None = None,
+) -> dict[str, object]:
+    """Build kwargs for evaluate_shrink_fits() grounded strictly in actual CAD shaft-hub contact radius.
+
+    Prevents evaluating a shrink-fit at a floating rotor hub bore that does not touch the shaft.
+    """
+    from src.cad.geometry_model import RadialMotorCadGeometry
+
+    if not isinstance(geom, RadialMotorCadGeometry):
+        raise TypeError("geom must be a RadialMotorCadGeometry instance.")
+    if geom.flux_direction != "radial_inner_rotor":
+        raise ValueError(
+            "build_shaft_hub_shrink_fit_kwargs is only applicable to radial_inner_rotor topologies."
+        )
+    if radial_interference_m < 0.0:
+        raise ValueError("radial_interference_m must be >= 0.")
+
+    rot = cfg.rotor_core_and_shaft
+    env = cfg.regulatory_envelope
+    mag = cfg.permanent_magnet
+    r_inner_id_m = 0.5 * geom.shaft_inner_diameter_m
+    # Actual physical contact interface is ALWAYS shaft OD, never a floating hub bore.
+    r_interface_m = 0.5 * geom.shaft_outer_diameter_m
+    if geom.has_hub_web:
+        r_outer_od_m = 0.5 * geom.rotor_inner_diameter_m
+        resolved_fit_len = (
+            fit_length_m
+            if fit_length_m is not None
+            else float(geom.hub_web_axial_thickness_m or geom.active_stack_length_m)
+        )
+    else:
+        r_outer_od_m = 0.5 * geom.rotor_core_outer_diameter_m
+        resolved_fit_len = fit_length_m if fit_length_m is not None else geom.active_stack_length_m
+
+    shaft_rho = (
+        rot.shaft_mass_density_kg_m3
+        if rot.shaft_mass_density_kg_m3 is not None
+        else rot.mass_density_kg_m3
+    )
+    return {
+        "r_inner_id_m": r_inner_id_m,
+        "r_interface_m": r_interface_m,
+        "r_outer_od_m": r_outer_od_m,
+        "fit_length_m": resolved_fit_len,
+        "radial_interference_m": radial_interference_m,
+        "t_cold_c": env.t_ambient_min_c,
+        "t_hot_c": mag.t_magnet_max_c,
+        "inner_density_kg_m3": shaft_rho,
+        "inner_e_pa": rot.shaft_youngs_modulus_pa,
+        "inner_poisson": shaft_poisson,
+        "inner_cte_per_k": shaft_cte_per_k,
+        "inner_yield_pa": rot.shaft_yield_strength_pa,
+        "outer_density_kg_m3": rot.mass_density_kg_m3,
+        "outer_e_pa": rot.youngs_modulus_pa,
+        "outer_poisson": hub_poisson,
+        "outer_cte_per_k": rot.cte_per_k,
+        "outer_yield_pa": rot.yield_strength_pa,
+        "t_sc_pk_nm": t_sc_pk_nm,
+        "n_overspeed_rpm": env.max_operating_speed_rpm * env.overspeed_factor,
+        "mu_friction": mu_friction,
+        "max_assembly_temp_c": max_assembly_temp_c,
     }

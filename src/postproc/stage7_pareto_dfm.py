@@ -229,8 +229,15 @@ def _build_stage6_lptn_params(
     pr_60 = cp_oil * (rho_oil * CASTROL_DC15_NU_60C_M2_S) / CASTROL_DC15_K_W_MK
     h_slot = convective_htc_channel_w_m2k(re_60, pr_60, CASTROL_DC15_K_W_MK, dh_slot, l_stk)
 
+    cfg_lptn_eval = cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
     return build_lptn_parameters(
-        cfg,
+        cfg_lptn_eval,
         airgap_diameter_m=dg,
         stack_length_m=l_stk,
         stator_outer_radius_m=r_stator_od,

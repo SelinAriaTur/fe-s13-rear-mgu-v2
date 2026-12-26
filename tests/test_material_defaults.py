@@ -146,7 +146,7 @@ def test_assumed_defaults_recorded_in_lptn_bom_and_rendered_in_report() -> None:
         num_slots=36,
         stator_outer_diameter_m=0.186,
         stator_inner_diameter_m=0.108,
-        rotor_outer_diameter_m=0.106,
+        rotor_outer_diameter_m=0.1052,
         rotor_inner_diameter_m=0.048,
         active_stack_length_m=0.26,
         slot_opening_m=0.0024,
@@ -197,10 +197,11 @@ def test_lptn_seven_properties_tracked_flooded_matches_windage_and_hub_derived(t
         k_cu_net=0.58,
         rotor_sleeve_thickness_m=0.002,
     )
-    # 1. rotor_hub_thickness_m derived from geometry: r_gap - gap - sleeve_t - h_mag - r_shaft_out
+    # 1. rotor_hub_thickness_m derived from geometry: r_gap - (gap + bore_sleeve) - sleeve_t - h_mag - r_shaft_out
     expected_hub_t = (
         0.5 * 0.107
         - cfg.regulatory_envelope.mechanical_airgap_min_m
+        - (cfg.winding_and_cooling.stator_bore_sleeve_thickness_m or 0.0)
         - 0.002  # explicit rotor_sleeve_thickness_m
         - 0.009
         - 0.5 * cfg.rotor_core_and_shaft.shaft_outer_diameter_min_m
@@ -377,7 +378,13 @@ def test_lptn_hub_and_windage_shaft_od_explicit_vs_min_bound_assumption() -> Non
         rotor_sleeve_thickness_m=0.002,
         shaft_outer_diameter_m=0.042,
     )
-    r_mag_in_expected = 0.5 * 0.107 - cfg.regulatory_envelope.mechanical_airgap_min_m - 0.002 - 0.009
+    r_mag_in_expected = (
+        0.5 * 0.107
+        - cfg.regulatory_envelope.mechanical_airgap_min_m
+        - (cfg.winding_and_cooling.stator_bore_sleeve_thickness_m or 0.0)
+        - 0.002
+        - 0.009
+    )
     assert math.isclose(lptn_exp.rotor_hub_thickness_m, r_mag_in_expected - 0.021, rel_tol=1e-9)
     assert "rotor_hub_thickness_m" not in {a.name for a in lptn_exp.assumptions}
 

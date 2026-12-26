@@ -417,6 +417,26 @@ def test_walk_all_22_prompts_exactly_once_in_order(
     deliv = proj / "docs" / "deliverables"
     deliv.mkdir(parents=True, exist_ok=True)
     (deliv / "design_report_v1.md").write_text("# Report\n", encoding="utf-8")
+    summary_payload = {
+        "gate7_checklist": [
+            {
+                "gate_item": "Regulatory & Homologation Audit",
+                "criterion": "All pass",
+                "measured": "36 PASS",
+                "status": "PASS",
+            }
+        ],
+        "cad_manifest": {
+            "step_roundtrip_passed": True,
+            "dxf_check_passed": True,
+            "assembly_interference_passed": True,
+            "interference_pairs": [],
+        },
+    }
+    summary_bytes = json.dumps(summary_payload).encode("utf-8")
+    (deliv / "design_package_summary.json").write_bytes(summary_bytes)
+    import hashlib
+    summary_sha = hashlib.sha256(summary_bytes).hexdigest()
     baseline.write_text(
         baseline.read_text(encoding="utf-8").replace(
             "Baseline v2 (Stage 2 Locked)", "Baseline v3 (Design Freeze)"
@@ -426,7 +446,9 @@ def test_walk_all_22_prompts_exactly_once_in_order(
 
     # 7.4
     _step()
-    (proj / "docs" / "gate7_audit.md").write_text("# Final Audit\n", encoding="utf-8")
+    (proj / "docs" / "gate7_audit.md").write_text(
+        f"# Final Audit\n| **Summary SHA-256** | `{summary_sha}` |\n", encoding="utf-8"
+    )
 
     final_rep = st.collect_status(proj)
     assert final_rep["next_prompt_id"] is None
@@ -738,10 +760,55 @@ def test_deliverables_summary_cad_manifest_and_envelope_plot_checks(
 
     summary_payload["gate7_checklist"][0]["status"] = "PASS"
     summary_payload["em_summary"]["saturation_exceedance_confirmed"] = True
+    summary_payload["cad_manifest"] = {
+        "step_roundtrip_passed": True,
+        "dxf_check_passed": True,
+        "assembly_interference_passed": True,
+        "interference_pairs": [],
+    }
     summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
     rep_pass = st.collect_status(proj)
     assert rep_pass["gate_auto_passed"][7] is True
     assert not any("magnetic saturation:" in f for f in rep_pass["engineering_flags"])
+
+    # Stale gate7_audit.md SHA holds Gate 7
+    audit_path = proj / "docs" / "gate7_audit.md"
+    audit_path.write_text(
+        "# Gate 7 Audit\n| **Summary SHA-256** | `000000000000deadbeef` |\n", encoding="utf-8"
+    )
+    rep_stale = st.collect_status(proj)
+    assert rep_stale["held_gate"] == 7
+    assert any("stale design_package_summary.json" in b for b in rep_stale["blockers"])
+    audit_path.unlink()
+
+    # CAD assembly clash holds Gate 7
+    summary_payload["cad_manifest"]["assembly_interference_passed"] = False
+    summary_payload["cad_manifest"]["interference_pairs"] = [
+        {"part_a": "shaft", "part_b": "bearing", "overlap_volume_m3": 1e-6}
+    ]
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
+    rep_clash = st.collect_status(proj)
+    assert rep_clash["held_gate"] == 7
+    assert any("interference" in b for b in rep_clash["blockers"])
+
+    # Invalid WAIVER_ACCEPTED on statutory compliance row holds Gate 7
+    summary_payload["cad_manifest"]["assembly_interference_passed"] = True
+    summary_payload["cad_manifest"]["interference_pairs"] = []
+    summary_payload["compliance_matrix"] = [
+        {
+            "constraint_id": "REG-01",
+            "status": "WAIVER_ACCEPTED",
+            "source_category": "statutory",
+            "waiver": {"approver": "Lead", "date": "2026-12-25", "rationale": "Test"},
+        }
+    ]
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
+    rep_wv = st.collect_status(proj)
+    assert rep_wv["held_gate"] == 7
+    assert any("INVALID WAIVER_ACCEPTED" in b for b in rep_wv["blockers"])
+    summary_payload.pop("compliance_matrix")
+    summary_payload.pop("cad_manifest")
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
 
     cad_dir = deliv / "cad"
     cad_dir.mkdir(parents=True, exist_ok=True)

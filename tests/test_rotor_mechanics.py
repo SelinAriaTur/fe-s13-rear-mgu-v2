@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -553,3 +554,91 @@ def test_torsional_campbell_g25_balance_and_required_t_rated() -> None:
     hcf_rated = evaluate_shaft_and_rotordynamics(**base_kw, shaft_ultimate_strength_pa=1800e6, t_rated_nm=250.0)
     assert hcf_zero.fatigue_goodman_sf is not None and hcf_rated.fatigue_goodman_sf is not None
     assert hcf_rated.fatigue_goodman_sf < hcf_zero.fatigue_goodman_sf
+
+
+def test_cfrp_sleeve_near_zero_radial_stress_treated_as_compressive() -> None:
+    """S9: Free-boundary floating-point noise below 1 Pa must not yield a huge finite radial SF."""
+    res = evaluate_cfrp_sleeve_4corner(
+        r_hub_in_m=0.025,
+        r_hub_out_m=0.042,
+        r_mag_out_m=0.050,
+        r_sleeve_out_m=0.0525,
+        stack_length_m=0.140,
+        radial_interference_m=0.00025,
+        t_cold_c=-20.0,
+        t_hot_c=180.0,
+        n_overspeed_rpm=18000.0,
+        t_sc_pk_nm=500.0,
+        hub_density_kg_m3=4430.0,
+        hub_youngs_modulus_pa=1.14e11,
+        hub_poisson=0.34,
+        hub_cte_per_k=8.6e-6,
+        mag_density_kg_m3=8300.0,
+        mag_youngs_modulus_pa=1.40e11,
+        mag_poisson=0.24,
+        mag_cte_per_k=1.2e-5,
+        mag_compressive_strength_pa=800.0e6,
+        sleeve_density_kg_m3=1580.0,
+        sleeve_e_hoop_pa=160.0e9,
+        sleeve_e_radial_pa=9.5e9,
+        sleeve_nu_theta_r=0.28,
+        sleeve_cte_hoop_per_k=-2.0e-7,
+        sleeve_cte_radial_per_k=3.2e-5,
+        sleeve_allowable_hoop_stress_pa=2.1e9,
+        sleeve_safety_factor_min=1.5,
+        sleeve_allowable_radial_tensile_stress_pa=45.0e6,
+        cure_temp_c=None,
+    )
+    assert res.sigma_radial_tensile_max_pa == 0.0
+    assert res.radial_safety_factor_achieved is not None
+    assert math.isinf(res.radial_safety_factor_achieved)
+    assert res.radial_sf_display == "N/A (compressive)"
+
+
+def test_dynamic_airgap_net_clearance_closure_and_shrink_fit_adapter() -> None:
+    """Group A/B: Net-gap dynamic closure divides by net clearance (not gross gap) and shrink-fit uses shaft OD."""
+    from src.cad.geometry_model import build_cad_geometry_from_config
+    from src.config_adapters import build_shaft_hub_shrink_fit_kwargs
+    from src.config_loader import load_design_requirements
+
+    gap = evaluate_dynamic_airgap_budget(
+        g_mech_nominal_m=0.00125,
+        stator_bore_sleeve_thickness_m=0.00040,
+        rotor_sleeve_thickness_m=0.003,
+        rotor_radial_growth_m=0.00020,
+        bearing_radial_clearance_m=0.00004,
+        shaft_bending_deflection_m=0.000034,
+        manufacturing_runout_m=0.00010,
+        stator_bore_thermal_growth_m=0.0,
+        min_running_clearance_m=0.00025,
+    )
+    assert gap.net_static_clearance_m == pytest.approx(0.00085, abs=1e-9)
+    assert gap.dynamic_closure_only_m == pytest.approx(0.000374, abs=1e-9)
+    assert gap.dynamic_closure_pct_of_net_gap == pytest.approx(44.0, rel=1e-3)
+
+    cfg = load_design_requirements(Path(__file__).resolve().parents[1] / "config" / "design_requirements.example.json")
+    geom_web = build_cad_geometry_from_config(
+        cfg=cfg,
+        pole_pairs=3,
+        num_slots=36,
+        stator_outer_diameter_m=0.186,
+        stator_inner_diameter_m=0.1088,
+        rotor_outer_diameter_m=0.106,
+        rotor_inner_diameter_m=0.0755,
+        active_stack_length_m=0.15,
+        slot_opening_m=0.0024,
+        tooth_tip_height_m=0.0012,
+        slot_body_height_m=0.0218,
+        tooth_width_m=0.0052,
+        magnet_thickness_m=0.009,
+        sleeve_thickness_m=0.002,
+        shaft_outer_diameter_m=0.048,
+        rotor_shaft_interface_type="hub_web",
+        hub_web_axial_thickness_m=0.015,
+    )
+    sf_kw = build_shaft_hub_shrink_fit_kwargs(
+        cfg, geom_web, radial_interference_m=2.0e-5, t_sc_pk_nm=500.0
+    )
+    # Interface MUST be actual shaft OD radius (24.0 mm), never floating hub bore (37.75 mm)
+    assert sf_kw["r_interface_m"] == pytest.approx(0.024, abs=1e-9)
+    assert sf_kw["fit_length_m"] == pytest.approx(0.015, abs=1e-9)

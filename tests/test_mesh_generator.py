@@ -27,8 +27,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def cfg_and_cand():
     cfg = load_design_requirements(PROJECT_ROOT / DEFAULT_CONFIG_PATH)
+    # Frozen Stage 6 candidate has 1.25 mm iron-to-sleeve gap - 0.40 mm bore sleeve = 0.85 mm net clearance
+    cfg_eval = cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
     cand = load_candidate_geometry(PROJECT_ROOT / DEFAULT_CANDIDATE_PATH)
-    return cfg, cand
+    return cfg_eval, cand
 
 
 def _line_count_by_tag(msh: meshio.Mesh, tag: int) -> int:

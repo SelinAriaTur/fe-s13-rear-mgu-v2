@@ -4,26 +4,29 @@
   "units": "mm",
   "true_magnet_axial_segments": 75,
   "exported_magnet_axial_segments": 8,
+  "assembly_interference_passed": true,
+  "interference_pairs": [],
   "analytical_volumes_m3": {
-    "stator_core_gross": 0.001505361,
-    "stator_core_steel_net": 0.001399986,
+    "stator_core_gross": 0.001366117,
+    "stator_core_steel_net": 0.001270489,
     "rotor_core": 0.000230436,
+    "rotor_hub_web": 6.6685e-05,
     "magnets": 0.000615674,
     "rotor_sleeve": 0.000164698,
-    "shaft": 0.000450269,
-    "slot_total": 0.000816904,
-    "active_copper": 0.00041313,
-    "end_winding_copper": 0.000221713,
-    "slot_insulation_and_potting": 0.000545095,
+    "shaft": 0.000352813,
+    "slot_total": 0.000956148,
+    "active_copper": 0.000483549,
+    "end_winding_copper": 0.000259505,
+    "slot_insulation_and_potting": 0.000638009,
     "housing_envelope": 0.001693318
   },
   "cad_volumes_m3": {
-    "stator_core": 0.001505497,
-    "rotor_core": 0.000230436,
-    "rotor_shaft": 0.000450269,
+    "stator_core": 0.001366253,
+    "rotor_core": 0.000297121,
+    "rotor_shaft": 0.000352813,
     "magnets": 0.00061536,
     "rotor_sleeve": 0.000164698,
-    "winding_envelope": 0.000581705,
+    "winding_envelope": 0.000680532,
     "housing_envelope": 0.001693318
   },
   "dxf_files": [
@@ -52,8 +55,8 @@
         "STATOR_LAM",
         "WINDING_SLOT"
       ],
-      "bytes": 150632,
-      "sha256": "738508ac66150092f575b0df402677f11e7920a32f5932ff47eaff0fd05a6f55"
+      "bytes": 150743,
+      "sha256": "6c7f390763049e9fdd6e08478005a2d54f060ad710d1c89317529fbbe7c61ad1"
     },
     {
       "filename": "rotor_lamination_2d.dxf",
@@ -61,7 +64,7 @@
       "format": "DXF_R2010",
       "units": "mm",
       "subsystem": "rotor_core",
-      "entity_count": 7,
+      "entity_count": 33,
       "solid_count": 0,
       "volume_m3": null,
       "bbox_min_mm": [
@@ -77,11 +80,12 @@
       "layers": [
         "ANNOTATIONS",
         "CENTERLINES",
+        "HUB_WEB",
         "ROTOR_CORE",
         "SHAFT"
       ],
-      "bytes": 17658,
-      "sha256": "6b8d69e4f129029ecba4297aa8b966da5b1f36f9251c7eabfe258fc1e89ecc59"
+      "bytes": 21994,
+      "sha256": "d6b586637b8ddbd9496647817eda83419549ca04b167b5d7ba1f5a42aad32f28"
     },
     {
       "filename": "magnet_segment_2d.dxf",
@@ -107,8 +111,8 @@
         "CENTERLINES",
         "MAGNETS"
       ],
-      "bytes": 19632,
-      "sha256": "401a8b3a9ae6c092c341028c4d1ac975c73847c0954f6b816ef069c8454cced3"
+      "bytes": 19766,
+      "sha256": "286321125e939faf57c3637f29fa2627f329d316d7de8bce4ab5f263c78aefb6"
     },
     {
       "filename": "motor_cross_section_2d.dxf",
@@ -116,7 +120,7 @@
       "format": "DXF_R2010",
       "units": "mm",
       "subsystem": "assembly_2d",
-      "entity_count": 845,
+      "entity_count": 871,
       "solid_count": 0,
       "volume_m3": null,
       "bbox_min_mm": [
@@ -135,6 +139,7 @@
         "BORE_SLEEVE",
         "CENTERLINES",
         "HOUSING_ENV",
+        "HUB_WEB",
         "MAGNETS",
         "ROTOR_CORE",
         "ROTOR_SLEEVE",
@@ -142,8 +147,8 @@
         "STATOR_LAM",
         "WINDING_SLOT"
       ],
-      "bytes": 162275,
-      "sha256": "821d3a5476635e8219595e3644f7699e0756097096fb8a5aa1a31e470d0e99b9"
+      "bytes": 166614,
+      "sha256": "bf9cf1770ac7f41cec1b9bd707eadec1194cf4203dd3a0647b5b97f293066454"
     }
   ],
   "step_files": [
@@ -155,7 +160,7 @@
       "subsystem": "stator_core",
       "entity_count": 1,
       "solid_count": 1,
-      "volume_m3": 0.0015054970326827857,
+      "volume_m3": 0.0013662528034994886,
       "bbox_min_mm": [
         -93.0,
         -93.0,
@@ -169,8 +174,8 @@
       "layers": [
         "stator_core"
       ],
-      "bytes": 1529430,
-      "sha256": "ea72c075b34069792adf09f021d002b552f9ecf22d7d06ae0843f71236ae91ee"
+      "bytes": 1529366,
+      "sha256": "570cf548884e8803059d01b3295799c005163ea8e32ff2700c4a027ef8e80954"
     },
     {
       "filename": "rotor_core.step",
@@ -180,7 +185,7 @@
       "subsystem": "rotor_core",
       "entity_count": 1,
       "solid_count": 1,
-      "volume_m3": 0.00023043582114081132,
+      "volume_m3": 0.00029712103395177576,
       "bbox_min_mm": [
         -43.75,
         -43.75,
@@ -194,8 +199,8 @@
       "layers": [
         "rotor_core"
       ],
-      "bytes": 9569,
-      "sha256": "7f308e12c603398c0f6713c80792d77a45ec7a4e431f8e2d9ef31d4e5f3ff0a7"
+      "bytes": 17892,
+      "sha256": "cdb7e327151c330a1458e3d5161af2afba6392faea1af98b42e63e19e360d2e5"
     },
     {
       "filename": "rotor_shaft.step",
@@ -205,7 +210,7 @@
       "subsystem": "rotor_shaft",
       "entity_count": 1,
       "solid_count": 1,
-      "volume_m3": 0.0004502687670757572,
+      "volume_m3": 0.00035281252281717365,
       "bbox_min_mm": [
         -24.0,
         -24.0,
@@ -219,8 +224,8 @@
       "layers": [
         "rotor_shaft"
       ],
-      "bytes": 9657,
-      "sha256": "f23f4906d85d7ef679462a6cb00e131ca01aa3bb761b457da98ebda1c669e74b"
+      "bytes": 145680,
+      "sha256": "42bd35d46da84c5f090e32ecc6b4ff425568bc665096dc23d6d8c9a733a2ff01"
     },
     {
       "filename": "rotor_magnets.step",
@@ -245,7 +250,7 @@
         "rotor_magnets"
       ],
       "bytes": 2533976,
-      "sha256": "80a1cf58e7c2ad0418c7418200ea3313939e95d2cb8f6b8814987b07d559ed81"
+      "sha256": "a08b802227fa9a287cabd07467d70eec748f26e8653c3e98ca993b834cd3cb56"
     },
     {
       "filename": "rotor_sleeve.step",
@@ -270,7 +275,7 @@
         "rotor_sleeve"
       ],
       "bytes": 9667,
-      "sha256": "a6d6165b8866a983b70da79c29d8e0cfb3a133c04d02a6c338fb07986be2f5e8"
+      "sha256": "74ece4cc766b79caf5a3d2739e3528c2eaf4694e6208a7fbdca744f9a76aabef"
     },
     {
       "filename": "winding_envelope.step",
@@ -280,22 +285,22 @@
       "subsystem": "winding_envelope",
       "entity_count": 2,
       "solid_count": 2,
-      "volume_m3": 0.0005817050769485792,
+      "volume_m3": 0.0006805319023440857,
       "bbox_min_mm": [
-        -81.871,
-        -81.871,
+        -84.571,
+        -84.571,
         -110.0
       ],
       "bbox_max_mm": [
-        81.871,
-        81.871,
+        84.571,
+        84.571,
         110.0
       ],
       "layers": [
         "winding_envelope"
       ],
       "bytes": 21306,
-      "sha256": "79e53539c7f68e67abbfebfada158df8413a9c50186e4b186836f30543f3eaec"
+      "sha256": "a0c6dc381eda57dd51efefb5abe3650f05fbb2d3a645445faba271b166d8e257"
     },
     {
       "filename": "housing_envelope.step",
@@ -320,7 +325,7 @@
         "housing_envelope"
       ],
       "bytes": 9668,
-      "sha256": "d44ae02f5490af4216dc1e791f4b822267226b05ae262bdde1768699a44dcb7b"
+      "sha256": "4662c9668bf4ea1d5270f94062cada43c1a81a32142c928c7949ce4dc8ea5e36"
     },
     {
       "filename": "motor_assembly.step",
@@ -330,7 +335,7 @@
       "subsystem": "motor_assembly",
       "entity_count": 135,
       "solid_count": 135,
-      "volume_m3": 0.005241283193284536,
+      "volume_m3": 0.005170094758049126,
       "bbox_min_mm": [
         -103.0,
         -103.0,
@@ -344,8 +349,8 @@
       "layers": [
         "motor_assembly"
       ],
-      "bytes": 4153131,
-      "sha256": "4f8fc70274fb7c2e0aee33c7c7139c0186d5a26c9a15659794a5ff4b704eb484"
+      "bytes": 4304123,
+      "sha256": "e554be7e0b19ec86aa1b69e3c48ae966c0d441405e9b98c54240bc95bad16be5"
     }
   ]
 }

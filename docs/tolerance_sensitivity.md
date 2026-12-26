@@ -1,5 +1,7 @@
 # Prompt 7.1 — Pareto Sensitivity, Flux-Map Efficiency & DFM Tolerance Audit
 
+> **Superseded Notice (Sections 1 & 2):** The NSGA-II Pareto sweep (Section 1) and Efficiency Map summary (Section 2: `97.70%` mission `η_motor`, `95–100 °C` magnet temps) in this snapshot were generated with the **pre-remediation `8.21 W` resistance-limited magnet eddy loss** and are **superseded**. Authoritative post-remediation results using `P_mag,3D = 461.64 W` (`97.39%` mission `η_motor`, `96.80%` `η_system`, `145.8 °C` steady magnet temp) live in `docs/stage_outputs/7.1_pareto_efficiency_dfm.json`, `docs/efficiency_map.png`, `docs/deliverables/design_package_summary.json`, and `docs/deliverables/design_report_v1.md`. Section 3's electromagnetic DFM sensitivities (`Br -3%`, `±2°`, eggshell UMP FEA, `a = 2` unbalance) remain valid.
+
 **Project:** `FE_S13_Rear_MGU_v2` | **Design Decision:** **`RETAIN_STAGE6_BASELINE`**
 
 ## 1. Stage-6-Calibrated NSGA-II Pareto Sweep & Knee FEA Confirmation

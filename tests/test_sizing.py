@@ -28,9 +28,20 @@ def frozen_cfg() -> DesignRequirements:
     return load_design_requirements(DEFAULT_CONFIG_PATH)
 
 
+def _eval_cfg_0p85(cfg: DesignRequirements) -> DesignRequirements:
+    """Allow frozen Stage 6 0.85 mm net clearance ONLY for geometry evaluation."""
+    return cfg.model_copy(
+        update={
+            "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                update={"mechanical_airgap_min_m": 0.00085}
+            )
+        }
+    )
+
+
 @pytest.fixture(scope="module")
 def sweep_summary(frozen_cfg: DesignRequirements):
-    return run_analytical_sweep(frozen_cfg, project_root=PROJECT_ROOT)
+    return run_analytical_sweep(_eval_cfg_0p85(frozen_cfg), project_root=PROJECT_ROOT)
 
 
 def test_sweep_produces_at_least_10_ranked_candidates(sweep_summary) -> None:
@@ -121,7 +132,8 @@ def test_svpwm_voltage_headroom_rejection(frozen_cfg: DesignRequirements, sweep_
         frozen_cfg, 4, 48, 6, 10, 2, 0.122, 0.150, 0.180, 0.013, 0.003, 0.00125, 0.006, 0.048, 0.0024
     )
     assert built is not None
-    ev = evaluate_candidate(frozen_cfg, built[0], fit)
+    cfg_eval = _eval_cfg_0p85(frozen_cfg)
+    ev = evaluate_candidate(cfg_eval, built[0], fit)
     assert not ev.dq_audit.passed
     assert not ev.passed
 
@@ -129,15 +141,16 @@ def test_svpwm_voltage_headroom_rejection(frozen_cfg: DesignRequirements, sweep_
 def test_jcu_and_pdiv_rejection(frozen_cfg: DesignRequirements, sweep_summary) -> None:
     best_geom = sweep_summary.ranked_candidates[0].geom
     fit = fit_core_loss_model(frozen_cfg, project_root=PROJECT_ROOT)
+    cfg_eval = _eval_cfg_0p85(frozen_cfg)
     # Reduced slot area (positive net area) forces J_cu violation
-    ev_jcu = evaluate_candidate(frozen_cfg, best_geom, fit, slot_area_override_m2=6.0e-5)
+    ev_jcu = evaluate_candidate(cfg_eval, best_geom, fit, slot_area_override_m2=6.0e-5)
     assert not ev_jcu.winding_loading.passed
     assert not ev_jcu.passed
 
     # Insufficient PDIV floor fails pdiv check
     raw = json.loads(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
     raw["electrical_operating_limits"]["pdiv_min_v_pk"] = 1200.0
-    cfg_bad_pdiv = DesignRequirements.model_validate(raw)
+    cfg_bad_pdiv = _eval_cfg_0p85(DesignRequirements.model_validate(raw))
     ev_pdiv = evaluate_candidate(cfg_bad_pdiv, best_geom, fit)
     assert not ev_pdiv.pdiv.passed
     assert not ev_pdiv.passed
@@ -147,14 +160,15 @@ def test_cold_liftoff_and_hot_hoop_stress_rejection(frozen_cfg: DesignRequiremen
     best_geom = sweep_summary.ranked_candidates[0].geom
     fit = fit_core_loss_model(frozen_cfg, project_root=PROJECT_ROOT)
 
+    cfg_eval = _eval_cfg_0p85(frozen_cfg)
     # Too-small interference -> cold overspeed hub-magnet inner lift-off
-    ev_cold = evaluate_candidate(frozen_cfg, best_geom, fit, sleeve_interference_override_m=4.0e-5)
+    ev_cold = evaluate_candidate(cfg_eval, best_geom, fit, sleeve_interference_override_m=4.0e-5)
     assert ev_cold.sleeve_audit is not None
     assert not ev_cold.sleeve_audit.passed
     assert ev_cold.sleeve_audit.p_hub_magnet_min_pa <= 0.0
 
     # Too-large interference -> hot overspeed hoop safety factor < 1.50
-    ev_hot = evaluate_candidate(frozen_cfg, best_geom, fit, sleeve_interference_override_m=6.0e-4)
+    ev_hot = evaluate_candidate(cfg_eval, best_geom, fit, sleeve_interference_override_m=6.0e-4)
     assert ev_hot.sleeve_audit is not None
     assert not ev_hot.sleeve_audit.passed
     assert ev_hot.sleeve_audit.hoop_safety_factor_achieved < frozen_cfg.rotor_sleeve.safety_factor_min

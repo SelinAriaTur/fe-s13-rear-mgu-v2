@@ -240,7 +240,7 @@ Because FIA Tech Regs Art. 7.4–7.5 measure the **51.25 kWh** race energy cap a
 
 ## 8. Rear Powertrain (MGU / MCU) Interface Dependencies & Pre-Gate 1 Open Items
 
-This specification directly governs rear MGU/MCU design bounds in [Rear_MGU_Packaging_and_Mechanics_Assumptions.md](file://docs/references/assumptions/Rear_MGU_Packaging_and_Mechanics_Assumptions.md) and [Mission_Duty_Cycle_and_Environment_Assumptions.md](file://docs/references/assumptions/Mission_Duty_Cycle_and_Environment_Assumptions.md):
+This specification directly governs rear MGU/MCU design bounds in [Rear_MGU_Packaging_and_Mechanics_Assumptions.md](Rear_MGU_Packaging_and_Mechanics_Assumptions.md) and [Mission_Duty_Cycle_and_Environment_Assumptions.md](Mission_Duty_Cycle_and_Environment_Assumptions.md):
 
 1. **SiC Inverter & MGU Corner-Speed Sizing:** Keep **620.0 V** nominal low-SOC full-power sag sizing (**580–650 V** band; `340.1 V` ph-peak at SVPWM $m_i = 0.95$) until exact Podium $V_{\min}(\text{SOC}, T, I)$ curves arrive. Verify `1,200 V` vs. `1,700 V` SiC MOSFET $V_{\text{DS}}$ voltage margin against **958–1,000 V** bus regen ceilings plus switching overshoot (decision parked for Gate 2).
 2. **UCG / Load-Dump Protection under 1 mF Cap:** With rear external DC-link capacitance capped at **$\le 1\text{ mF}$** (Art. 7.1) and RESS OCV reaching **~958 V** at full charge, an uncontrolled regen load-dump at `26,400 rpm` will rapidly exceed the `1,000 V` ceiling unless Active Short Circuit (ASC) or low-back-EMF ($E_{\text{LL,peak}} < 1{,}000\text{ V}$) safe-state strategy is locked at Gate 2.

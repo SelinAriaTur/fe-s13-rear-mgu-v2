@@ -1,7 +1,7 @@
 # Gate 5 Independent Physics & Sanity Audit (`FE_S13_Rear_MGU_v2` — Prompt 5.3)
 
 **Audit Role:** Independent Principal Electric Machine Consultant (fresh audit context from disk)  
-**Target Repository:** `fe-s13-rear-mgu-v2`  
+**Target Repository:** `fe-s13-rear-mgu-v2` (repository root)  
 **Audit Date:** 2026-12-23  
 **Frozen Config:** `config/design_requirements.json` (Schema `2.3`, Status `FROZEN_BASE`, Version `2.1.0`)  
 **Candidates Audited:** Stage 5.2 **Rank `#1`** (`OD=180 mm`, `M_eff=48.75 kg`), Stage 5.2b **Rank `#3` *(Promoted)*** (`OD=186 mm`, `M_eff=49.00 kg`), and Stage 5.2 **Rank `#6`** (`OD=180 mm`, `Dg=118 mm`, `L_stk=160 mm`, `M_eff=49.64 kg` — next distinct LPTN-passing topology).  

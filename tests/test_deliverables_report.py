@@ -37,7 +37,7 @@ def _synthetic_package(*, fault_fail: bool = False) -> DesignDeliverablePackage:
         pole_pairs=3,
         num_slots=36,
         stator_outer_diameter_m=0.166,
-        stator_inner_diameter_m=0.100,
+        stator_inner_diameter_m=0.1008,
         rotor_outer_diameter_m=0.098,
         rotor_inner_diameter_m=0.054,
         active_stack_length_m=0.11,
@@ -401,7 +401,7 @@ def test_dec028_gate7_closure_and_handoff_checklist() -> None:
 
     # Torque deficit & copper current density overflow -> EM FAIL
     assert _status_for(
-        base.model_copy(update={"em_summary": base.em_summary.model_copy(update={"peak_torque_nm": 250.0})}),
+        base.model_copy(update={"em_summary": base.em_summary.model_copy(update={"peak_torque_nm": 150.0})}),
         "2D FEA Accuracy",
     ) == "FAIL"
     assert _status_for(
@@ -943,15 +943,23 @@ def test_compliance_not_verified_status_and_gate7_counts(tmp_path: Path) -> None
     def _reg_item(pkg_mod: DesignDeliverablePackage):
         return next(it for it in evaluate_gate_7_readiness(pkg_mod) if "Regulatory" in it.gate_item)
 
-    # 1. Only NOT_VERIFIED non-PASS rows -> PENDING (never PASS), all 4 counts reported.
+    # 1. Only NOT_VERIFIED non-PASS rows -> PENDING (never PASS), all 5 counts reported.
     pkg_nv = base.model_copy(update={"compliance_matrix": [row_pass, row_nv]})
     counts_nv = summarize_compliance_statuses(pkg_nv.compliance_matrix)
-    assert counts_nv == {"PASS": 1, "FAIL": 0, "WAIVER_REQ": 0, "NOT_VERIFIED": 1, "total": 2}
+    assert counts_nv == {
+        "PASS": 1,
+        "FAIL": 0,
+        "WAIVER_REQ": 0,
+        "WAIVER_ACCEPTED": 0,
+        "NOT_VERIFIED": 1,
+        "total": 2,
+    }
     reg_nv = _reg_item(pkg_nv)
     assert reg_nv.status == "PENDING"
     assert "1 PASS" in reg_nv.measured
     assert "0 FAIL" in reg_nv.measured
     assert "0 WAIVER_REQ" in reg_nv.measured
+    assert "0 WAIVER_ACCEPTED" in reg_nv.measured
     assert "1 NOT_VERIFIED" in reg_nv.measured
 
     # Exported Gate 7 status must be HOLD_OPEN_ISSUES when any row is NOT_VERIFIED.
@@ -976,7 +984,7 @@ def test_compliance_not_verified_status_and_gate7_counts(tmp_path: Path) -> None
     # 4. Markdown and PDF reports show NOT_VERIFIED and full per-status counts.
     md_text = render_design_report_markdown(pkg_nv)
     assert "NOT_VERIFIED" in md_text
-    assert "1 PASS, 0 FAIL, 0 WAIVER_REQ, 1 NOT_VERIFIED (of 2)" in md_text
+    assert "1 PASS, 0 FAIL, 0 WAIVER_REQ, 0 WAIVER_ACCEPTED, 1 NOT_VERIFIED (of 2)" in md_text
 
     pdf_out = render_design_report_pdf(pkg_nv, tmp_path / "compliance_nv.pdf")
     if pdf_out is not None:
@@ -992,7 +1000,7 @@ def test_compliance_not_verified_status_and_gate7_counts(tmp_path: Path) -> None
                 chunks.append(data)
         joined = b"\n".join(chunks)
         assert b"NOT_VERIFIED" in joined
-        assert b"1 PASS, 0 FAIL, 0 WAIVER_REQ, 1 NOT_VERIFIED" in joined
+        assert b"1 PASS, 0 FAIL, 0 WAIVER_REQ, 0 WAIVER_ACCEPTED, 1 NOT_VERIFIED" in joined
 
 
 def test_core_magnetic_saturation_gate7_and_recommendation(tmp_path: Path) -> None:
@@ -1036,6 +1044,7 @@ def test_core_magnetic_saturation_gate7_and_recommendation(tmp_path: Path) -> No
         r["domain"] == "Electromagnetics / Magnetic Saturation"
         for r in summary_conf["recommendations"]
     )
+
 
 def test_bom02_reports_rotor_core_diameters_all_topologies() -> None:
     """BOM-02 reports rotor_core_outer/inner_diameter_m while BOM-04 sleeve keeps rotor_outer_diameter_m."""
@@ -1129,3 +1138,298 @@ def test_bom02_reports_rotor_core_diameters_all_topologies() -> None:
     )
     bom02_ipm = next(i for i in rollup_ipm.items if i.item_id == "BOM-02")
     assert "OD 118.00 / ID 40.00" in bom02_ipm.key_dimensions_mm
+
+
+def test_pdf_table_headers_render_white_text_on_navy_background(tmp_path: Path) -> None:
+    """Table header Paragraphs must emit white text (1 1 1 rg) and body cells black text (0 0 0 rg)."""
+    import base64
+    import zlib
+    from src.postproc.design_report import render_design_report_pdf
+
+    pytest.importorskip("reportlab", reason="reportlab optional extra ('report') required for PDF export")
+    pdf_path = tmp_path / "header_contrast.pdf"
+    res = render_design_report_pdf(_synthetic_package(), pdf_path)
+    assert res == pdf_path and pdf_path.is_file()
+
+    raw = pdf_path.read_bytes()
+    decoded_streams: list[str] = []
+    for match in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.DOTALL):
+        payload = match.group(1).strip()
+        try:
+            dec = zlib.decompress(base64.a85decode(payload, adobe=True))
+        except Exception:
+            try:
+                dec = zlib.decompress(payload)
+            except zlib.error:
+                dec = payload
+        decoded_streams.append(dec.decode("latin-1", errors="replace"))
+    joined = "\n".join(decoded_streams)
+
+    for hdr_label in ("Metric", "Target / Limit", "Gate Item"):
+        pat = re.compile(
+            r"([0-9.]+ [0-9.]+ [0-9.]+ rg)\s+BT\b[^\n]*?\(" + re.escape(hdr_label) + r"\)\s+Tj"
+        )
+        m = pat.search(joined)
+        assert m is not None, f"Header cell {hdr_label!r} not found in decoded PDF stream"
+        assert m.group(1) == "1 1 1 rg", (
+            f"Header cell {hdr_label!r} rendered with {m.group(1)!r} instead of white '1 1 1 rg'"
+        )
+
+    body_pat = re.compile(
+        r"([0-9.]+ [0-9.]+ [0-9.]+ rg)\s+BT\b[^\n]*?\(Peak / Cont\. Power\)\s+Tj"
+    )
+    m_body = body_pat.search(joined)
+    assert m_body is not None, "Body cell 'Peak / Cont. Power' not found in decoded PDF stream"
+    assert m_body.group(1) == "0 0 0 rg", (
+        f"Body cell rendered with {m_body.group(1)!r} instead of black '0 0 0 rg'"
+    )
+
+
+def test_s2_gate7_checks_net_mechanical_airgap_clearance() -> None:
+    """S2: 1.25 mm iron gap, 0.40 mm bore sleeve, 1.00 mm floor -> 0.85 mm net fails Gate 7."""
+    from src.postproc.design_report import render_design_report_markdown
+
+    base = _synthetic_package()
+    bad_geom = base.geometry.model_copy(
+        update={
+            "stator_inner_diameter_m": 0.1005,  # (0.1005 - 0.0980)/2 = 1.25 mm iron gap
+            "airgap_mechanical_m": 0.00125,
+            "stator_bore_sleeve_thickness_m": 0.0004,
+        }
+    )
+    pkg_bad = base.model_copy(update={"geometry": bad_geom})
+    reg_item = next(i for i in evaluate_gate_7_readiness(pkg_bad) if "Regulatory" in i.gate_item)
+    assert reg_item.status == "FAIL"
+    assert "g_net 0.85/1.00 mm" in reg_item.measured
+
+    md_ok = render_design_report_markdown(base)
+    assert "1.400 / 0.400 / 1.000" in md_ok
+    assert "net clearance `1.000 mm`" in md_ok
+
+
+def test_s5_waiver_accepted_validation_and_inverter_waivers(tmp_path: Path) -> None:
+    """S5: WAIVER_ACCEPTED requires approver/date/rationale, forbids statutory, and never counts as PASS."""
+    from pydantic import ValidationError
+    from src.postproc.design_report import WaiverRecord, render_design_report_markdown, summarize_compliance_statuses
+
+    valid_w = WaiverRecord(
+        approver="Chief Engineer",
+        date="2026-12-25",
+        rationale="Engineering assumption relaxed pending dyno thermal correlation.",
+    )
+    # Invalid WaiverRecord fields rejected
+    for bad_kw in (
+        {"approver": "   ", "date": "2026-12-25", "rationale": "ok"},
+        {"approver": "A", "date": "2026/12/25", "rationale": "ok"},
+        {"approver": "A", "date": "2026-12-25", "rationale": "   "},
+    ):
+        with pytest.raises(ValidationError):
+            WaiverRecord(**bad_kw)
+
+    # Statutory row cannot use WAIVER_ACCEPTED
+    with pytest.raises(ValidationError, match="engineering_assumption"):
+        ComplianceCheckItem(
+            constraint_id="REG-STAT",
+            parameter="Max OD",
+            required_limit="<= 210 mm",
+            achieved_value="212 mm",
+            status="WAIVER_ACCEPTED",
+            source_category="statutory",
+            waiver=valid_w,
+            citation="Spec §1",
+        )
+
+    # Engineering assumption without WaiverRecord rejected
+    with pytest.raises(ValidationError, match="WaiverRecord"):
+        ComplianceCheckItem(
+            constraint_id="ENG-01",
+            parameter="Assumed envelope",
+            required_limit="<= 18 kg",
+            achieved_value="18.2 kg",
+            status="WAIVER_ACCEPTED",
+            source_category="engineering_assumption",
+            waiver=None,
+            citation="Assumption A1",
+        )
+
+    base = _synthetic_package()
+    waived_row = ComplianceCheckItem(
+        constraint_id="ENG-01",
+        parameter="Assumed PF target",
+        required_limit=">= 0.90",
+        achieved_value="0.88",
+        status="WAIVER_ACCEPTED",
+        source_category="engineering_assumption",
+        waiver=valid_w,
+        citation="Assumption A1",
+    )
+    pkg_waived = base.model_copy(update={"compliance_matrix": [*base.compliance_matrix, waived_row]})
+    counts = summarize_compliance_statuses(pkg_waived.compliance_matrix)
+    assert counts["PASS"] == 2
+    assert counts["WAIVER_ACCEPTED"] == 1
+    reg_item = next(i for i in evaluate_gate_7_readiness(pkg_waived) if "Regulatory" in i.gate_item)
+    assert reg_item.status == "WAIVER_ACCEPTED"
+    assert len(reg_item.waivers) == 1
+
+    # Inverter PF and ASC waivers
+    def _inv_item(pkg_mod: DesignDeliverablePackage):
+        return next(i for i in evaluate_gate_7_readiness(pkg_mod) if "Inverter" in i.gate_item)
+
+    # Low PF alone -> FAIL; with PF waiver -> WAIVER_ACCEPTED (not PASS)
+    inv_low_pf = base.inverter_summary.model_copy(update={"power_factor_rated": 0.78})
+    assert _inv_item(base.model_copy(update={"inverter_summary": inv_low_pf})).status == "FAIL"
+    inv_low_pf_w = inv_low_pf.model_copy(update={"power_factor_waiver": valid_w})
+    it_pf = _inv_item(base.model_copy(update={"inverter_summary": inv_low_pf_w}))
+    assert it_pf.status == "WAIVER_ACCEPTED"
+    assert "PF waived" in it_pf.measured
+
+    # High ASC current alone -> FAIL; with ASC waiver -> WAIVER_ACCEPTED
+    inv_hi_asc = base.inverter_summary.model_copy(update={"asc_characteristic_current_a_pk": 900.0})
+    assert _inv_item(base.model_copy(update={"inverter_summary": inv_hi_asc})).status == "FAIL"
+    inv_hi_asc_w = inv_hi_asc.model_copy(update={"asc_current_waiver": valid_w})
+    it_asc = _inv_item(base.model_copy(update={"inverter_summary": inv_hi_asc_w}))
+    assert it_asc.status == "WAIVER_ACCEPTED"
+    assert "ASC waived" in it_asc.measured
+
+    # Both failing with only one waiver -> still FAIL
+    inv_both_one_w = inv_low_pf.model_copy(
+        update={"asc_characteristic_current_a_pk": 900.0, "power_factor_waiver": valid_w}
+    )
+    assert _inv_item(base.model_copy(update={"inverter_summary": inv_both_one_w})).status == "FAIL"
+
+    # Unwaivable PDIV failure still FAIL even with waivers attached
+    inv_bad_pdiv = inv_low_pf_w.model_copy(update={"pdiv_margin_pct": -5.0})
+    assert _inv_item(base.model_copy(update={"inverter_summary": inv_bad_pdiv})).status == "FAIL"
+
+    # Report renders WAIVER_ACCEPTED separately from PASS
+    md = render_design_report_markdown(pkg_waived.model_copy(update={"inverter_summary": inv_low_pf_w}))
+    assert "WAIVER_ACCEPTED" in md
+    assert "### Accepted Engineering-Assumption Waivers" in md
+    assert "Chief Engineer" in md
+
+
+def test_s9_compressive_radial_sf_report_and_json_roundtrip(tmp_path: Path) -> None:
+    """S9: +inf radial SF persists compressive flag through JSON and prints N/A (compressive)."""
+    from src.postproc.design_report import render_design_report_markdown, render_design_report_pdf
+
+    base = _synthetic_package()
+    mc_comp = MechanicalNvhSummary.model_validate(
+        {**base.mechanical_summary.model_dump(), "sleeve_min_radial_delam_sf": float("inf")}
+    )
+    pkg_comp = base.model_copy(update={"mechanical_summary": mc_comp})
+    assert pkg_comp.mechanical_summary.sleeve_radial_stress_compressive is True
+
+    mech_item = next(i for i in evaluate_gate_7_readiness(pkg_comp) if "Mechanical" in i.gate_item)
+    assert mech_item.status == "PASS"
+
+    md = render_design_report_markdown(pkg_comp)
+    assert "N/A (compressive)" in md
+    assert re.search(r"\binf\b", md.lower()) is None
+
+    # Round-trip through JSON (where Pydantic encodes +inf as null)
+    raw_json = pkg_comp.model_dump_json()
+    reloaded = DesignDeliverablePackage.model_validate_json(raw_json)
+    assert reloaded.mechanical_summary.sleeve_radial_stress_compressive is True
+    mech_item_rt = next(i for i in evaluate_gate_7_readiness(reloaded) if "Mechanical" in i.gate_item)
+    assert mech_item_rt.status == "PASS"
+    assert "N/A (compressive)" in render_design_report_markdown(reloaded)
+
+    pdf_out = render_design_report_pdf(reloaded, tmp_path / "compressive_sf.pdf")
+    if pdf_out is not None:
+        assert pdf_out.is_file()
+
+
+def test_group_c_copper_parity_negative_hk_confirmation_and_cad_clash_gates(tmp_path: Path) -> None:
+    """Group C: Cu BOM-vs-EM >3% fails, negative H_k holds PENDING until confirmed, clashes/parity fail CAD."""
+    from src.postproc.bom_and_mass import compute_expected_copper_mass_from_winding
+    from src.postproc.design_report import (
+        CadManifestSummary,
+        compute_input_artifact_hashes,
+        render_design_report_markdown,
+    )
+
+    pkg = _synthetic_package()
+    # 1. Explicit 3D l_ew_per_turn_m & a_cu_slot_m2 match compute_expected_copper_mass_from_winding()
+    a_cu_slot = 5.0e-5
+    l_ew_turn = 0.18
+    bom_cu = build_bom_and_mass_rollup(
+        cfg=pkg.requirements,
+        geom=pkg.geometry,
+        k_cu_net=0.58,
+        peak_torque_nm=480.0,
+        weighted_loss_kw=5.0,
+        l_ew_per_turn_m=l_ew_turn,
+        a_cu_slot_m2=a_cu_slot,
+    )
+    m_cu_bom = sum(it.mass_nom_kg for it in bom_cu.items if it.item_id in ("BOM-05", "BOM-06"))
+    m_cu_exp = compute_expected_copper_mass_from_winding(
+        num_slots=pkg.geometry.num_slots,
+        turns_per_coil=2,
+        coils_per_slot_layers=2,
+        a_cu_turn_m2=a_cu_slot / 4.0,
+        stack_length_m=pkg.geometry.active_stack_length_m,
+        l_ew_per_turn_m=l_ew_turn,
+    )
+    assert m_cu_bom == pytest.approx(m_cu_exp, rel=1e-4)
+
+    # >3% Cu mismatch fails Active Mass Budget
+    pkg_cu_bad = pkg.model_copy(
+        update={
+            "bom_and_mass": bom_cu,
+            "em_summary": pkg.em_summary.model_copy(update={"expected_copper_mass_kg": m_cu_exp * 1.15}),
+        }
+    )
+    mass_item = next(i for i in evaluate_gate_7_readiness(pkg_cu_bad) if "Active Mass" in i.gate_item)
+    assert mass_item.status == "FAIL"
+    assert "mismatch" in mass_item.measured
+
+    # 2. Negative H_k with <1% recoil drop holds PENDING until negative_hk_margin_confirmed=True
+    fc_neg = pkg.fault_cases[0].model_copy(update={"hk_margin_pct": -12.3, "irreversible_flux_drop_pct": 0.039, "passed": True})
+    pkg_neg = pkg.model_copy(update={"fault_cases": [fc_neg, *pkg.fault_cases[1:]]})
+    fault_pending = next(i for i in evaluate_gate_7_readiness(pkg_neg) if "Fault" in i.gate_item)
+    assert fault_pending.status == "PENDING"
+    assert "confirm negative H_k margin" in fault_pending.measured
+    md_neg = render_design_report_markdown(pkg_neg)
+    assert "Irrev. Drop" in md_neg
+    assert "PASS (recoil)" in md_neg
+    pkg_neg_ok = pkg_neg.model_copy(update={"negative_hk_margin_confirmed": True})
+    fault_ok = next(i for i in evaluate_gate_7_readiness(pkg_neg_ok) if "Fault" in i.gate_item)
+    assert fault_ok.status == "PASS"
+
+    # 3. Assembly clash or CAD-vs-FEA parity failure fails CAD Deliverables
+    pkg_clash = pkg.model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=False,
+                interference_pairs=[{"part_a": "shaft", "part_b": "bearing", "overlap_volume_cm3": 23.7}],
+            )
+        }
+    )
+    cad_item = next(i for i in evaluate_gate_7_readiness(pkg_clash) if "CAD Deliverables" in i.gate_item)
+    assert cad_item.status == "FAIL"
+    assert "Clashes=1" in cad_item.measured
+
+    pkg_parity = pkg.model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=True,
+            ),
+            "em_summary": pkg.em_summary.model_copy(update={"cad_vs_fea_parity_passed": False}),
+        }
+    )
+    cad_parity_item = next(i for i in evaluate_gate_7_readiness(pkg_parity) if "CAD Deliverables" in i.gate_item)
+    assert cad_parity_item.status == "FAIL"
+    assert "CAD-vs-FEA mismatch" in cad_parity_item.measured
+
+    # 4. Input artifact hash helper
+    f1 = tmp_path / "config.json"
+    f1.write_text("{}", encoding="utf-8")
+    hashes = compute_input_artifact_hashes(tmp_path, ["config.json", "missing.json"])
+    assert list(hashes.keys()) == ["config.json"]
+    assert len(hashes["config.json"]) == 64

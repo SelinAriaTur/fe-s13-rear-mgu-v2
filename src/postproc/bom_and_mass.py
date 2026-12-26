@@ -183,6 +183,25 @@ def _asym_bounds(nom: float, min_pct: float, max_pct: float) -> tuple[float, flo
     )
 
 
+def compute_expected_copper_mass_from_winding(
+    num_slots: int,
+    turns_per_coil: int,
+    coils_per_slot_layers: int,
+    a_cu_turn_m2: float,
+    stack_length_m: float,
+    l_ew_per_turn_m: float,
+    density_kg_m3: float = COPPER_DENSITY_KG_M3,
+) -> float:
+    """Compute exact total stator copper mass (kg) matching the R_dc + R_ew winding model."""
+    if num_slots < 3 or turns_per_coil < 1 or coils_per_slot_layers < 1:
+        raise ValueError("num_slots >= 3, turns_per_coil >= 1, and coils_per_slot_layers >= 1 required.")
+    if a_cu_turn_m2 <= 0.0 or stack_length_m <= 0.0 or l_ew_per_turn_m < 0.0 or density_kg_m3 <= 0.0:
+        raise ValueError("Conductor area, stack length, and density must be positive (l_ew >= 0).")
+    n_turns_total = 0.5 * num_slots * turns_per_coil * coils_per_slot_layers
+    l_mean_turn_m = 2.0 * stack_length_m + l_ew_per_turn_m
+    return n_turns_total * a_cu_turn_m2 * l_mean_turn_m * density_kg_m3
+
+
 def build_bom_and_mass_rollup(
     cfg: DesignRequirements,
     geom: RadialMotorCadGeometry,
@@ -195,10 +214,17 @@ def build_bom_and_mass_rollup(
     tolerances: MassToleranceAssumptions | None = None,
     shaft_density_kg_m3: float | None = None,
     rotor_is_laminated: bool | None = None,
+    l_ew_per_turn_m: float | None = None,
+    a_cu_slot_m2: float | None = None,
 ) -> BomAndMassRollup:
     """Build complete BOM with tolerance-propagated RSS & worst-case weight ranges."""
     tol = tolerances or MassToleranceAssumptions()
-    ana_vols = compute_geometry_volumes_m3(geom, k_cu_net=k_cu_net)
+    ana_vols = compute_geometry_volumes_m3(
+        geom,
+        k_cu_net=k_cu_net,
+        l_ew_per_turn_m=l_ew_per_turn_m,
+        a_cu_slot_m2=a_cu_slot_m2,
+    )
 
     def _vol(key: str, fallback_key: str | None = None) -> tuple[float, Literal["cad_solid_volume", "analytical_geometry"]]:
         if cad_volumes_m3 is not None and key in cad_volumes_m3:
@@ -250,11 +276,19 @@ def build_bom_and_mass_rollup(
         )
     )
 
-    # 2. Rotor core / hub
+    # 2. Rotor core / hub (plus solid hub web when modeled analytically)
     v_rc, rc_basis = _vol("rotor_core")
     is_lam_rotor = cfg.rotor_core_and_shaft.is_magnetic if rotor_is_laminated is None else rotor_is_laminated
     rc_kst = cfg.stator_steel.stacking_factor_kst if is_lam_rotor else 1.0
     m_rc_nom = v_rc * rc_kst * cfg.rotor_core_and_shaft.mass_density_kg_m3
+    rc_note = "Magnetic laminated rotor" if cfg.rotor_core_and_shaft.is_magnetic else "Non-magnetic structural hub"
+    if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None:
+        if rc_basis == "analytical_geometry":
+            m_rc_nom += ana_vols["rotor_hub_web"] * cfg.rotor_core_and_shaft.mass_density_kg_m3
+        rc_note += (
+            f"; includes hub web t={geom.hub_web_axial_thickness_m*1e3:.1f} mm "
+            f"(lighten={geom.hub_web_lighten_fraction*100:.0f}%)"
+        )
     rc_min, rc_nom, rc_max = _sym_bounds(m_rc_nom, tol.rotor_core_tol_pct)
     items.append(
         BomLineItem(
@@ -275,7 +309,7 @@ def build_bom_and_mass_rollup(
             mass_nom_kg=rc_nom,
             mass_max_kg=rc_max,
             mass_basis=rc_basis,
-            notes="Magnetic laminated rotor" if cfg.rotor_core_and_shaft.is_magnetic else "Non-magnetic structural hub",
+            notes=rc_note,
         )
     )
 

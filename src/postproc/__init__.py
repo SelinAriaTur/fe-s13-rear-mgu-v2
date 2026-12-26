@@ -7,6 +7,7 @@ from src.postproc.bom_and_mass import (
     MassRangeKg,
     MassToleranceAssumptions,
     build_bom_and_mass_rollup,
+    compute_expected_copper_mass_from_winding,
     export_bom_csv,
 )
 from src.postproc.design_report import (
@@ -23,6 +24,7 @@ from src.postproc.design_report import (
     MechanicalNvhSummary,
     ThermalSummary,
     collect_report_assumptions,
+    compute_input_artifact_hashes,
     evaluate_gate_7_readiness,
     export_design_deliverables_package,
     render_design_report_markdown,
@@ -66,6 +68,8 @@ __all__ = [
     "build_bom_and_mass_rollup",
     "collect_report_assumptions",
     "compute_analytical_torque_power_envelope",
+    "compute_expected_copper_mass_from_winding",
+    "compute_input_artifact_hashes",
     "compute_lut_torque_power_envelope",
     "dc_bus_voltage_sweep_from_config",
     "evaluate_gate_7_readiness",

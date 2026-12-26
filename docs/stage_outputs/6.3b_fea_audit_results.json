@@ -401,9 +401,12 @@
     },
     "shaft_hub_shrink": {
       "passed": true,
-      "p_cold_mpa": 15.435510309085295,
-      "p_hot_mpa": 20.874214172330557,
-      "slip_torque_min_nm": 3109.691385366857,
+      "r_interface_m": 0.024,
+      "fit_length_m": 0.025,
+      "radial_interference_m": 4.5e-05,
+      "p_cold_mpa": 47.9945,
+      "p_hot_mpa": 60.2059,
+      "slip_torque_min_nm": 651.37,
       "violations": []
     },
     "shaft_rotordynamics": {
@@ -677,16 +680,22 @@
     "axial_3d_audit_nmax": {
       "factor": 0.01016786188198662,
       "is_reaction_limited": true,
-      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (6.08 mm) at 1467 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA."
+      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (6.08 mm) at 1467 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA.",
+      "helmholtz_factor": 0.012298,
+      "getdp_factor": 0.012234
     },
     "axial_3d_audit_fsw": {
       "factor": 0.01016786188198662,
       "is_reaction_limited": true,
-      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (1.65 mm) at 20000 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA."
+      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (1.65 mm) at 20000 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA.",
+      "helmholtz_factor": 0.343682,
+      "getdp_factor": 0.341887
     },
     "p_mag_eddy_2d_w": 807.1489878005974,
-    "p_mag_eddy_3d_factored_w": 8.206979426141777,
-    "p_sleeve_eddy_2d_w": 237.83024147714244
+    "p_mag_eddy_3d_factored_w": 461.636,
+    "p_sleeve_eddy_2d_w": 237.83024147714244,
+    "p_mag_eddy_legacy_resistance_limited_w": 8.207,
+    "p_mag_eddy_3d_helmholtz_w": 464.031
   },
   "nvh_and_ump": {
     "dominant_2d_fft_modes": [
@@ -739,11 +748,11 @@
     "fea_to_lptn_closed": true,
     "ss_180kw_3d_eddy": {
       "passed": true,
-      "t_winding_hotspot_c": 93.0908474634662,
-      "t_magnet_c": 97.86890118191805,
-      "t_sleeve_c": 111.0455084784556,
-      "t_bearing_c": 89.07246062013688,
-      "t_coolant_out_c": 66.24484420985436,
+      "t_winding_hotspot_c": 96.231,
+      "t_magnet_c": 145.784,
+      "t_sleeve_c": 144.824,
+      "t_bearing_c": 103.603,
+      "t_coolant_out_c": 67.175,
       "violations": []
     },
     "ss_180kw_2d_eddy_upper_bound": {
@@ -766,19 +775,20 @@
     },
     "tr_peak_pulse_10s": {
       "passed": true,
-      "t_winding_peak_c": 133.9475526857236,
-      "t_magnet_peak_c": 97.92545148761603,
-      "t_sleeve_peak_c": 112.73343129626834,
+      "t_winding_peak_c": 138.975,
+      "t_magnet_peak_c": 146.829,
       "violations": []
     },
     "tr_stall_3s": {
       "passed": true,
-      "t_winding_peak_c": 145.7241963126601,
+      "t_winding_peak_c": 151.284,
+      "t_magnet_peak_c": 145.784,
       "violations": []
     },
     "tr_soak_120s": {
       "passed": true,
-      "t_magnet_peak_c": 97.92697295832846,
+      "t_winding_peak_c": 125.647,
+      "t_magnet_peak_c": 146.829,
       "violations": []
     },
     "tr_duty_cycle_lap": {

@@ -79,6 +79,7 @@ class UcgMtpvAudit:
     mtpv_reachable: bool
     violations: tuple[str, ...]
     passed: bool
+    i_characteristic_cold_pk_a: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -289,6 +290,7 @@ def evaluate_winding_loading(
     max_peak_current_density_a_m2: float | None = None,
     max_aj_product_a2_m3: float | None = None,
     slot_body_width_m: float | None = None,
+    wedge_included_in_gross_area: bool = True,
 ) -> WindingLoadingAudit:
     """Compute net copper fill, J_cu (cont & peak), A_lin, and A*J thermal loading."""
     if num_phases not in (3, 6):
@@ -319,7 +321,7 @@ def evaluate_winding_loading(
     w_body = slot_body_width_m if slot_body_width_m is not None else slot_width_opening_m
     a_liner = slot_perimeter_m * slot_liner_thickness_m
     a_sep = phase_separator_thickness_m * w_body if coils_per_slot_layers == 2 else 0.0
-    a_wedge = wedge_height_m * w_body
+    a_wedge = (wedge_height_m * w_body) if wedge_included_in_gross_area else 0.0
     a_avail = slot_area_gross_m2 - a_liner - a_sep - a_wedge
     if a_avail <= 0.0:
         raise ValueError(
@@ -1208,6 +1210,69 @@ def evaluate_inverter_loss_and_soa(
     )
 
 
+def derive_inverter_continuous_current_arms(
+    v_dc_v: float,
+    f_switching_pwm_hz: float,
+    num_phases: Literal[3, 6],
+    r_ds_on_ref_ohm: float,
+    e_sw_total_j_at_ref: float,
+    v_ref_v: float,
+    i_ref_a: float,
+    r_th_jf_per_switch_k_w: float,
+    t_coolant_inv_c: float = 65.0,
+    t_j_max_c: float = 150.0,
+    t_ref_c: float = 25.0,
+    alpha_rds_per_k: float = 0.0045,
+    dead_time_s: float = 4.0e-7,
+    v_ce0_or_vf_v: float = 0.0,
+    v_sd_body_diode_v: float = 0.0,
+) -> float:
+    """Derive per-phase continuous RMS current capability from module thermal SOA.
+
+    Bisects phase RMS current using ``evaluate_inverter_loss_and_soa`` at ``t_j_max_c``
+    until per-switch loss ``p_inverter_total_w / (2 * num_phases)`` equals the steady-state
+    thermal budget ``(t_j_max_c - t_coolant_inv_c) / r_th_jf_per_switch_k_w``.
+    """
+    if r_th_jf_per_switch_k_w <= 0.0:
+        raise ValueError("r_th_jf_per_switch_k_w must be positive.")
+    delta_t_budget = t_j_max_c - t_coolant_inv_c
+    if delta_t_budget <= 0.0:
+        return 0.0
+    p_per_switch_lim = delta_t_budget / r_th_jf_per_switch_k_w
+    n_switches = 2.0 * float(num_phases)
+
+    def _p_sw(i_rms: float) -> float:
+        res = evaluate_inverter_loss_and_soa(
+            i_phase_rms_a=i_rms,
+            v_dc_v=v_dc_v,
+            f_switching_pwm_hz=f_switching_pwm_hz,
+            num_phases=num_phases,
+            r_ds_on_ref_ohm=r_ds_on_ref_ohm,
+            e_sw_total_j_at_ref=e_sw_total_j_at_ref,
+            v_ref_v=v_ref_v,
+            i_ref_a=i_ref_a,
+            t_junction_c=t_j_max_c,
+            t_ref_c=t_ref_c,
+            alpha_rds_per_k=alpha_rds_per_k,
+            dead_time_s=dead_time_s,
+            v_ce0_or_vf_v=v_ce0_or_vf_v,
+            v_sd_body_diode_v=v_sd_body_diode_v,
+        )
+        return res.p_inverter_total_w / n_switches
+
+    lo = 0.0
+    hi = max(100.0, i_ref_a * 2.0)
+    while _p_sw(hi) < p_per_switch_lim and hi < 1.0e5:
+        hi *= 2.0
+    for _ in range(35):
+        mid = 0.5 * (lo + hi)
+        if _p_sw(mid) <= p_per_switch_lim:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
 def estimate_motor_parasitic_capacitances(
     num_slots: int,
     slot_perimeter_m: float,
@@ -1489,6 +1554,7 @@ def evaluate_dq_voltage_speed_reachability(
     r_ds_on_ohm: float = 0.0,
     i_phase_cont_arms: float | None = None,
     mode: Literal["drive", "regen"] = "drive",
+    allow_early_fw_at_base_speed: bool = False,
 ) -> DqVoltageSpeedAudit:
     """Analytical d-q SVPWM voltage-speed envelope check at base speed and max operating speed.
 
@@ -1574,6 +1640,32 @@ def evaluate_dq_voltage_speed_reachability(
     v_d_base = r_phase_ohm * best_id - omega_base * l_q_total_h * iq_base
     v_q_base = r_phase_ohm * iq_base + omega_base * (psi_f_wb + l_d_total_h * best_id)
     v_req_base = math.hypot(v_d_base, v_q_base)
+    if allow_early_fw_at_base_speed and (not target_found or v_req_base > v_ph_avail):
+        fw_best_v: float | None = None
+        fw_best_id = best_id
+        fw_best_iq = best_iq
+        for k in range(401):
+            id_cand = -i_max_pk * (k / 400.0)
+            denom = torque_k * (psi_f_wb + (l_d_total_h - l_q_total_h) * id_cand)
+            if denom <= 1e-12:
+                continue
+            iq_req = target_peak_torque_nm / denom
+            if iq_req < 0.0 or math.hypot(id_cand, iq_req) > i_max_pk + 1e-12:
+                continue
+            iq_s = iq_sign * iq_req
+            vd_c = r_phase_ohm * id_cand - omega_base * l_q_total_h * iq_s
+            vq_c = r_phase_ohm * iq_s + omega_base * (psi_f_wb + l_d_total_h * id_cand)
+            vr_c = math.hypot(vd_c, vq_c)
+            if fw_best_v is None or vr_c < fw_best_v:
+                fw_best_v = vr_c
+                fw_best_id = id_cand
+                fw_best_iq = iq_req
+        if fw_best_v is not None and (not target_found or fw_best_v < v_req_base):
+            best_id = fw_best_id
+            best_iq = fw_best_iq
+            v_req_base = fw_best_v
+            target_found = True
+
     v_margin_pct = ((v_ph_avail - v_req_base) / max(v_ph_avail, 1e-6)) * 100.0
     base_reachable = target_found and (v_req_base <= v_ph_avail)
 
@@ -1658,7 +1750,8 @@ def evaluate_ucg_and_mtpv_envelope(
     i_ch_branch_pk = psi_f_wb / l_d_total_h
     line_curr_scale = math.sqrt(3.0) if winding_connection == "delta" else 1.0
     i_ch_pk = i_ch_branch_pk * line_curr_scale
-    mtpv_ok = (i_ch_pk * max(1.0, br_cold_to_nom_ratio)) <= math.sqrt(2.0) * i_phase_max_arms
+    i_ch_cold_pk = i_ch_pk * max(1.0, br_cold_to_nom_ratio)
+    mtpv_ok = i_ch_cold_pk <= math.sqrt(2.0) * i_phase_max_arms
 
     violations: list[str] = []
     if ucg_safe_state == "active_open_circuit" and e_ll_cold > v_dc_bus_max_v:
@@ -1674,4 +1767,5 @@ def evaluate_ucg_and_mtpv_envelope(
         mtpv_reachable=mtpv_ok,
         violations=tuple(violations),
         passed=len(violations) == 0,
+        i_characteristic_cold_pk_a=i_ch_cold_pk,
     )

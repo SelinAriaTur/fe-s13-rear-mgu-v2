@@ -11,6 +11,7 @@ from src.cad.dxf_exporter import (
 from src.cad.geometry_model import (
     ArcSegment2D,
     CadFileRecord,
+    CadVsFeaParityResult,
     Circle2D,
     ClosedLoop2D,
     LineSegment2D,
@@ -21,18 +22,26 @@ from src.cad.geometry_model import (
     build_cad_geometry_from_config,
     build_motor_2d_profiles,
     compute_geometry_volumes_m3,
+    verify_cad_matches_fea_geometry,
 )
 from src.cad.step_exporter import (
+    AssemblyInterferencePair,
+    AssemblyInterferenceResult,
     CadExportManifest,
     StepVerificationResult,
+    check_assembly_interferences,
+    check_step_files_interferences,
     export_step_package,
     verify_step_file,
 )
 
 __all__ = [
     "ArcSegment2D",
+    "AssemblyInterferencePair",
+    "AssemblyInterferenceResult",
     "CadExportManifest",
     "CadFileRecord",
+    "CadVsFeaParityResult",
     "Circle2D",
     "ClosedLoop2D",
     "DXF_LAYERS",
@@ -46,10 +55,13 @@ __all__ = [
     "StepVerificationResult",
     "build_cad_geometry_from_config",
     "build_motor_2d_profiles",
+    "check_assembly_interferences",
+    "check_step_files_interferences",
     "compute_geometry_volumes_m3",
     "export_dxf_package",
     "export_step_package",
     "render_dxf_to_png",
+    "verify_cad_matches_fea_geometry",
     "verify_dxf_file",
     "verify_step_file",
 ]

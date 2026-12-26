@@ -198,7 +198,11 @@ def test_config_adapters_bridge_inner_and_outer_rotor() -> None:
     )
     assert mesh_in.sector_symmetry == 4
     targets = compute_mesh_sizing(mesh_in)
-    assert math.isclose(targets.effective_fluid_airgap_m, 0.0006, rel_tol=1e-9)
+    assert math.isclose(
+        targets.effective_fluid_airgap_m,
+        cfg.regulatory_envelope.mechanical_airgap_min_m,
+        rel_tol=1e-9,
+    )
 
     lptn_in = build_lptn_parameters(
         cfg,
@@ -371,7 +375,7 @@ def test_unsized_configured_sleeve_raises_and_explicit_thickness_propagates() ->
             num_slots=36,
             stator_outer_diameter_m=0.186,
             stator_inner_diameter_m=0.108,
-            rotor_outer_diameter_m=0.106,
+            rotor_outer_diameter_m=0.1052,
             rotor_inner_diameter_m=0.048,
             active_stack_length_m=0.26,
             slot_opening_m=0.0024,
@@ -401,6 +405,7 @@ def test_unsized_configured_sleeve_raises_and_explicit_thickness_propagates() ->
     zero_sleeve_hub = (
         0.5 * 0.110
         - cfg.regulatory_envelope.mechanical_airgap_min_m
+        - cfg.winding_and_cooling.stator_bore_sleeve_thickness_m
         - 0.006
         - 0.5 * cfg.rotor_core_and_shaft.shaft_outer_diameter_min_m
     )
@@ -415,7 +420,7 @@ def test_unsized_configured_sleeve_raises_and_explicit_thickness_propagates() ->
         num_slots=36,
         stator_outer_diameter_m=0.186,
         stator_inner_diameter_m=0.108,
-        rotor_outer_diameter_m=0.106,
+        rotor_outer_diameter_m=0.1052,
         rotor_inner_diameter_m=0.048,
         active_stack_length_m=0.26,
         slot_opening_m=0.0024,
@@ -471,7 +476,7 @@ def test_unsized_configured_sleeve_raises_and_explicit_thickness_propagates() ->
         num_slots=36,
         stator_outer_diameter_m=0.186,
         stator_inner_diameter_m=0.108,
-        rotor_outer_diameter_m=0.106,
+        rotor_outer_diameter_m=0.1052,
         rotor_inner_diameter_m=0.048,
         active_stack_length_m=0.26,
         slot_opening_m=0.0024,
@@ -854,3 +859,40 @@ def test_run_electrical_spec_precheck_uses_regen_bus_voltage() -> None:
         run_electrical_spec_precheck(
             cfg, pole_pairs=4, psi_f_nom_wb=0.068, l_d_total_h=2.2e-4, v_dc_regen_v=0.0
         )
+
+
+def test_build_shaft_hub_shrink_fit_kwargs_uses_actual_shaft_od() -> None:
+    from src.cad.geometry_model import build_cad_geometry_from_config
+    from src.config_adapters import build_shaft_hub_shrink_fit_kwargs
+    from src.mechanics.rotor_mechanics import evaluate_shrink_fits
+
+    cfg = load_design_requirements(EXAMPLE_CFG, warn_plausibility=False)
+    geom = build_cad_geometry_from_config(
+        cfg,
+        pole_pairs=4,
+        num_slots=48,
+        stator_outer_diameter_m=0.186,
+        stator_inner_diameter_m=0.122,
+        rotor_outer_diameter_m=0.1192,
+        rotor_inner_diameter_m=0.0755,
+        active_stack_length_m=0.150,
+        slot_opening_m=0.0024,
+        tooth_tip_height_m=0.0012,
+        slot_body_height_m=0.02087,
+        tooth_width_m=0.00374,
+        magnet_thickness_m=0.013,
+        sleeve_thickness_m=0.003,
+        shaft_outer_diameter_m=0.048,
+        rotor_shaft_interface_type="hub_web",
+        hub_web_axial_thickness_m=0.025,
+        hub_web_lighten_fraction=0.25,
+    )
+    kw = build_shaft_hub_shrink_fit_kwargs(
+        cfg, geom, radial_interference_m=45e-6, t_sc_pk_nm=456.3
+    )
+    assert math.isclose(float(kw["r_interface_m"]), 0.024, rel_tol=1e-9)
+    assert math.isclose(float(kw["r_outer_od_m"]), 0.03775, rel_tol=1e-9)
+    assert math.isclose(float(kw["fit_length_m"]), 0.025, rel_tol=1e-9)
+    res = evaluate_shrink_fits(**kw)
+    assert res.passed is True
+    assert res.p_contact_cold_pa > 0.0 and res.p_contact_hot_pa > 0.0

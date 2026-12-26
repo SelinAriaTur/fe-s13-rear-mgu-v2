@@ -23,12 +23,14 @@ SCAFFOLD_ROOT = Path(__file__).resolve().parent.parent
 
 def _make_halbach_inner_geom(*, skew_steps: int = 1, skew_deg: float = 0.0) -> RadialMotorCadGeometry:
     cfg = load_design_requirements(SCAFFOLD_ROOT / "config" / "design_requirements.example.json")
+    # Example config has mechanical_airgap_min_m=1.0 mm and stator_bore_sleeve_thickness_m=0.4 mm,
+    # so the iron-to-rotor gap must be >= 1.4 mm (stator ID = 0.106 + 2*0.0014 = 0.1088 m).
     return build_cad_geometry_from_config(
         cfg=cfg,
         pole_pairs=3,
         num_slots=36,
         stator_outer_diameter_m=0.186,
-        stator_inner_diameter_m=0.108,
+        stator_inner_diameter_m=0.1088,
         rotor_outer_diameter_m=0.106,
         rotor_inner_diameter_m=0.048,
         active_stack_length_m=0.26,
@@ -350,9 +352,11 @@ def test_dec028_closure_outer_ipm_and_config_geometry() -> None:
         active_stack_length_m=0.11, slot_opening_m=0.0022, tooth_tip_height_m=0.0012,
         slot_depth_m=0.020, tooth_width_m=0.0046, magnet_thickness_m=0.008,
         sleeve_thickness_m=0.002, shaft_outer_diameter_m=0.042,
+        rotor_shaft_interface_type="hub_web", hub_web_axial_thickness_m=0.015,
     )
     assert math.isclose(g_custom.airgap_mechanical_m, 0.002, rel_tol=1e-9)
     assert math.isclose(g_custom.shaft_outer_diameter_m, 0.042, rel_tol=1e-9)
+    assert g_custom.has_hub_web is True
 
 
 def test_dec028_closure_step_skewed_ipm_rotor(tmp_path: Path) -> None:
@@ -511,7 +515,7 @@ def test_cross_section_dxf_bore_sleeve_label(tmp_path: Path) -> None:
     ents_slv = _parse_dxf_entities(d_slv / "motor_cross_section_2d.dxf")
     texts_slv = [e["1"] for e in ents_slv if e["type"] == "TEXT"]
     assert any(
-        "g=1.000mm" in t and "t_slv=0.400mm" in t and "g_clear=0.600mm" in t for t in texts_slv
+        "g=1.400mm" in t and "t_slv=0.400mm" in t and "g_clear=1.000mm" in t for t in texts_slv
     ), texts_slv
 
     g_no_slv = _make_halbach_inner_geom().model_copy(update={"stator_bore_sleeve_thickness_m": 0.0})
@@ -519,7 +523,7 @@ def test_cross_section_dxf_bore_sleeve_label(tmp_path: Path) -> None:
     export_dxf_package(g_no_slv, d_no_slv)
     ents_no_slv = _parse_dxf_entities(d_no_slv / "motor_cross_section_2d.dxf")
     texts_no_slv = [e["1"] for e in ents_no_slv if e["type"] == "TEXT"]
-    assert any("g=1.000mm" in t and "t_slv=" not in t and "g_clear=" not in t for t in texts_no_slv), texts_no_slv
+    assert any("g=1.400mm" in t and "t_slv=" not in t and "g_clear=" not in t for t in texts_no_slv), texts_no_slv
 
 
 def test_render_dxf_to_png_helper(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -564,3 +568,166 @@ def test_render_dxf_to_png_helper(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     assert png_path.is_file()
     assert png_path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert hashlib.sha256(dxf_path.read_bytes()).hexdigest() == orig_sha
+
+
+def test_build_cad_geometry_checks_net_airgap_clearance_minus_bore_sleeve() -> None:
+    """S2: 1.25 mm iron gap, 0.40 mm bore sleeve, 1.00 mm floor -> 0.85 mm net < 1.00 mm must fail."""
+    cfg = load_design_requirements(SCAFFOLD_ROOT / "config" / "design_requirements.example.json")
+    assert cfg.regulatory_envelope.mechanical_airgap_min_m == pytest.approx(0.001)
+    assert cfg.winding_and_cooling.stator_bore_sleeve_thickness_m == pytest.approx(0.0004)
+
+    # 1.25 mm iron gap (0.1085 - 0.1060) / 2 = 0.00125 m -> net clearance 0.85 mm < 1.00 mm
+    with pytest.raises(ValueError, match="Net mechanical airgap clearance"):
+        build_cad_geometry_from_config(
+            cfg=cfg,
+            pole_pairs=3,
+            num_slots=36,
+            stator_outer_diameter_m=0.186,
+            stator_inner_diameter_m=0.1085,
+            rotor_outer_diameter_m=0.106,
+            rotor_inner_diameter_m=0.048,
+            active_stack_length_m=0.26,
+            slot_opening_m=0.0024,
+            tooth_tip_height_m=0.0012,
+            slot_depth_m=0.024,
+            tooth_width_m=0.0052,
+            magnet_thickness_m=0.009,
+            sleeve_thickness_m=0.002,
+        )
+
+    # 1.40 mm iron gap -> net clearance 1.00 mm passes
+    ok = build_cad_geometry_from_config(
+        cfg=cfg,
+        pole_pairs=3,
+        num_slots=36,
+        stator_outer_diameter_m=0.186,
+        stator_inner_diameter_m=0.1088,
+        rotor_outer_diameter_m=0.106,
+        rotor_inner_diameter_m=0.048,
+        active_stack_length_m=0.26,
+        slot_opening_m=0.0024,
+        tooth_tip_height_m=0.0012,
+        slot_depth_m=0.024,
+        tooth_width_m=0.0052,
+        magnet_thickness_m=0.009,
+        sleeve_thickness_m=0.002,
+    )
+    assert ok.airgap_mechanical_m == pytest.approx(0.0014)
+    assert ok.net_mechanical_airgap_m == pytest.approx(0.001)
+
+
+def test_floating_rotor_rejected_and_hub_web_connected_in_step(tmp_path: Path) -> None:
+    """Group A: Radial gap between shaft OD and hub ID requires hub_web; web solid fuses into rotor_core."""
+    cfg = load_design_requirements(SCAFFOLD_ROOT / "config" / "design_requirements.example.json")
+    with pytest.raises(ValueError, match="Floating rotor detected"):
+        build_cad_geometry_from_config(
+            cfg=cfg,
+            pole_pairs=3,
+            num_slots=36,
+            stator_outer_diameter_m=0.186,
+            stator_inner_diameter_m=0.1088,
+            rotor_outer_diameter_m=0.106,
+            rotor_inner_diameter_m=0.072,
+            active_stack_length_m=0.15,
+            slot_opening_m=0.0024,
+            tooth_tip_height_m=0.0012,
+            slot_body_height_m=0.0218,
+            tooth_width_m=0.0052,
+            magnet_thickness_m=0.009,
+            sleeve_thickness_m=0.002,
+            shaft_outer_diameter_m=0.048,
+        )
+
+    g_web = build_cad_geometry_from_config(
+        cfg=cfg,
+        pole_pairs=3,
+        num_slots=36,
+        stator_outer_diameter_m=0.186,
+        stator_inner_diameter_m=0.1088,
+        rotor_outer_diameter_m=0.106,
+        rotor_inner_diameter_m=0.072,
+        active_stack_length_m=0.15,
+        slot_opening_m=0.0024,
+        tooth_tip_height_m=0.0012,
+        slot_body_height_m=0.0218,
+        tooth_width_m=0.0052,
+        magnet_thickness_m=0.009,
+        sleeve_thickness_m=0.002,
+        shaft_outer_diameter_m=0.048,
+        rotor_shaft_interface_type="hub_web",
+        hub_web_axial_thickness_m=0.014,
+        hub_web_lighten_fraction=0.20,
+        bearing_journal_diameter_m=0.035,
+        bearing_span_m=0.20,
+    )
+    assert g_web.has_hub_web is True
+    assert g_web.slot_depth_m == pytest.approx(0.0012 + cfg.winding_and_cooling.wedge_height_m + 0.0218)
+    assert g_web.slot_body_height_m == pytest.approx(0.0218)
+
+    vols = compute_geometry_volumes_m3(g_web)
+    assert vols["rotor_hub_web"] > 0.0
+    # Stepped shaft volume must be strictly smaller than uniform 48 mm cylinder
+    uniform_shaft = math.pi * (0.024**2 - 0.007**2) * g_web.resolved_total_shaft_length_m
+    assert vols["shaft"] < uniform_shaft
+
+    pytest.importorskip("gmsh", reason="gmsh optional extra required for STEP export and clash test")
+    manifest = export_step_package(g_web, tmp_path / "cad_web", project_name="HubWeb_Test")
+    assert manifest.assembly_interference_passed is True
+    assert manifest.interference_pairs == ()
+    expected_rc = vols["rotor_core"] + vols["rotor_hub_web"]
+    assert abs(manifest.cad_volumes_m3["rotor_core"] - expected_rc) / expected_rc < 0.03
+    assert abs(manifest.cad_volumes_m3["rotor_shaft"] - vols["shaft"]) / vols["shaft"] < 0.01
+
+
+def test_slot_body_height_and_fea_parity_checker() -> None:
+    """Group A: Mutually exclusive slot_body_height_m / slot_depth_m and verify_cad_matches_fea_geometry."""
+    from src.cad.geometry_model import verify_cad_matches_fea_geometry
+
+    cfg = load_design_requirements(SCAFFOLD_ROOT / "config" / "design_requirements.example.json")
+    with pytest.raises(ValueError, match="exactly one of"):
+        build_cad_geometry_from_config(
+            cfg=cfg, pole_pairs=3, num_slots=36,
+            stator_outer_diameter_m=0.186, stator_inner_diameter_m=0.1088,
+            rotor_outer_diameter_m=0.106, rotor_inner_diameter_m=0.048,
+            active_stack_length_m=0.15, slot_opening_m=0.0024, tooth_tip_height_m=0.0012,
+            slot_depth_m=0.024, slot_body_height_m=0.0218,
+            tooth_width_m=0.0052, magnet_thickness_m=0.009, sleeve_thickness_m=0.002,
+        )
+
+    g = _make_halbach_inner_geom()
+    r_si = 0.5 * g.stator_inner_diameter_m
+    good_radii = {
+        "r_stator_bore": r_si,
+        "r_lip_out": r_si + g.tooth_tip_height_m + g.slot_wedge_height_m,
+        "r_slot_bot": r_si + g.slot_depth_m,
+        "r_stator_od": 0.5 * g.stator_outer_diameter_m,
+        "r_sl_out": 0.5 * g.rotor_outer_diameter_m,
+        "r_bore_sleeve_in": r_si - g.stator_bore_sleeve_thickness_m,
+    }
+    assert verify_cad_matches_fea_geometry(g, good_radii).passed is True
+    bad_radii = dict(good_radii, r_slot_bot=r_si + g.slot_depth_m - 0.0027)
+    res_bad = verify_cad_matches_fea_geometry(g, bad_radii)
+    assert res_bad.passed is False
+    assert any("r_slot_bot" in e for e in res_bad.errors)
+
+
+def test_step_interference_checker_catches_overlap(tmp_path: Path) -> None:
+    """Group A: check_step_files_interferences detects overlapping solids with accurate overlap volume."""
+    gmsh = pytest.importorskip("gmsh", reason="gmsh optional extra required for OCC interference check")
+    from src.cad.step_exporter import _gmsh_session, check_step_files_interferences
+
+    p_a = tmp_path / "part_a.step"
+    p_b = tmp_path / "part_b.step"
+    with _gmsh_session("clash_a"):
+        gmsh.model.occ.addBox(0.0, 0.0, 0.0, 20.0, 20.0, 20.0)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(p_a))
+    with _gmsh_session("clash_b"):
+        gmsh.model.occ.addBox(10.0, 0.0, 0.0, 20.0, 20.0, 20.0)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(p_b))
+
+    res = check_step_files_interferences({"a": p_a, "b": p_b})
+    assert res.passed is False
+    assert len(res.interferences) == 1
+    assert res.interferences[0].overlap_volume_cm3 == pytest.approx(4.0, rel=1e-3)  # 10x20x20 mm^3 = 4 cm^3

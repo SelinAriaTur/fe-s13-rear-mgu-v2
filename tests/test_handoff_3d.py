@@ -42,6 +42,8 @@ def test_detailed_3d_cad_and_bom_invariants() -> None:
     assert p.is_file()
     data = json.loads(p.read_text(encoding="utf-8"))
     assert data["all_steps_verified"] is True
+    assert data["assembly_interference_passed"] is True
+    assert data["interference_pairs"] == []
     assert data["rec08_closed"] is True
     assert data["reg21_non_ti_m6_bolts_verified"] is True
     assert data["reg24_sensor_count"] <= 2
@@ -74,28 +76,34 @@ def test_multiphysics_3d_fea_invariants() -> None:
 
     # 3D eddy reaction-shielding: GetDP matches exact Helmholtz Fourier series (<2% err)
     eddy = data["eddy_3d_reaction_shielding"]
+    assert eddy["helmholtz_vs_getdp_total_err_pct"] < 2.0
     for row in eddy["by_frequency"]:
         assert 0.0 < row["k_3d_getdp_fea"] < 1.0
         assert row["fea_vs_analytical_err_pct"] < 2.0
+        assert row["helmholtz_vs_getdp_err_pct"] < 2.0
 
     # 3D Neumann end-winding L_ew and R_ew positive & physically plausible
     ew = data["end_winding_3d_neumann"]
     assert 1.0 < ew["l_ew_3d_neumann_uh"] < 20.0
     assert 1.0 < ew["r_ew_3d_20c_mohm"] < 20.0
 
-    # 3D thermal FEA within Class H (180 C) and ONB/CHF pass; cold Delta P > hot Delta P
+    # 3D thermal FEA reconciles with LPTN and ONB/CHF passes; cold Delta P > hot Delta P
     th = data["thermal_3d_and_hydraulics"]
     assert 60.0 < th["t_winding_max_c"] < 180.0
+    assert abs(th["winding_3d_minus_lptn_max_k"]) < 15.0
     assert th["onb_chf_stage6_fea"]["passed"] is True
     dp_0 = next(r["dp_total_pa"] for r in th["hydraulic_manifold_sweep"] if r["flow_fraction"] == 1.0 and r["temp_c"] == 0.0)
     dp_60 = next(r["dp_total_pa"] for r in th["hydraulic_manifold_sweep"] if r["flow_fraction"] == 1.0 and r["temp_c"] == 60.0)
     assert dp_0 > dp_60 > 0.0
 
-    # 3D modal modes positive & ordered
-    modes = data["stator_housing_3d_modal"]["lowest_3d_elastic_modes_hz"]
+    # 3D modal modes positive, ordered, and 2-level TET10 mesh converged <= 5%
+    modal = data["stator_housing_3d_modal"]
+    modes = modal["lowest_3d_elastic_modes_hz"]
     assert len(modes) >= 6
     assert all(m > 200.0 for m in modes)
     assert modes == sorted(modes)
+    assert modal["mesh_convergence"]["converged_5pct"] is True
+    assert modal["mesh_convergence"]["max_rel_shift_pct"] <= 5.0
 
     # 3D gyroscopic whirl split FW > BW >= 1.30x overspeed & bearing fit pass
     rd = data["rotordynamics_3d_gyroscopic"]

@@ -84,6 +84,11 @@ class RadialMotorCadGeometry(StrictCadModel):
     # Lamination & shaft features
     lamination_thickness_m: float = Field(default=0.00015, gt=0.0)
     stacking_factor_kst: float = Field(default=0.92, gt=0.0, le=1.0)
+    rotor_shaft_interface_type: Literal["direct_shrink_fit", "hub_web"] = "direct_shrink_fit"
+    hub_web_axial_thickness_m: Optional[float] = Field(default=None, gt=0.0)
+    hub_web_lighten_fraction: float = Field(default=0.0, ge=0.0, lt=0.85)
+    bearing_journal_diameter_m: Optional[float] = Field(default=None, gt=0.0)
+    bearing_span_m: Optional[float] = Field(default=None, gt=0.0)
     keyway_width_m: float = Field(default=0.0, ge=0.0)
     keyway_depth_m: float = Field(default=0.0, ge=0.0)
     tolerances: ManufacturingTolerances = Field(default_factory=ManufacturingTolerances)
@@ -115,6 +120,19 @@ class RadialMotorCadGeometry(StrictCadModel):
         return stator_radial_build - self.slot_depth_m
 
     @property
+    def slot_body_height_m(self) -> float:
+        """Radial height (m) of the winding body excluding tooth tip and slot wedge."""
+        return self.slot_depth_m - self.tooth_tip_height_m - self.slot_wedge_height_m
+
+    @property
+    def has_hub_web(self) -> bool:
+        """True when an inner-rotor hub bore exceeds shaft OD and requires a bridging web."""
+        return (
+            self.flux_direction == "radial_inner_rotor"
+            and self.rotor_inner_diameter_m > self.shaft_outer_diameter_m + 1e-4
+        )
+
+    @property
     def rotor_core_outer_diameter_m(self) -> float:
         """True rotor core/hub outer diameter (m), excluding SPM magnets and containment sleeve."""
         if not self.rotor_type.startswith("ipm_") and self.flux_direction == "radial_inner_rotor":
@@ -127,6 +145,11 @@ class RadialMotorCadGeometry(StrictCadModel):
         if not self.rotor_type.startswith("ipm_") and self.flux_direction == "radial_outer_rotor":
             return self.rotor_inner_diameter_m + 2.0 * self.magnet_thickness_m
         return self.rotor_inner_diameter_m
+
+    @property
+    def net_mechanical_airgap_m(self) -> float:
+        """Net radial clearance (m) between rotor surface and nearest stator surface (gap minus bore sleeve)."""
+        return self.airgap_mechanical_m - self.stator_bore_sleeve_thickness_m
 
     @model_validator(mode="after")
     def _validate_geometry_invariants(self) -> "RadialMotorCadGeometry":
@@ -150,6 +173,26 @@ class RadialMotorCadGeometry(StrictCadModel):
                     "shaft_od <= rotor_id < rotor_od < stator_id < stator_od <= housing_od."
                 )
             gap_actual = 0.5 * (self.stator_inner_diameter_m - self.rotor_outer_diameter_m)
+            if self.rotor_inner_diameter_m > self.shaft_outer_diameter_m + 1e-4:
+                if self.rotor_shaft_interface_type != "hub_web":
+                    raise ValueError(
+                        f"Floating rotor detected: radial gap between shaft_outer_diameter_m "
+                        f"({self.shaft_outer_diameter_m:.5f} m) and rotor_inner_diameter_m "
+                        f"({self.rotor_inner_diameter_m:.5f} m) under rotor_shaft_interface_type="
+                        f"{self.rotor_shaft_interface_type!r}. Match shaft_outer_diameter_m == "
+                        "rotor_inner_diameter_m for 'direct_shrink_fit', or set "
+                        "rotor_shaft_interface_type='hub_web' with hub_web_axial_thickness_m."
+                    )
+                if self.hub_web_axial_thickness_m is None:
+                    raise ValueError(
+                        "hub_web_axial_thickness_m is required when rotor_shaft_interface_type='hub_web' "
+                        "and rotor_inner_diameter_m > shaft_outer_diameter_m."
+                    )
+                if self.hub_web_axial_thickness_m > self.active_stack_length_m + 1e-9:
+                    raise ValueError(
+                        f"hub_web_axial_thickness_m ({self.hub_web_axial_thickness_m:.5f} m) must be "
+                        f"<= active_stack_length_m ({self.active_stack_length_m:.5f} m)."
+                    )
         else:
             if not (
                 self.shaft_outer_diameter_m
@@ -225,6 +268,20 @@ class RadialMotorCadGeometry(StrictCadModel):
 
         if self.total_shaft_length_m is not None and self.total_shaft_length_m < self.active_stack_length_m:
             raise ValueError("total_shaft_length_m must be >= active_stack_length_m.")
+        if self.bearing_journal_diameter_m is not None:
+            if not (self.shaft_inner_diameter_m < self.bearing_journal_diameter_m <= self.shaft_outer_diameter_m):
+                raise ValueError(
+                    f"bearing_journal_diameter_m ({self.bearing_journal_diameter_m:.5f} m) must satisfy "
+                    f"shaft_inner_diameter_m ({self.shaft_inner_diameter_m:.5f} m) < journal <= "
+                    f"shaft_outer_diameter_m ({self.shaft_outer_diameter_m:.5f} m)."
+                )
+        if self.bearing_span_m is not None:
+            if not (self.active_stack_length_m < self.bearing_span_m < self.resolved_total_shaft_length_m):
+                raise ValueError(
+                    f"bearing_span_m ({self.bearing_span_m:.5f} m) must satisfy "
+                    f"active_stack_length_m ({self.active_stack_length_m:.5f} m) < span < "
+                    f"resolved_total_shaft_length_m ({self.resolved_total_shaft_length_m:.5f} m)."
+                )
         return self
 
 
@@ -670,6 +727,9 @@ def _polygon_area(pts: list[Point2D]) -> float:
 def compute_geometry_volumes_m3(
     geom: RadialMotorCadGeometry,
     k_cu_net: float = 0.55,
+    *,
+    l_ew_per_turn_m: float | None = None,
+    a_cu_slot_m2: float | None = None,
 ) -> dict[str, float]:
     """Compute analytical SI volumes (m^3) for all active and structural motor subsystems."""
     if not (0.0 < k_cu_net <= 1.0):
@@ -716,13 +776,43 @@ def compute_geometry_volumes_m3(
         magnet_area = n_poles * mag_per_pole
         rotor_core_area = max(math.pi * (r_ro**2 - r_ri**2) - magnet_area, 0.0)
 
-    # End-winding average overhang volume: annular copper torus scaled by slot copper area ratio
-    l_ew_avg = 0.5 * (geom.end_winding_overhang_de_m + geom.end_winding_overhang_nde_m)
-    active_cu_vol = slot_area_total * k_cu_net * l_stk
-    end_winding_cu_vol = slot_area_total * k_cu_net * (2.0 * l_ew_avg * 1.15)
-    insulation_vol = slot_area_total * max(1.0 - k_cu_net, 0.0) * (l_stk + 1.5 * l_ew_avg)
+    rotor_hub_web_vol = (
+        math.pi
+        * (r_ri**2 - r_sh_out**2)
+        * float(geom.hub_web_axial_thickness_m)
+        * (1.0 - geom.hub_web_lighten_fraction)
+        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
+        else 0.0
+    )
 
-    shaft_area = math.pi * (r_sh_out**2 - r_sh_in**2)
+    # Copper volumes: prefer explicit 3D end-turn length and slot copper area when provided
+    l_ew_avg = 0.5 * (geom.end_winding_overhang_de_m + geom.end_winding_overhang_nde_m)
+    cu_area_total = (
+        geom.num_slots * a_cu_slot_m2 if a_cu_slot_m2 is not None else slot_area_total * k_cu_net
+    )
+    active_cu_vol = cu_area_total * l_stk
+    if l_ew_per_turn_m is not None:
+        end_winding_cu_vol = cu_area_total * (0.5 * l_ew_per_turn_m)
+    else:
+        end_winding_cu_vol = cu_area_total * (2.0 * l_ew_avg * 1.15)
+    insulation_vol = max(slot_area_total - cu_area_total, 0.0) * (l_stk + 1.5 * l_ew_avg)
+
+    if geom.bearing_journal_diameter_m is not None and geom.bearing_journal_diameter_m < geom.shaft_outer_diameter_m:
+        r_j = 0.5 * geom.bearing_journal_diameter_m
+        l_tot_sh = geom.resolved_total_shaft_length_m
+        l_center = (
+            geom.bearing_span_m
+            if geom.bearing_span_m is not None
+            else min(l_tot_sh, l_stk + 0.02)
+        )
+        l_ends = max(0.0, l_tot_sh - l_center)
+        shaft_vol = (
+            math.pi * (r_sh_out**2 - r_sh_in**2) * l_center
+            + math.pi * (r_j**2 - r_sh_in**2) * l_ends
+        )
+    else:
+        shaft_vol = math.pi * (r_sh_out**2 - r_sh_in**2) * geom.resolved_total_shaft_length_m
+
     housing_area = (
         math.pi * (r_hs_out**2 - r_so**2)
         if geom.flux_direction == "radial_inner_rotor"
@@ -733,15 +823,104 @@ def compute_geometry_volumes_m3(
         "stator_core_gross": stator_core_gross_area * l_stk,
         "stator_core_steel_net": stator_core_gross_area * l_stk * geom.stacking_factor_kst,
         "rotor_core": rotor_core_area * l_stk,
+        "rotor_hub_web": rotor_hub_web_vol,
         "magnets": magnet_area * l_stk,
         "rotor_sleeve": sleeve_area * l_stk,
-        "shaft": shaft_area * geom.resolved_total_shaft_length_m,
+        "shaft": shaft_vol,
         "slot_total": slot_area_total * l_stk,
         "active_copper": active_cu_vol,
         "end_winding_copper": end_winding_cu_vol,
         "slot_insulation_and_potting": insulation_vol,
         "housing_envelope": max(housing_area, 0.0) * geom.total_axial_envelope_m,
     }
+
+
+@dataclass(frozen=True)
+class CadVsFeaParityResult:
+    """Parity audit comparing CAD slot/core radii and slot area against 2D FEA mesh metadata."""
+
+    passed: bool
+    max_radius_err_m: float
+    slot_area_rel_err_pct: float | None
+    checked_radii: dict[str, tuple[float, float]]
+    errors: tuple[str, ...]
+
+
+def verify_cad_matches_fea_geometry(
+    geom: RadialMotorCadGeometry,
+    fea_radii_m: dict[str, float],
+    *,
+    fea_slot_area_m2: float | None = None,
+    radius_tol_m: float = 5e-5,
+    area_rel_tol: float = 0.01,
+) -> CadVsFeaParityResult:
+    """Verify CAD radii and slot area agree with 2D FEA mesh metadata within tolerance."""
+    r_si = 0.5 * geom.stator_inner_diameter_m
+    r_so = 0.5 * geom.stator_outer_diameter_m
+    r_ri = 0.5 * geom.rotor_inner_diameter_m
+    r_ro = 0.5 * geom.rotor_outer_diameter_m
+
+    if geom.flux_direction == "radial_inner_rotor":
+        cad_body_start = r_si + geom.tooth_tip_height_m + geom.slot_wedge_height_m
+        cad_slot_bot = r_si + geom.slot_depth_m
+        cad_bore_sleeve = r_si - geom.stator_bore_sleeve_thickness_m
+    else:
+        cad_body_start = r_so - geom.tooth_tip_height_m - geom.slot_wedge_height_m
+        cad_slot_bot = r_so - geom.slot_depth_m
+        cad_bore_sleeve = r_so + geom.stator_bore_sleeve_thickness_m
+
+    alias_to_cad: dict[str, float] = {
+        "r_stator_bore": r_si,
+        "r_si": r_si,
+        "r_slot_body_start": cad_body_start,
+        "r_lip_out": cad_body_start,
+        "r_slot_bot": cad_slot_bot,
+        "r_stator_od": r_so,
+        "r_so": r_so,
+        "r_rotor_od": r_ro,
+        "r_sl_out": r_ro,
+        "r_ro": r_ro,
+        "r_rotor_id": r_ri,
+        "r_hub_in": r_ri,
+        "r_ri": r_ri,
+        "r_bore_sleeve_in": cad_bore_sleeve,
+    }
+
+    checked: dict[str, tuple[float, float]] = {}
+    errors: list[str] = []
+    max_err = 0.0
+    for key, fea_val in fea_radii_m.items():
+        if key not in alias_to_cad:
+            continue
+        cad_val = alias_to_cad[key]
+        checked[key] = (cad_val, float(fea_val))
+        err = abs(cad_val - float(fea_val))
+        max_err = max(max_err, err)
+        if err > radius_tol_m:
+            errors.append(
+                f"Radius mismatch for {key}: CAD={cad_val*1e3:.3f} mm vs FEA={float(fea_val)*1e3:.3f} mm "
+                f"(|err|={err*1e3:.3f} mm > {radius_tol_m*1e3:.3f} mm)."
+            )
+
+    area_err_pct: float | None = None
+    if fea_slot_area_m2 is not None:
+        if fea_slot_area_m2 <= 0.0:
+            raise ValueError(f"fea_slot_area_m2 must be > 0, got {fea_slot_area_m2}.")
+        cad_slot_area = _polygon_area(_build_single_slot_points(geom))
+        area_err_pct = abs(cad_slot_area - fea_slot_area_m2) / fea_slot_area_m2 * 100.0
+        if (area_err_pct / 100.0) > area_rel_tol:
+            errors.append(
+                f"Single-slot area mismatch: CAD={cad_slot_area*1e6:.2f} mm^2 vs "
+                f"FEA={fea_slot_area_m2*1e6:.2f} mm^2 ({area_err_pct:.2f}% > {area_rel_tol*100.0:.2f}%)."
+            )
+
+    return CadVsFeaParityResult(
+        passed=len(errors) == 0,
+        max_radius_err_m=max_err,
+        slot_area_rel_err_pct=area_err_pct,
+        checked_radii=checked,
+        errors=tuple(errors),
+    )
 
 
 def build_cad_geometry_from_config(
@@ -755,9 +934,9 @@ def build_cad_geometry_from_config(
     active_stack_length_m: float,
     slot_opening_m: float,
     tooth_tip_height_m: float,
-    slot_depth_m: float,
-    tooth_width_m: float,
-    magnet_thickness_m: float,
+    slot_depth_m: float | None = None,
+    tooth_width_m: float = 0.0,
+    magnet_thickness_m: float = 0.0,
     magnet_pole_arc_ratio: float = 0.85,
     halbach_segments_per_pole: int | None = None,
     sleeve_thickness_m: float | None = None,
@@ -765,9 +944,27 @@ def build_cad_geometry_from_config(
     ipm_v_angle_deg: float = 120.0,
     ipm_bridge_thickness_m: float | None = None,
     shaft_outer_diameter_m: float | None = None,
+    slot_body_height_m: float | None = None,
+    rotor_shaft_interface_type: Literal["direct_shrink_fit", "hub_web"] = "direct_shrink_fit",
+    hub_web_axial_thickness_m: float | None = None,
+    hub_web_lighten_fraction: float = 0.0,
+    bearing_journal_diameter_m: float | None = None,
+    bearing_span_m: float | None = None,
     tolerances: ManufacturingTolerances | None = None,
 ) -> RadialMotorCadGeometry:
-    """Construct a validated RadialMotorCadGeometry directly from DesignRequirements (v2.3)."""
+    """Construct a validated RadialMotorCadGeometry directly from DesignRequirements (v2.3).
+
+    Pass EXACTLY ONE of:
+    - ``slot_depth_m``: TOTAL radial depth from stator bore to slot bottom
+      (``tooth_tip_height_m + wedge_height_m + slot_body_height_m``).
+    - ``slot_body_height_m``: radial height of the winding body ONLY (excluding
+      tooth tip and slot wedge); total ``slot_depth_m`` is computed automatically.
+    """
+    if (slot_depth_m is None) == (slot_body_height_m is None):
+        raise ValueError(
+            "Provide exactly one of slot_depth_m (full depth incl. tooth tip + wedge) "
+            "or slot_body_height_m (winding body only, excl. tooth tip + wedge)."
+        )
     env = cfg.regulatory_envelope
     topo = cfg.machine_topology
     wind = cfg.winding_and_cooling
@@ -775,18 +972,34 @@ def build_cad_geometry_from_config(
     stator = cfg.stator_steel
     mag = cfg.permanent_magnet
 
+    resolved_slot_depth = (
+        slot_depth_m
+        if slot_depth_m is not None
+        else (tooth_tip_height_m + wind.wedge_height_m + float(slot_body_height_m))
+    )
+
     gap_actual = (
         0.5 * (stator_inner_diameter_m - rotor_outer_diameter_m)
         if topo.flux_direction == "radial_inner_rotor"
         else 0.5 * (rotor_inner_diameter_m - stator_outer_diameter_m)
     )
-    if gap_actual < env.mechanical_airgap_min_m - 1e-6:
+    net_clearance = gap_actual - wind.stator_bore_sleeve_thickness_m
+    if net_clearance < env.mechanical_airgap_min_m - 1e-6:
         raise ValueError(
-            f"Derived mechanical airgap {gap_actual:.6f} m < regulatory floor {env.mechanical_airgap_min_m:.6f} m."
+            f"Net mechanical airgap clearance {net_clearance:.6f} m "
+            f"(iron-to-rotor gap {gap_actual:.6f} m - bore sleeve {wind.stator_bore_sleeve_thickness_m:.6f} m) "
+            f"< regulatory floor {env.mechanical_airgap_min_m:.6f} m."
         )
-    resolved_shaft_od = (
-        rotor.shaft_outer_diameter_min_m if shaft_outer_diameter_m is None else shaft_outer_diameter_m
-    )
+    if shaft_outer_diameter_m is not None:
+        resolved_shaft_od = shaft_outer_diameter_m
+    elif (
+        topo.flux_direction == "radial_inner_rotor"
+        and rotor_shaft_interface_type == "direct_shrink_fit"
+        and rotor_inner_diameter_m >= rotor.shaft_outer_diameter_min_m - 1e-9
+    ):
+        resolved_shaft_od = rotor_inner_diameter_m
+    else:
+        resolved_shaft_od = rotor.shaft_outer_diameter_min_m
     if resolved_shaft_od < rotor.shaft_outer_diameter_min_m - 1e-9:
         raise ValueError(
             f"shaft_outer_diameter_m {resolved_shaft_od:.6f} m < minimum {rotor.shaft_outer_diameter_min_m:.6f} m."
@@ -843,7 +1056,7 @@ def build_cad_geometry_from_config(
         slot_opening_m=slot_opening_m,
         tooth_tip_height_m=tooth_tip_height_m,
         slot_wedge_height_m=wind.wedge_height_m,
-        slot_depth_m=slot_depth_m,
+        slot_depth_m=resolved_slot_depth,
         tooth_width_m=tooth_width_m,
         magnet_thickness_m=magnet_thickness_m,
         magnet_pole_arc_ratio=magnet_pole_arc_ratio,
@@ -854,5 +1067,10 @@ def build_cad_geometry_from_config(
         ipm_bridge_thickness_m=ipm_bridge_thickness_m,
         lamination_thickness_m=stator.lamination_thickness_m,
         stacking_factor_kst=stator.stacking_factor_kst,
+        rotor_shaft_interface_type=rotor_shaft_interface_type,
+        hub_web_axial_thickness_m=hub_web_axial_thickness_m,
+        hub_web_lighten_fraction=hub_web_lighten_fraction,
+        bearing_journal_diameter_m=bearing_journal_diameter_m,
+        bearing_span_m=bearing_span_m,
         tolerances=tolerances or ManufacturingTolerances(),
     )

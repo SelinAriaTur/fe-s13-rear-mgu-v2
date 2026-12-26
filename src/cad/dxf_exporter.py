@@ -23,6 +23,7 @@ from src.cad.geometry_model import (
 DXF_LAYERS: dict[str, int] = {
     "STATOR_LAM": 4,       # Cyan
     "ROTOR_CORE": 3,       # Green
+    "HUB_WEB": 3,          # Green (structural web joining shaft to rotor core)
     "MAGNETS": 1,          # Red
     "ROTOR_SLEEVE": 6,     # Magenta
     "SHAFT": 5,            # Blue
@@ -39,6 +40,7 @@ DXF_LAYERS: dict[str, int] = {
 DXF_PREVIEW_LAYER_COLORS: dict[str, str] = {
     "STATOR_LAM": "#006b76",     # Dark teal/cyan
     "ROTOR_CORE": "#1b6e2d",     # Dark forest green
+    "HUB_WEB": "#2e7d32",        # Medium forest green (web section hatch)
     "MAGNETS": "#c62828",        # Crimson red
     "ROTOR_SLEEVE": "#8e24aa",   # Deep purple/magenta
     "SHAFT": "#1565c0",          # Strong cobalt blue
@@ -346,6 +348,45 @@ def _record_dxf(
     )
 
 
+def _add_hub_web_2d(canvas: _DxfCanvas, geom: RadialMotorCadGeometry) -> None:
+    """Draw the radial hub web bridging shaft OD to rotor core ID (with section hatch)."""
+    if not geom.has_hub_web or geom.hub_web_axial_thickness_m is None:
+        return
+    r_in_mm = 0.5 * geom.shaft_outer_diameter_m * 1000.0
+    r_out_mm = 0.5 * geom.rotor_core_inner_diameter_m * 1000.0
+    if r_out_mm <= r_in_mm + 0.05:
+        return
+    canvas.add_circle_2d(Circle2D(center=Point2D(0.0, 0.0), radius_m=0.5 * geom.shaft_outer_diameter_m), "HUB_WEB")
+    canvas.add_circle_2d(Circle2D(center=Point2D(0.0, 0.0), radius_m=0.5 * geom.rotor_core_inner_diameter_m), "HUB_WEB")
+    n_spokes = 24
+    for k in range(n_spokes):
+        ang = k * (2.0 * math.pi / n_spokes)
+        canvas.add_line(
+            r_in_mm * math.cos(ang),
+            r_in_mm * math.sin(ang),
+            r_out_mm * math.cos(ang),
+            r_out_mm * math.sin(ang),
+            "HUB_WEB",
+        )
+    if geom.hub_web_lighten_fraction > 0.0:
+        n_holes = 6
+        annulus_area = math.pi * (r_out_mm**2 - r_in_mm**2)
+        hole_area_each = (annulus_area * geom.hub_web_lighten_fraction) / n_holes
+        r_hole_max = max(0.0, 0.5 * (r_out_mm - r_in_mm) - 1.5)
+        r_hole = min(math.sqrt(hole_area_each / math.pi), r_hole_max)
+        if r_hole > 0.25:
+            r_mid_m = 0.5 * (r_in_mm + r_out_mm) / 1000.0
+            for k in range(n_holes):
+                ang = k * (2.0 * math.pi / n_holes)
+                canvas.add_circle_2d(
+                    Circle2D(
+                        center=Point2D(r_mid_m * math.cos(ang), r_mid_m * math.sin(ang)),
+                        radius_m=r_hole / 1000.0,
+                    ),
+                    "HUB_WEB",
+                )
+
+
 def export_dxf_package(
     geom: RadialMotorCadGeometry,
     output_dir: Path,
@@ -391,14 +432,20 @@ def export_dxf_package(
     c_rot.add_circle_2d(profiles.shaft_outer_circle, "SHAFT")
     if profiles.shaft_inner_circle is not None:
         c_rot.add_circle_2d(profiles.shaft_inner_circle, "SHAFT")
+    _add_hub_web_2d(c_rot, geom)
     r_rot_core_max_mm = 0.5 * geom.rotor_core_outer_diameter_m * 1000.0
     c_rot.add_centerlines(r_rot_core_max_mm)
+    web_suffix = (
+        f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
+        else ""
+    )
     c_rot.add_text(
         -r_rot_core_max_mm,
         -r_rot_core_max_mm - 10.0,
         3.0,
         f"{title_prefix}ROTOR CORE | {geom.rotor_type} | OD={geom.rotor_core_outer_diameter_m*1e3:.2f}mm "
-        f"ID={geom.rotor_core_inner_diameter_m*1e3:.2f}mm",
+        f"ID={geom.rotor_core_inner_diameter_m*1e3:.2f}mm{web_suffix}",
     )
     p_rot = output_dir / "rotor_lamination_2d.dxf"
     fmt = c_rot.write(p_rot)
@@ -490,6 +537,7 @@ def export_dxf_package(
     c_full.add_circle_2d(profiles.shaft_outer_circle, "SHAFT")
     if profiles.shaft_inner_circle is not None:
         c_full.add_circle_2d(profiles.shaft_inner_circle, "SHAFT")
+    _add_hub_web_2d(c_full, geom)
     r_hs_mm = 0.5 * geom.housing_outer_diameter_m * 1000.0
     c_full.add_centerlines(r_hs_mm)
     bore_slv_suffix = ""
@@ -499,13 +547,18 @@ def export_dxf_package(
             f" t_slv={geom.stator_bore_sleeve_thickness_m*1e3:.3f}mm "
             f"g_clear={g_clear_mm:.3f}mm"
         )
+    full_web_suffix = (
+        f" web={geom.hub_web_axial_thickness_m*1e3:.1f}mm"
+        if geom.has_hub_web and geom.hub_web_axial_thickness_m is not None
+        else ""
+    )
     c_full.add_text(
         -r_hs_mm,
         -r_hs_mm - 12.0,
         3.5,
         f"{title_prefix}ASSEMBLY CROSS SECTION | {geom.flux_direction} / {geom.rotor_type} | "
         f"L_stk={geom.active_stack_length_m*1e3:.2f}mm g={geom.airgap_mechanical_m*1e3:.3f}mm"
-        f"{bore_slv_suffix}",
+        f"{bore_slv_suffix}{full_web_suffix}",
     )
     p_full = output_dir / "motor_cross_section_2d.dxf"
     fmt = c_full.write(p_full)
