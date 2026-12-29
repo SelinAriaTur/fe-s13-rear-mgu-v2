@@ -49,6 +49,8 @@ from src.fea.em_analysis import (
     axial_magnet_eddy_3d_audit_detailed,
     check_core_loss_freq_extrapolation,
     check_torque_consistency,
+    compute_bulk_tooth_yoke_b_steel,
+    compute_duty_cycle_lut_currents,
     compute_stepping_plan,
     estimate_pwm_carrier_core_loss_w_kg,
     estimate_skew_axial_thrust_n,
@@ -577,18 +579,23 @@ def generate_field_contour_plot(
     fig, axes = plt.subplots(2, 2, figsize=(13.5, 10.5), dpi=180)
     fig.suptitle("FE_S13_Rear_MGU_v2 — Stage 6.3b Flux Density, Torque Ripple & NVH Radial Force Audit", fontsize=13, fontweight="bold")
 
-    # Panel 1: Rated load |B_steel| on 90-deg sector mesh
-    ax1 = axes[0, 0]
+    # Shared |B| colour scale across rated (Panel 1) and fault (Panel 2) contour plots
     assert rated_step0.fields is not None and rated_step0.fields.iron_bx is not None
     fe_bg = np.hypot(rated_step0.fields.iron_bx, rated_step0.fields.iron_by)
     fe_bs = _recover_b_steel_array(fe_bg, h_table, bg_table, k_st)
+    ff_bg = np.hypot(worst_fault_full.iron_bx, worst_fault_full.iron_by)
+    ff_bs = _recover_b_steel_array(ff_bg, h_table, bg_table, k_st)
+    vmax_shared = max(2.4, math.ceil(max(float(np.max(fe_bs)), float(np.max(ff_bs))) * 10.0) / 10.0)
+
+    # Panel 1: Rated load |B_steel| on 90-deg sector mesh
+    ax1 = axes[0, 0]
     vals1: dict[int, np.ndarray] = {6: fe_bs}
     tags1 = {6}
     if rated_step0.fields.mag_elems:
         for mtag, (_, _, _, mbx, mby, _) in rated_step0.fields.mag_elems.items():
             vals1[mtag] = np.hypot(mbx, mby)
             tags1.add(mtag)
-    pc1 = _build_tri_collection(sector_msh_path, tags1, vals1, cmap="inferno", vmin=0.0, vmax=2.4)
+    pc1 = _build_tri_collection(sector_msh_path, tags1, vals1, cmap="inferno", vmin=0.0, vmax=vmax_shared)
     ax1.add_collection(pc1)
     ax1.set_aspect("equal")
     ax1.set_xlim(-2, 98)
@@ -601,14 +608,12 @@ def generate_field_contour_plot(
 
     # Panel 2: Full-360 asymmetrical fault |B_steel| contour
     ax2 = axes[0, 1]
-    ff_bg = np.hypot(worst_fault_full.iron_bx, worst_fault_full.iron_by)
-    ff_bs = _recover_b_steel_array(ff_bg, h_table, bg_table, k_st)
     vals2: dict[int, np.ndarray] = {6: ff_bs}
     tags2 = {6}
     for mtag, (_, _, _, mbx, mby, _) in worst_fault_full.mag_elems.items():
         vals2[mtag] = np.hypot(mbx, mby)
         tags2.add(mtag)
-    pc2 = _build_tri_collection(full_msh_path, tags2, vals2, cmap="inferno", vmin=0.0, vmax=3.0)
+    pc2 = _build_tri_collection(full_msh_path, tags2, vals2, cmap="inferno", vmin=0.0, vmax=vmax_shared)
     ax2.add_collection(pc2)
     ax2.set_aspect("equal")
     ax2.set_xlim(-98, 98)
@@ -1095,7 +1100,6 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
         shaft_cte_per_k=11.3e-6,
         shaft_poisson=0.27,
         hub_poisson=0.34,
-        max_assembly_temp_c=350.0,
     )
     shaft_hub_kw["outer_yield_pa"] = rcs.yield_strength_pa * HUB_HOT_YIELD_DERATE_FACTOR
     shaft_hub_kw["t_inner_cold_c"] = reg.t_ambient_min_c
@@ -1996,21 +2000,100 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
     tr_stall = solve_lptn_transient(lptn_params, loss_pk_fea, ss_180.temperatures_c, duration_s=3.0, scenario="locked_rotor_stall", single_phase_stall_concentration=True, num_phases=m_ph, br_temp_coef_pct_per_k=pm.temp_coef_br_pct_per_k, t_mag_ref_c=t_hot_pm)
     tr_soak = solve_lptn_transient(lptn_params, loss_180_fea, tr_pk.final_temperatures_c, duration_s=120.0, scenario="heat_soak_back", br_temp_coef_pct_per_k=pm.temp_coef_br_pct_per_k, t_mag_ref_c=t_hot_pm)
 
-    # Repeating 90 s Formula E race duty cycle with FEA-scaled iron & eddy losses
+    # Peak-torque bulk tooth/yoke B_steel extraction (DEC-076 Gate 7 saturation provenance)
+    peak_pt = solve_lut_mtpa_fw_trajectory(
+        id_grid, iq_grid, pd_hot, pq_hot, reg.base_speed_rpm, 1e6, v_ph_min_pk, i_max_pk, r_ph_hot, p, num_phases=m_ph
+    )
+    r_peak_0 = _solve_worker(
+        dict(
+            base_task,
+            shift_nodes=0,
+            i_d_pk_a=peak_pt.i_d_pk_a,
+            i_q_pk_a=peak_pt.i_q_pk_a,
+            temp_c=t_hot_pm,
+            br_t=br_hot,
+            return_iron_b=True,
+        )
+    )
+    assert r_peak_0.fields is not None and r_peak_0.fields.iron_xc is not None
+    assert r_peak_0.fields.iron_yc is not None and r_peak_0.fields.iron_area is not None
+    assert r_peak_0.fields.iron_bx is not None and r_peak_0.fields.iron_by is not None
+    bh_h_raw: list[float] = []
+    bh_b_raw: list[float] = []
+    with bh_csv.open("r", encoding="utf-8", newline="") as f_bh:
+        for row_bh in csv.DictReader(f_bh):
+            bh_h_raw.append(float(row_bh["h_a_m"]))
+            bh_b_raw.append(float(row_bh["b_t"]))
+    peak_b_res = compute_bulk_tooth_yoke_b_steel(
+        np.column_stack([r_peak_0.fields.iron_xc, r_peak_0.fields.iron_yc]),
+        r_peak_0.fields.iron_area,
+        np.column_stack([r_peak_0.fields.iron_bx, r_peak_0.fields.iron_by]),
+        num_slots=int(g["num_slots"]),
+        r_tooth_body_inner_m=float(sector_meta["radii_m"]["r_cu_in"]),
+        r_tooth_body_outer_m=float(sector_meta["radii_m"]["r_slot_bot"]) - 0.001,
+        r_yoke_inner_m=float(sector_meta["radii_m"]["r_slot_bot"]),
+        r_yoke_outer_m=float(sector_meta["radii_m"]["r_stator_od"]),
+        k_st=k_st,
+        bh_h_a_m=bh_h_raw,
+        bh_b_steel_t=bh_b_raw,
+    )
+    peak_torque_saturation: dict[str, Any] = {
+        "flux_density_source": "fea",
+        "flux_density_operating_point": "peak_torque",
+        "flux_density_torque_nm": float(r_peak_0.t_arkkio_nm),
+        "flux_density_current_arms": float(math.hypot(peak_pt.i_d_pk_a, peak_pt.i_q_pk_a) / math.sqrt(2.0)),
+        "flux_density_speed_rpm": float(reg.base_speed_rpm),
+        "flux_density_magnet_temp_c": float(t_hot_pm),
+        "i_d_pk_a": float(peak_pt.i_d_pk_a),
+        "i_q_pk_a": float(peak_pt.i_q_pk_a),
+        "stator_tooth_b_steel_t": float(peak_b_res.b_tooth_bulk_t),
+        "stator_yoke_b_steel_t": float(peak_b_res.b_yoke_bulk_t),
+        **asdict(peak_b_res),
+    }
+
+    # Repeating 90 s Formula E race duty cycle with LUT MTPA/FW currents and speed-dependent losses
+    op_currents = compute_duty_cycle_lut_currents(
+        duty.operating_points,
+        id_grid,
+        iq_grid,
+        pd_hot,
+        pq_hot,
+        v_dc_bus_v=el.v_dc_bus_min_v,
+        inverter_modulation_index_max=el.inverter_modulation_index_max,
+        i_phase_max_arms=el.i_phase_max_arms,
+        r_phase_ohm=r_ph_hot,
+        pole_pairs=p,
+        num_phases=m_ph,
+        winding_connection=wc.winding_connection,
+    )
     schedule = []
-    for op in duty.operating_points:
+    for op, op_cur in zip(duty.operating_points, op_currents):
         t_seg = 90.0 * op.weight
-        i_q_op = abs(op.torque_nm) / (0.5 * m_ph * p * psi_f_fea_hot)
-        i_rms_op = i_q_op / math.sqrt(2.0)
-        p_cu_op = m_ph * (i_rms_op**2) * r_ph_hot
-        sc_f = (op.speed_rpm / reg.base_speed_rpm) ** 1.45
+        p_cu_op = m_ph * (op_cur.i_phase_rms_a**2) * r_ph_hot
+        f_e_op = max(p * op_cur.speed_rpm / 60.0, 1.0)
+        ac_cu_op = evaluate_ac_copper_loss(
+            conductor_type=wc.conductor_type,
+            strand_or_bar_height_m=wc.strand_or_bar_height_m,
+            slot_width_m=g["slot_body_width_m"],
+            frequency_hz=f_e_op,
+            temp_c=t_hot_cu,
+            n_layers_radial=wc.coils_per_slot_layers or 2,
+            end_winding_to_slot_length_ratio=ew_ratio,
+            f_sw_hz=el.f_switching_pwm_hz,
+            i_ripple_to_fund_ratio=pwm_rip.i_ripple_to_fund_ratio,
+            b_fringing_slot_opening_pk_t=0.35 * b_gap_pk_max,
+        )
+        ac_frac_op = (ac_cu_op.k_ac_total_fund - 1.0) + ac_cu_op.pwm_loss_fraction_of_dc
+        sc_f = (op_cur.speed_rpm / reg.base_speed_rpm) ** 1.45
+        eddy_spd_scale = 0.5 + 0.5 * (op_cur.speed_rpm / reg.base_speed_rpm)
         schedule.append(
             (
                 t_seg,
                 _lptn_loss_bundle(
                     p_cu_op, p_fe_yoke_rated_w * sc_f, p_fe_tooth_rated_w * sc_f, p_fe_pwm_w,
-                    p_mag_eddy_3d_w, p_slv_eddy_2d_w, 15.0 * (op.speed_rpm / 8000.0) ** 2.6,
-                    155.0 * (op.speed_rpm / 8000.0) ** 1.35, op.speed_rpm, ac_frac_rated,
+                    p_mag_eddy_3d_w * eddy_spd_scale, p_slv_eddy_2d_w * eddy_spd_scale,
+                    15.0 * (op_cur.speed_rpm / 8000.0) ** 2.6,
+                    155.0 * (op_cur.speed_rpm / 8000.0) ** 1.35, op_cur.speed_rpm, ac_frac_op,
                 ),
             )
         )
@@ -2206,7 +2289,9 @@ def run_prompt_6_3b(project_root: Path | str | None = None, *, max_workers: int 
             "onb_chf_ss": asdict(onb_ss),
             "onb_chf_pk": asdict(onb_pk),
             "onb_chf_pk_adiabatic_ceiling": asdict(onb_pk_adiabatic),
+            "duty_cycle_lut_currents": [asdict(c) for c in op_currents],
         },
+        "peak_torque_saturation": peak_torque_saturation,
         "demag_knees": {"hot_200c": knees_200, "cold_20c_floor": knees_cold},
         "demag_fault_cases": demag_rows,
         "recoil_fea_resolves": recoil_resolve_results,

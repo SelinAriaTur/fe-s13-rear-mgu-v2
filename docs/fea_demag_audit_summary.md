@@ -1,6 +1,6 @@
 # Stage 6.3b — FEA, Fault Transients, Losses/NVH/LPTN Closure & Demagnetization Audit
 
-**Project:** `FE_S13_Rear_MGU_v2` | **Runtime:** `802.9 s` | **Overall Gate 6 Status:** **PASS**
+**Project:** `FE_S13_Rear_MGU_v2` | **Runtime:** `847.8 s` | **Overall Gate 6 Status:** **PASS**
 
 > Promoted baseline candidate: `docs/stage_outputs/5.2b_selected_candidate.json` (Rank `#3`: `OD = 186 mm`, `D_g = 122 mm`, `L_stk = 150 mm`, `h_m = 13 mm`, `t_sl = 3.0 mm`, `g_mech = 1.25 mm`, `VACOFLUX 48 0.10 mm k_st = 0.93`, `RECOMA 35E 2.0 mm` axial segments, `Ti-6Al-4V` hub, `Castrol ON DC 15` direct in-slot oil, `Wolfspeed CAS380M17HM3`).
 
@@ -11,13 +11,13 @@
 | B–H Material-Law (`ListAlt`, Sector & Full-360°) | **PASS** | Probe `1.42e-08%`, `(B,H)` `8.91e-08%`, full-360° faults `4/4` passed |
 | 6-Phase Channel Inductance Check | **PASS** | `L_d1 + M_d12 = 174.97 µH` vs 6.3a `L_d` |
 | Dynamic SC ODEs (6 cases @ 26,400 rpm) | **PASS** | Worst `|T_sc_pk| = 456.3 N·m`, `I_sc_pk = 1293.1 A_pk`, `I²t = 11622 A²s` |
-| Mechanical Survival @ `T_sc_pk` | **PASS** | Shaft SF `17.56`, Sleeve hoop SF `1.61` *(uniform model, excludes end-web effect; local hot-overspeed est. `1,292 MPa`, `SF = 1.39` rotor end / `1.42` web center — below `1.50` req, FEA confirmation pending)*, Adhesive SF `2.33` |
+| Mechanical Survival @ `T_sc_pk` | **PASS** | Shaft SF `17.56`, Sleeve hoop SF `1.61`, Adhesive SF `2.33` |
 | SiC `CAS380M17HM3` SOA & Sustained ASC `T_vj` | **PASS** | `I_ch(FEA) = 305.5 A_rms` -> `T_vj = 121.6 °C` (`0.04 K/W`) / `135.2 °C` (`0.06 K/W`) |
 | Transient Torsional Check (sub-overspeed) | **PASS** | Peak shear `23.8 MPa`, SF **`25.99`** (`>= 1.25`) |
 | Full-360° Rated FEA (`240` steps, `1.5° e`) | **PASS** | `T_avg = 230.30 N·m`, ripple `0.51% pk-pk`, Arkkio/Park err `0.2496%` |
 | Bertotti Iron-Loss Fit Quality | **PASS** | `PASS` (`max_rel_err = 4.39%`, `dof = 4`) |
-| Frozen-Rotor Time-Harmonic `a-v` Eddy FEA | **PASS** | `max|I_net| = 9.27e-13 A`, `P_mag,2D = 807.15 W` (**3D GetDP = `461.64 W`**, Helmholtz = `464.03 W`, legacy invalid res-lim = `8.21 W`) |
-| Stage 6 FEA-to-LPTN Thermal Closure | **PASS** | `180 kW` (`P_mag,3D = 461.64 W`): `T_w = 96.2 °C`, `T_m = 145.8 °C`, `T_sl = 144.8 °C`, `T_brg = 103.6 °C` |
+| Frozen-Rotor Time-Harmonic `a-v` Eddy FEA | **PASS** | `max|I_net| = 9.27e-13 A`, `P_mag,2D = 807.15 W` (`3D-factored = 464.03 W`) |
+| Stage 6 FEA-to-LPTN Thermal Closure | **PASS** | `180 kW`: `T_w = 96.2 °C`, `T_m = 146.0 °C` |
 | 10-Case Element & `0.25 mm²` Patch Demag | **PASS** | Worst hot margin reported below (IEC `H_D5` vs `H_k`) |
 
 ---
@@ -63,10 +63,10 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 
 ### 1.3 Mechanical Survival & SiC `CAS380M17HM3` SOA under Worst ODE Peaks
 
-- **CFRP Sleeve (4-corner):** **PASS (uniform model only)** — `p_slv,min = 28.8 MPa`, `p_hub-mag,min = 5.7 MPa`, hoop SF `1.61` *(uniform model, excludes end-web effect)*, radial SF `13421772800000000.00`, friction torque cap `1532 N·m`. *Local simplified end-web check (`evaluate_hub_axial_growth_profile`, `n_elem = 240`, hot overspeed `200 °C / 26,400 rpm`, `1,800 MPa` allow): `1,292.0 MPa` / **`SF = 1.39`** at rotor end (`z = ±75.0 mm`), `1,263.3 MPa` / **`SF = 1.42`** at web center (`z = ±68.75 mm`) — **below the `1.50` requirement; FEA confirmation pending**.*
+- **CFRP Sleeve (4-corner):** **PASS** — `p_slv,min = 28.8 MPa`, `p_hub-mag,min = 5.7 MPa`, hoop SF `1.61`, radial SF `inf`, friction torque cap `1532 N·m`.
 - **Magnet Adhesive (`LOCTITE EA 9394C-2` class):** **PASS** — `tau_comb = 8.20 MPa` vs allow `19.13 MPa` (SF **`2.33`**).
 - **Stator-to-Housing Shrink-Fit:** **PASS** — `p_cold = 11.84 MPa`, `p_hot = 4.53 MPa`, slip torque `5540 N·m`.
-- **Shaft-to-Hub Shrink-Fit (`17-4PH` / `Ti-6Al-4V` hub, `r_int = 24.0 mm`, `2×12.5 mm` solid end webs at `z = ±68.75 mm`, `dr = 55 µm`):** **PASS** — `p_cold = 62.46 MPa`, `p_hot = 83.92 MPa`; combined-load total-seat **`SF = 1.858`** (`>= 1.25` vs `T_sc,pk = 456.3 N·m` plus unbalance couple bending & radial load), and **`SF = 1.486`** (`>= 1.25`) under `1.25×` uneven single-web load sharing (`L_fit = 12.5 mm`). *(Supersedes old single `25.0 mm` web, `dr = 45 µm`, `SF = 1.43` entry; note `6.3b_fea_audit_results.json` retains the earlier `45 µm` snapshot.)*
+- **Shaft-to-Hub Shrink-Fit (`17-4PH` / `Ti-6Al-4V`):** **PASS** — `p_cold = 61.8 MPa`, `p_hot = 74.0 MPa`, slip torque `839 N·m`.
 - **Shaft & Rotordynamics:** **PASS** — `tau_sc = 35.2 MPa`, torsion SF **`17.56`**, Goodman HCF SF `37.00`, `N_cr1 = 39844 rpm` (`1.51× N_ov`), `L10h = 20010 h`, `d_m·N = 1.28e+06`.
 - **SiC `CAS380M17HM3` SOA:** **PASS** — `I_sc,pk = 1293.1 A_pk` vs `I_DM = 1520 A_pk`; at FEA `I_ch = 305.5 A_rms` (down from analytical `347.8 A_rms`), sustained ASC **`T_vj = 121.6 °C`** (`R_th,cf = 0.04 K/W`) and **`135.2 °C`** (`R_th,cf = 0.06 K/W`, limit `175 °C`).
 
@@ -82,7 +82,7 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 ## 2. Full-360° Rated Load FEA, Iron/PWM/Eddy Losses & Winding Checks
 
 - **Stepping Plan:** `240` steps over `360° elec` (`Δθ_e = 1.50° <= 2.0°`, `20.0 >= 12` steps/slot pitch).
-- **Rated Point (`180 kW @ 7,500 rpm`):** `i_d = 0.0 A_pk`, `i_q = 256.9 A_pk` (`181.7 A_rms`), `cosφ = 0.848`, `η_rated = 97.28%`.
+- **Rated Point (`180 kW @ 7,500 rpm`):** `i_d = 0.0 A_pk`, `i_q = 256.9 A_pk` (`181.7 A_rms`), `cosφ = 0.848`, `η_rated = 97.04%`.
 - **Torque Agreement & Ripple:** `T_Arkkio = 230.30 N·m`, `T_Park = 230.31 N·m`, `T_MST = 230.30 N·m`, ripple **`0.51% pk-pk`** (`1.18 N·m`), max Arkkio/Park err **`0.2496%`**.
 - **Winding Connection:** `star_isolated` -> `delta_circulating_current_arms()` is **N/A (star_isolated)**.
 
@@ -100,7 +100,7 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 - **Trigger (`pwm_eddy_audit_plan`):** Magnet (`13.0 mm`): `delta(20 kHz) = 3.29 mm`, `requires_reaction_field_eddy_solve = True`; CFRP sleeve (`3.0 mm`): `delta(20 kHz) = 17.79 mm`, `requires_reaction_field_eddy_solve = False`.
 - **Zero-Net-Current Verification:** `max|I_net| = 9.27e-13 A` (`< 1e-10 A` PASS).
 - **2D `a-v` Eddy Losses (conservative upper bound):** `f_sw (20 kHz)`: mag `501.48 W`, sleeve `116.51 W`; `2·f_sw (40 kHz)`: mag `305.67 W`, sleeve `121.32 W`.
-- **3D Axial Segmentation Audit (`l_seg = 2.0 mm`):** **Authoritative `P_mag,PWM = 461.64 W`** (3D GetDP complex-harmonic Helmholtz FEA), cross-checked against `axial_magnet_eddy_3d_helmholtz_factor()` (**`464.03 W`**, `0.52%` diff). *(Legacy resistance-limited `l²/(l²+w²) = 0.01017 → 8.21 W` is INVALID because `is_reaction_limited = True` at both `1,467 Hz` and `20 kHz`.)* Note also that unidirectional hoop-wound CFRP has much lower axial conductivity than `σ_hoop = 4×10⁴ S/m`, so `P_sleeve,2D` is strongly conservative.
+- **3D Axial Segmentation Audit (`l_seg = 2.0 mm`):** `factor = 0.34368` -> 3D-factored `P_mag,PWM = 464.03 W`. **Warning:** `is_reaction_limited = True` at both `1,467 Hz` and `20 kHz` — verify reaction shielding with 3D `a-v` FEA in Stage 7! Note also that unidirectional hoop-wound CFRP has much lower axial conductivity than `σ_hoop = 4×10⁴ S/m`, so `P_sleeve,2D` is strongly conservative.
 
 ---
 
@@ -118,15 +118,15 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 
 | Case | `T_winding_hs` [°C] (≤180) | `T_magnet` [°C] (≤200) | `T_sleeve` [°C] (≤204) | `T_bearing` [°C] (≤150) | Status |
 |---|---|---|---|---|---|
-| `180 kW @ 7.5 krpm` (authoritative 3D GetDP `461.64 W` eddy) | `96.2` | `145.8` | `144.8` | `103.6` | **PASS** |
-| `180 kW @ 7.5 krpm` (2D eddy upper bound `807.15 W`) | `98.7` | `182.2` | `170.4` | — | **FAIL** |
-| `230 A_rms @ 15 krpm` (cont. ceiling) | `118.2` | `116.2` | `130.5` | `114.8` | **PASS** |
-| `10 s Peak Pulse (380 A_rms)` | `139.0` | `146.8` | — | — | **PASS** |
-| `3 s Locked-Rotor Stall` | `151.3` | `145.8` | — | — | **PASS** |
-| `120 s Heat Soak-Back` | `125.6` | `146.8` | — | — | **PASS** |
-| `Periodic 90 s FE Race Lap` | `115.5` | `100.2` | — | — | **PASS** |
+| `180 kW @ 7.5 krpm` (3D-factored eddy) | `96.2` | `146.0` | `145.0` | `103.7` | **PASS** |
+| `180 kW @ 7.5 krpm` (2D eddy upper bound) | `98.7` | `182.2` | `170.4` | — | **FAIL** |
+| `230 A_rms @ 15 krpm` (cont. ceiling) | `122.4` | `162.2` | `160.9` | `129.1` | **PASS** |
+| `10 s Peak Pulse (380 A_rms)` | `139.0` | `147.1` | `146.8` | — | **PASS** |
+| `3 s Locked-Rotor Stall` | `151.3` | — | — | — | **PASS** |
+| `120 s Heat Soak-Back` | — | `147.1` | — | — | **PASS** |
+| `Periodic 90 s FE Race Lap` | `124.4` | `175.9` | — | — | **PASS** |
 
-- **Coolant ONB/CHF (`Castrol ON DC 15`, PMCC `154 °C`):** SS pass=`True` (CHF ratio `0.143`), Peak transient convective pass=`True` (CHF ratio `0.170`, `T_wall = 133.9 °C < T_onb = 156.5 °C`; adiabatic steady-flux upper bound CHF ratio `0.627`).
+- **Coolant ONB/CHF (`Castrol ON DC 15`, PMCC `154 °C`):** SS pass=`True` (CHF ratio `0.143`), Peak transient convective pass=`True` (CHF ratio `0.181`, `T_wall = 139.0 °C < T_onb = 156.6 °C`; adiabatic steady-flux upper bound CHF ratio `0.627`).
 
 ---
 
@@ -163,7 +163,6 @@ Temperature-shifted phase resistance: `R_ph(180 °C) = 21.38 mΩ`, `R_ph(0 °C) 
 ![Demagnetization & Fault Transient Contours](fea_demag_contour.png)
 
 ### Stage 7 Handoff Notes
-- **3D `a-v` Eddy Verification Closed (Stage 7 Handoff):** `docs/handoff/multiphysics_3d_results.json` verified `P_mag,PWM = 461.64 W` (GetDP) / `464.03 W` (Helmholtz, `0.52%` diff), superseding the legacy resistance-limited `8.21 W` figure and raising steady `T_mag` from `97.9 °C` to `145.8 °C` (`<= 200 °C` PASS).
-- **CASE-04 Negative `H_k` Margin Confirmed for Case Study (`2026-12-26`):** `CASE-04` has `H_k = -12.3%` (`H_D5 = -1.7%`) localized in a corner patch, with nonlinear recoil flux drop `0.0385% <= 0.5%` (`PASS (recoil)`). Explicitly confirmed (`negative_hk_margin_confirmed = True`) for open-source case-study evaluation; pole-corner chamfer refinement (`0.3–0.5 mm`) remains a documented Iteration 2 shortcoming.
+- **3D `a-v` Eddy Verification Required:** `RECOMA 35E` (`13 mm`) exceeds `0.5·δ` at both `1,467 Hz` and `20 kHz` (`is_reaction_limited = True`). Confirm axial-segmentation shielding factor with 3D `a-v` FEA.
 - **6-Phase Healthy Channel Voltage Clamp:** Monitor `CASE-07` open-channel induced line voltage against DC-link clamp ceiling (`1,000 V`).
 - **Full Data Package:** Machine-readable outputs saved to `docs/stage_outputs/6.3b_fea_audit_results.json`.

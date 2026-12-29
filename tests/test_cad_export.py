@@ -704,9 +704,29 @@ def test_slot_body_height_and_fea_parity_checker() -> None:
         "r_sl_out": 0.5 * g.rotor_outer_diameter_m,
         "r_bore_sleeve_in": r_si - g.stator_bore_sleeve_thickness_m,
     }
-    assert verify_cad_matches_fea_geometry(g, good_radii).passed is True
+    # Without fea_magnet_segments, PM rotor parity stays PENDING (None), never PASS (True).
+    res_missing_ang = verify_cad_matches_fea_geometry(g, good_radii)
+    assert res_missing_ang.passed is None
+    assert res_missing_ang.magnet_angles_verified is False
+
+    # With matching per-magnet angles, parity passes (True).
+    from src.cad.geometry_model import extract_cad_magnet_blocks
+
+    good_segs = [
+        {
+            "index": b.index,
+            "theta_center_deg": b.theta_center_deg,
+            "m_angle_from_radial_deg": b.m_angle_from_radial_deg,
+            "m_global_angle_deg": b.m_global_angle_deg,
+        }
+        for b in extract_cad_magnet_blocks(g)
+    ]
+    res_ok = verify_cad_matches_fea_geometry(g, good_radii, fea_magnet_segments=good_segs)
+    assert res_ok.passed is True
+    assert res_ok.magnet_angles_verified is True
+
     bad_radii = dict(good_radii, r_slot_bot=r_si + g.slot_depth_m - 0.0027)
-    res_bad = verify_cad_matches_fea_geometry(g, bad_radii)
+    res_bad = verify_cad_matches_fea_geometry(g, bad_radii, fea_magnet_segments=good_segs)
     assert res_bad.passed is False
     assert any("r_slot_bot" in e for e in res_bad.errors)
 

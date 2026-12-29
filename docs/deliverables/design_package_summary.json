@@ -2,21 +2,21 @@
   "doc_control": {
     "report_id": "FE_S13_Rear_MGU_v2-DR-v1",
     "revision": "v1.0",
-    "date_utc": "2026-12-26T14:49:12Z",
+    "date_utc": "2026-12-29T21:49:44Z",
     "author": "EM-Design-Workflow Agent",
     "reviewer": "AI agent (no PE review)",
-    "library_lock_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
+    "library_lock_sha": "ef7d5a6436cfc5298cd0fed764b3ece6b57d2bf3",
     "design_status": "CANDIDATE_REVIEW",
     "input_artifact_hashes": {
-      "config/design_requirements.json": "889c73fdccd3d7870b360b812112107d4cda257e9c602f4998db980c9bffac6b",
+      "config/design_requirements.json": "33f67d73e59b3b215019f93f21e02a812abb46527ea88e07757dde2c3c39d291",
       "docs/stage_outputs/5.2b_selected_candidate.json": "69edd8fb9179b329eddd2aec390885342e2e13f2aa3bfc2c9cf397b5509322ba",
       "docs/stage_outputs/6.2_mesh_metadata.json": "565322a64a2e81dcbe56c8097674b8b3ca4f79bb79737c010b1e21c1ba56b438",
       "docs/stage_outputs/6.3a_checkpoint_summary.json": "b5b6075d427d4f8a07b75fc77486fc917a1def110cce15c0e36347c9d162083e",
-      "docs/stage_outputs/6.3b_fea_audit_results.json": "aa9fc388280a091ddf06e18ead3056706c8411c178fb20fe99bb59faf6be0710",
-      "docs/stage_outputs/7.1_pareto_efficiency_dfm.json": "fd3ebb7f109871223ac30061ba64accc4dc91af3a853a27114e7e6e15fc5fb05",
+      "docs/stage_outputs/6.3b_fea_audit_results.json": "65ab35dd4cd08cbd728a5b6cb40b9f09f8562b5b64dbae6ed9bf0295c04b1a40",
+      "docs/stage_outputs/7.1_pareto_efficiency_dfm.json": "fef4c8f46466c8a29feec721783455113e8a570719ce35c4b10305ae70c6c397",
       "docs/handoff/multiphysics_3d_results.json": "312307579bd99c1b8fb5b918c37e32b3e4fad2fb437908a4877eb3d56ccc1d0e",
       "docs/handoff/detailed_bom_rollup.csv": "3016be6f03bfe07d16b6c43b5d20a5ce350f3c68efe1eb9d539e7ddf3b72d522",
-      "library_lock.json": "f4a9ef46ac9b36533835eabfb91937391223af769c581bc1abe7f6b4efbe66a6"
+      "library_lock.json": "a3cf9bf0d2c459f37f9143aeef7409fe351cefb21fc28b080353b8231e97d627"
     }
   },
   "requirements": {
@@ -29,7 +29,7 @@
     },
     "library_provenance": {
       "upstream_repo": "EM-Design-Workflow",
-      "upstream_commit_sha": "4716233ffe2e5a12589a76589e8c1ea45ed35dd3",
+      "upstream_commit_sha": "ef7d5a6436cfc5298cd0fed764b3ece6b57d2bf3",
       "library_lock_file": "library_lock.json"
     },
     "machine_topology": {
@@ -140,7 +140,7 @@
       "stacking_factor_kst": 0.93,
       "mass_density_kg_m3": 8120.0,
       "electrical_resistivity_ohm_m": 4.2e-7,
-      "b_saturation_knee_t": 2.3,
+      "b_saturation_knee_t": 2.15,
       "reference_core_loss": {
         "b_peak_t": 1.5,
         "frequency_hz": 1000.0,
@@ -590,7 +590,7 @@
       "constraint_id": "REG-21",
       "parameter": "External / Structural Metallic & Composite Material Caps",
       "required_limit": "Metallic specific yield modulus `<= 40 GPa/(g/cm³)` (FIA Test Proc. 03/02); Mg sheet `>= 3 mm`; Cu-Be `<= 2.5%` wt Be; Ni alloys `50% < Ni < 69%`; Ti forbidden on `< 15 mm` male fasteners (excl. common package); PAN CFRP tensile modulus `<= 550 GPa`, density `<= 1,920 kg/m³` (`1.92 g/cm³`), UD/planar prepreg, no CNTs, matrix strictly epoxy / cyanate ester / bismaleimide",
-      "achieved_value": "Al 7075-T6 housing, Ti-6Al-4V Grade 5 (AMS 4928) hub (E/rho=25.69 <= 40), 17-4PH Stainless (UNS S17400, Cond. H925) shaft (E/rho=25.29 <= 40), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate sleeve (rho=1580 <= 1920 kg/m3, E=165 <= 550 GPa, t=3.0 mm, SF=1.61 >= 1.50, CNT banned=True)",
+      "achieved_value": "Al 7075-T6 housing, Ti-6Al-4V Grade 5 (AMS 4928) hub (E/rho=25.69 <= 40), 17-4PH Stainless (UNS S17400, Cond. H925) shaft (E/rho=25.29 <= 40), PAN IM7/T1000G + CYCOM 5250-4 BMI Laminate sleeve (rho=1580 <= 1920 kg/m3, E=165 <= 550 GPa, t=3.0 mm, SF=1.61 [uniform model, excludes end-web effect] >= 1.50, CNT banned=True)",
       "status": "PASS",
       "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 17.1, pp. 52–53",
       "source_category": "statutory",
@@ -720,7 +720,7 @@
       "constraint_id": "REG-34",
       "parameter": "Peak Drive/Regen Power & Race Net Energy Caps",
       "required_limit": "Rear PWT `<= 350,000 W` (`350 kW`) discharge (`~334.4 kW` shaft out) & `<= 350,000 W` (`350 kW`) regen (`~366.3 kW` shaft in) at RESS DC terminals; car total `600 kW` (Qualy, Attack Mode, Standing Start, FP final 15 min) / `450 kW` (Race Mode, FP first 30 min) / `700 kW` regen (`350 F + 350 R`); race net energy `<= 51.25 kWh` (`184.5 MJ`) + `<= 3.50 kWh` Pit Boost + `<= 1.20 kWh` DC-DC (`<= 3.0 kW` green / `<= 1.2 kW` FCY-SC)",
-      "achieved_value": "Unthrottled LUT peak 352.7 kW shaft @ 7500 rpm; OP1_LAUNCH_EXIT=347.7 kW shaft / 369.6 kW est. RESS DC (> 350.0 kW DC cap); OP5_PEAK_REGEN=349.2 kW shaft / 340.2 kW est. RESS DC (<= 350.0 kW); no MCU DC-power-limiter control spec or race energy telemetry cited on disk",
+      "achieved_value": "Unthrottled LUT peak 352.7 kW shaft @ 7500 rpm; OP1_LAUNCH_EXIT=347.7 kW shaft / 369.7 kW est. RESS DC (> 350.0 kW DC cap); OP5_PEAK_REGEN=349.2 kW shaft / 340.5 kW est. RESS DC (<= 350.0 kW); no MCU DC-power-limiter control spec or race energy telemetry cited on disk",
       "status": "NOT_VERIFIED",
       "citation": "`FIA_FE-Technical-Regulations_2026-2027-S13-V22.pdf`, Art. 7.4–7.5, pp. 21–22; `FIA_FE-Sporting-Regulations_2026-2027.pdf`, Art. 22.3, p. 28; Art. 23.5–23.6, p. 30; Art. 26.20, p. 36; Art. 27.3b–d, p. 37; `Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 1",
       "source_category": "statutory",
@@ -730,7 +730,7 @@
       "constraint_id": "REG-35",
       "parameter": "Continuous Power, Pulse Duration & 6-Point Weighted Duty Cycle",
       "required_limit": "`continuous_active_power_w = 180,000 W` (`180 kW`, band `160–200 kW`); `peak_pulse_duration_s = 10.0 s` (`3–5 s` regen); 6-point weighted duty cycle (`OP1_LAUNCH_EXIT` to `OP6_LIFT_REGEN`, `sum(weight) = 1.00`, `0.60` drive / `0.40` regen, `41.35 kWh` net rear energy / 45 min, `RMS = 222.7 kW`)",
-      "achieved_value": "180 kW cont (T_w=96.2 <= 180 C), 10.0 s pulse (T_w=139.0 C), 6-pt weighted eta_mot=97.39% / eta_sys=96.80% (OP1-OP6 feas 620V=True, 820V=True)",
+      "achieved_value": "180 kW cont (T_w=96.2 <= 180 C), 10.0 s pulse (T_w=139.0 C), 6-pt weighted eta_mot=97.51% / eta_sys=96.92% (OP1-OP6 feas 620V=True, 820V=True)",
       "status": "PASS",
       "citation": "`Mission_Duty_Cycle_and_Environment_Assumptions.md`, Sec. 1–2",
       "source_category": "engineering_assumption",
@@ -760,8 +760,14 @@
     "peak_torque_nm": 449.1,
     "torque_ripple_pk_pk_pct": 0.511165332150853,
     "airgap_flux_density_fundamental_t": 0.797581378672819,
-    "stator_tooth_flux_density_t": 1.969,
-    "stator_yoke_flux_density_t": 1.668,
+    "stator_tooth_flux_density_t": 2.1981124034145676,
+    "stator_yoke_flux_density_t": 2.27671256670875,
+    "flux_density_source": "fea",
+    "flux_density_operating_point": "peak_torque",
+    "flux_density_torque_nm": 453.6110973375753,
+    "flux_density_current_arms": 379.83193158290413,
+    "flux_density_speed_rpm": 7500.0,
+    "flux_density_magnet_temp_c": 200.0,
     "psi_d_no_load_wb": 0.0748073263616092,
     "ld_saturated_h": 0.00017307206537803718,
     "lq_saturated_h": 0.0001525806044804193,
@@ -774,8 +780,8 @@
     "magnet_eddy_loss_rated_w": 461.636,
     "sleeve_eddy_loss_rated_w": 237.83024147714244,
     "windage_and_bearing_loss_rated_w": 159.0,
-    "mission_weighted_efficiency_pct": 97.38965737260688,
-    "peak_efficiency_pct": 98.11187532012629,
+    "mission_weighted_efficiency_pct": 97.51033658864478,
+    "peak_efficiency_pct": 98.20705948467798,
     "arkkio_vs_park_error_pct": 0.2496284955299207,
     "mesh_convergence_passed": true,
     "core_loss_fit_max_rel_err_pct": 4.389825536121659,
@@ -784,6 +790,7 @@
     "saturation_exceedance_confirmed": false,
     "expected_copper_mass_kg": 6.49189,
     "cad_vs_fea_parity_passed": true,
+    "cad_vs_fea_magnet_angles_verified": true,
     "flux_map_lut_path": "docs/flux_map_lut.csv"
   },
   "inverter_summary": {
@@ -798,7 +805,7 @@
     "pdiv_required_surge_v_pk": 2000.0,
     "pdiv_margin_pct": 31.03448275862069,
     "adiabatic_pulse_delta_t_k": 112.1,
-    "inverter_efficiency_weighted_pct": 99.39767955170488,
+    "inverter_efficiency_weighted_pct": 99.39693769461059,
     "requires_edm_mitigation": true,
     "power_factor_waiver": null,
     "asc_current_waiver": null
@@ -1000,7 +1007,7 @@
     "magnet_angle_2deg_torque_var_pct": 1.072,
     "eccentricity_10pct_ump_n": 77.7,
     "parallel_path_emf_unbalance_pct": 1.5032,
-    "upper_build_factor_efficiency_drop_pct": 0.1082,
+    "upper_build_factor_efficiency_drop_pct": 0.0777,
     "pareto_candidate_count": 1400,
     "pareto_notes": "NSGA-II (40 feasible); decision=RETAIN_STAGE6_BASELINE"
   },
@@ -1336,8 +1343,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 150733,
-        "sha256": "5d1efb379e4a7d01976461f819de63da401a002d62ecb359b520cbd860bad608"
+        "bytes": 150743,
+        "sha256": "05a77a1452f6f7118965f1746da42a6e75c8e3b32757eb5e4fdc90ab9b04b123"
       },
       {
         "filename": "rotor_lamination_2d.dxf",
@@ -1365,8 +1372,8 @@
           "ROTOR_CORE",
           "SHAFT"
         ],
-        "bytes": 21986,
-        "sha256": "8477863cf4fc6a547e6142680921b7c515a9f5c8f766d2a1699d48b00a3bf204"
+        "bytes": 21996,
+        "sha256": "04c8cda05fcfd5467defd0347dd1df5db7a92b1aa03c10963c2ade5af0e797ff"
       },
       {
         "filename": "magnet_segment_2d.dxf",
@@ -1392,8 +1399,8 @@
           "CENTERLINES",
           "MAGNETS"
         ],
-        "bytes": 19753,
-        "sha256": "b3c71b208075582447c83a4622fc9914316b159ca6d8bd253c7397d5f2ad369d"
+        "bytes": 19763,
+        "sha256": "942b0ce22f91643455744609bc14ca6c90e15b93d89cbcc8ac180ff1b12546cc"
       },
       {
         "filename": "motor_cross_section_2d.dxf",
@@ -1428,8 +1435,8 @@
           "STATOR_LAM",
           "WINDING_SLOT"
         ],
-        "bytes": 166606,
-        "sha256": "191e5741261bc38159da5461cda1ad896215ffca87d22a8cf4568f979c98d0c2"
+        "bytes": 166616,
+        "sha256": "552026259007029c0e6e7b0996eca43bf88f3ab484ace2992b1eef2b9f302a76"
       }
     ],
     "step_files": [
@@ -1456,7 +1463,7 @@
           "stator_core"
         ],
         "bytes": 1529366,
-        "sha256": "f2250ea23db518b8008ae7b10c67b346e3b7f4c12e5a7816e033b1ce9c2987ee"
+        "sha256": "def3d2157b43eb24e75546ca55e5e0deaedd544fc835ace0c8abc47447da42fa"
       },
       {
         "filename": "rotor_core.step",
@@ -1481,7 +1488,7 @@
           "rotor_core"
         ],
         "bytes": 17871,
-        "sha256": "2a3a29d5c03f951418c07f4705980d36a47763fc9a1ff166575c42587d31954b"
+        "sha256": "c154f71a79c2b1f6add77699e2018200a4907fc3817e31a2c8c03d4e37f52ffd"
       },
       {
         "filename": "rotor_shaft.step",
@@ -1506,7 +1513,7 @@
           "rotor_shaft"
         ],
         "bytes": 145680,
-        "sha256": "fc6586af775a9def3bc2a42bd251ae18ac0391c59acf203aef08dbd558e9e27b"
+        "sha256": "0ddba335d5e6bdf1cd90b300eba7195057afb313c18de4bae6fc9c33c449a07b"
       },
       {
         "filename": "rotor_magnets.step",
@@ -1531,7 +1538,7 @@
           "rotor_magnets"
         ],
         "bytes": 2533976,
-        "sha256": "9290984de5af62ea08861af52451115add1486ac1310ee3610391a553f384db4"
+        "sha256": "bfbbc87b0fb774305dc8925e9b660a83a502e2dc8344d8b039d89be7cee3ecef"
       },
       {
         "filename": "rotor_sleeve.step",
@@ -1556,7 +1563,7 @@
           "rotor_sleeve"
         ],
         "bytes": 9667,
-        "sha256": "5f6d6a723907ba32a147c5742f21caea7d65ce015377da0079c53002f46a0d88"
+        "sha256": "1aa31e598b1d4d2a550c52c2a4e8f5a50a4fe91c89a01b4a222b09a8b814b0e1"
       },
       {
         "filename": "winding_envelope.step",
@@ -1581,7 +1588,7 @@
           "winding_envelope"
         ],
         "bytes": 21306,
-        "sha256": "cd6ef62d202237c6b0054510c197642e8024e148740b0cabd01323d7f7bf53b4"
+        "sha256": "7e558c01e8b156f623969c1f877e93f837a0aedd1cee07c2329137625215624f"
       },
       {
         "filename": "housing_envelope.step",
@@ -1606,7 +1613,7 @@
           "housing_envelope"
         ],
         "bytes": 9668,
-        "sha256": "631bb9d4e8d7eb9af32351cfe3dc11cad4206576372475104bd8b12872bc85d8"
+        "sha256": "5c8b5c5e0c30b27299a7edfee576b264dfad9dd336e40e93c4dfca2e405945fe"
       },
       {
         "filename": "motor_assembly.step",
@@ -1631,7 +1638,7 @@
           "motor_assembly"
         ],
         "bytes": 4304102,
-        "sha256": "39c1e554237431306b3aaf0cb8fa7ff4ce44204269e7d8bad1d6f4f31edb431c"
+        "sha256": "059d1cefb840c83957c5012a5c511b2a3a369ade6855d376c593ab99871d1634"
       }
     ],
     "analytical_volumes_m3": {
@@ -1681,6 +1688,20 @@
       "rec_id": "REC-02",
       "category": "NEXT_ITERATION",
       "priority": "P0_CRITICAL",
+      "domain": "Electromagnetics / Magnetic Saturation",
+      "title": "Confirm or relieve stator core magnetic saturation above material knee",
+      "trigger_metric": "B_tooth=2.198 T, B_yoke=2.277 T, b_saturation_knee_t=2.150 T",
+      "rationale": "Operating bulk tooth or yoke flux density exceeds the core alloy saturation knee, causing steep MMF/magnetizing current rise and nonlinear core-loss amplification.",
+      "action_items": [
+        "Confirm with the principal engineer whether to accept saturation above the material knee (set saturation_exceedance_confirmed=True on ElectromagneticSummary).",
+        "Otherwise widen stator teeth / deepen yoke or upgrade to a higher-saturation electrical steel."
+      ],
+      "target_owner": "EM Lead"
+    },
+    {
+      "rec_id": "REC-03",
+      "category": "NEXT_ITERATION",
+      "priority": "P0_CRITICAL",
       "domain": "Tolerance / Airgap",
       "title": "Tighten concentricity tolerances to guard dynamic air-gap clearance",
       "trigger_metric": "airgap_closure=63.8% (>30%)",
@@ -1691,7 +1712,7 @@
       "target_owner": "Mechanical / DFM Lead"
     },
     {
-      "rec_id": "REC-03",
+      "rec_id": "REC-04",
       "category": "DFM_PROCUREMENT",
       "priority": "P1_HIGH",
       "domain": "Mass Budget & BOM",
@@ -1705,7 +1726,7 @@
       "target_owner": "Chief Engineer / Manufacturing"
     },
     {
-      "rec_id": "REC-04",
+      "rec_id": "REC-05",
       "category": "NEXT_ITERATION",
       "priority": "P1_HIGH",
       "domain": "Inverter / PWM Harmonics",
@@ -1718,7 +1739,7 @@
       "target_owner": "Power Electronics Lead"
     },
     {
-      "rec_id": "REC-05",
+      "rec_id": "REC-06",
       "category": "PROTOTYPING",
       "priority": "P1_HIGH",
       "domain": "Fault Protection / Inverter",
@@ -1731,7 +1752,7 @@
       "target_owner": "Power Electronics Lead"
     },
     {
-      "rec_id": "REC-06",
+      "rec_id": "REC-07",
       "category": "PROTOTYPING",
       "priority": "P1_HIGH",
       "domain": "Prototype Build & Sub-Assembly Coupons",
@@ -1746,7 +1767,7 @@
       "target_owner": "Prototype Build Team"
     },
     {
-      "rec_id": "REC-07",
+      "rec_id": "REC-08",
       "category": "PROTOTYPING",
       "priority": "P1_HIGH",
       "domain": "Rotor Containment",
@@ -1760,7 +1781,7 @@
       "target_owner": "Mechanical / Composite Supplier"
     },
     {
-      "rec_id": "REC-08",
+      "rec_id": "REC-09",
       "category": "VALIDATION_TEST",
       "priority": "P1_HIGH",
       "domain": "Dyno Characterization & MCU Calibration",
@@ -1775,7 +1796,7 @@
       "target_owner": "Dyno Test & Controls Team"
     },
     {
-      "rec_id": "REC-09",
+      "rec_id": "REC-10",
       "category": "NEXT_ITERATION",
       "priority": "P2_MEDIUM",
       "domain": "3D Multiphysics Handoff (EM / CHT CFD / Structural NVH)",
@@ -1790,7 +1811,7 @@
       "target_owner": "3D Simulation & Systems Team"
     },
     {
-      "rec_id": "REC-10",
+      "rec_id": "REC-11",
       "category": "PROTOTYPING",
       "priority": "P2_MEDIUM",
       "domain": "Bearing / EDM Reliability",
@@ -1828,9 +1849,9 @@
     },
     {
       "gate_item": "Core Magnetic Saturation",
-      "criterion": "B_tooth & B_yoke <= B_sat_knee (2.30 T), or explicitly confirmed by user",
-      "measured": "B_tooth=1.969 T (0.86x), B_yoke=1.668 T (0.73x) <= 2.30 T",
-      "status": "PASS",
+      "criterion": "Peak-load FEA bulk B_tooth & B_yoke <= saturation knee b_saturation_knee_t (2.15 T, not J_s), or explicitly confirmed by user",
+      "measured": "B_tooth=2.198 T (1.02x), B_yoke=2.277 T (1.06x) > knee 2.15 T (confirm to proceed) [FEA peak_torque: 453.6 Nm, 379.8 Arms, 7500 rpm, T_mag=200 C]",
+      "status": "PENDING",
       "waivers": []
     },
     {
@@ -1863,15 +1884,15 @@
     },
     {
       "gate_item": "CAD Deliverables (STEP AP214 & 2D DXF)",
-      "criterion": "Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass",
-      "measured": "STEP=True, DXF=True, Clashes=0, CAD-vs-FEA=PASS",
+      "criterion": "Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA geometry+magnet-angle parity pass",
+      "measured": "STEP=True, DXF=True, Clashes=0, CAD-vs-FEA=PASS, MagAngles=PASS",
       "status": "PASS",
       "waivers": []
     },
     {
       "gate_item": "Upstream Library Provenance",
       "criterion": "library_lock.json SHA recorded",
-      "measured": "fcf401fc7407aa880994e406ae89b2126fbd596f",
+      "measured": "ef7d5a6436cfc5298cd0fed764b3ece6b57d2bf3",
       "status": "PASS",
       "waivers": []
     }

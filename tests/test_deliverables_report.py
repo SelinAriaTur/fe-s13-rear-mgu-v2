@@ -150,6 +150,12 @@ def _synthetic_package(*, fault_fail: bool = False) -> DesignDeliverablePackage:
             airgap_flux_density_fundamental_t=0.96,
             stator_tooth_flux_density_t=2.12,
             stator_yoke_flux_density_t=1.78,
+            flux_density_source="fea",
+            flux_density_operating_point="peak_torque",
+            flux_density_torque_nm=480.0,
+            flux_density_current_arms=360.0,
+            flux_density_speed_rpm=7500.0,
+            flux_density_magnet_temp_c=180.0,
             psi_d_no_load_wb=0.112,
             ld_saturated_h=1.18e-4,
             lq_saturated_h=1.21e-4,
@@ -169,6 +175,7 @@ def _synthetic_package(*, fault_fail: bool = False) -> DesignDeliverablePackage:
             core_loss_fit_max_rel_err_pct=8.5,
             core_loss_fit_status="PASS",
             cad_vs_fea_parity_passed=True,
+            cad_vs_fea_magnet_angles_verified=True,
         ),
         inverter_summary=InverterInsulationSummary(
             svpwm_v_ll_pk_req_at_base_v=582.0,
@@ -1045,6 +1052,125 @@ def test_core_magnetic_saturation_gate7_and_recommendation(tmp_path: Path) -> No
         r["domain"] == "Electromagnetics / Magnetic Saturation"
         for r in summary_conf["recommendations"]
     )
+
+
+def test_core_magnetic_saturation_requires_peak_fea_provenance() -> None:
+    """Gap 1: Analytical, rated-only, or unsourced flux values below the knee yield PENDING (never PASS)."""
+    base = _synthetic_package()
+
+    # Older summary without provenance fields -> PENDING
+    em_unsourced = base.em_summary.model_copy(
+        update={
+            "stator_tooth_flux_density_t": 1.85,
+            "stator_yoke_flux_density_t": 1.55,
+            "flux_density_source": None,
+            "flux_density_operating_point": None,
+            "flux_density_torque_nm": None,
+            "flux_density_current_arms": None,
+            "flux_density_speed_rpm": None,
+            "flux_density_magnet_temp_c": None,
+            "saturation_exceedance_confirmed": True,  # must NOT bypass missing provenance
+        }
+    )
+    sat_uns = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_unsourced}))
+        if i.gate_item == "Core Magnetic Saturation"
+    )
+    assert sat_uns.status == "PENDING"
+    assert "source=unsourced" in sat_uns.measured
+
+    # Analytical values below the knee -> PENDING
+    em_ana = base.em_summary.model_copy(
+        update={
+            "stator_tooth_flux_density_t": 1.85,
+            "stator_yoke_flux_density_t": 1.55,
+            "flux_density_source": "analytical",
+            "flux_density_operating_point": "peak_torque",
+        }
+    )
+    sat_ana = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_ana}))
+        if i.gate_item == "Core Magnetic Saturation"
+    )
+    assert sat_ana.status == "PENDING"
+    assert "source=analytical" in sat_ana.measured
+
+    # Rated-only FEA values below the knee -> PENDING
+    em_rated = base.em_summary.model_copy(
+        update={
+            "stator_tooth_flux_density_t": 1.90,
+            "stator_yoke_flux_density_t": 1.60,
+            "flux_density_source": "fea",
+            "flux_density_operating_point": "rated_load",
+        }
+    )
+    sat_rated = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_rated}))
+        if i.gate_item == "Core Magnetic Saturation"
+    )
+    assert sat_rated.status == "PENDING"
+    assert "op=rated_load" in sat_rated.measured
+
+    # Peak torque value < 95% of em_summary.peak_torque_nm -> PENDING
+    em_low_tq = base.em_summary.model_copy(
+        update={
+            "flux_density_source": "fea",
+            "flux_density_operating_point": "peak_torque",
+            "flux_density_torque_nm": 0.5 * base.em_summary.peak_torque_nm,
+        }
+    )
+    sat_low_tq = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_low_tq}))
+        if i.gate_item == "Core Magnetic Saturation"
+    )
+    assert sat_low_tq.status == "PENDING"
+    assert "peak_torque_nm" in sat_low_tq.measured
+
+
+def test_cad_gate7_pending_when_magnet_angles_unverified() -> None:
+    """Missing per-magnet FEA angle verification leaves CAD Gate 7 PENDING (never PASS)."""
+    from src.postproc.design_report import CadManifestSummary
+
+    base = _synthetic_package().model_copy(
+        update={
+            "cad_manifest": CadManifestSummary(
+                topology="radial_inner_rotor/spm_halbach",
+                units="mm",
+                step_files=[],
+                dxf_files=[],
+                true_magnet_axial_segments=1,
+                exported_magnet_axial_segments=1,
+                step_roundtrip_passed=True,
+                dxf_check_passed=True,
+                assembly_interference_passed=True,
+            )
+        }
+    )
+    em_no_ang = base.em_summary.model_copy(
+        update={"cad_vs_fea_parity_passed": True, "cad_vs_fea_magnet_angles_verified": None}
+    )
+    cad_item = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_no_ang}))
+        if i.gate_item.startswith("CAD Deliverables")
+    )
+    assert cad_item.status == "PENDING"
+    assert "MagAngles=PENDING" in cad_item.measured
+
+    em_bad_ang = base.em_summary.model_copy(
+        update={"cad_vs_fea_parity_passed": True, "cad_vs_fea_magnet_angles_verified": False}
+    )
+    cad_fail = next(
+        i
+        for i in evaluate_gate_7_readiness(base.model_copy(update={"em_summary": em_bad_ang}))
+        if i.gate_item.startswith("CAD Deliverables")
+    )
+    assert cad_fail.status == "FAIL"
+    assert "MagAngles=FAIL" in cad_fail.measured
 
 
 def test_bom02_reports_rotor_core_diameters_all_topologies() -> None:

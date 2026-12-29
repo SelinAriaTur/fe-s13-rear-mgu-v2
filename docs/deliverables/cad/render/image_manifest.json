@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-12-29T21:53:49Z",
+  "mode": "final",
+  "cad_vs_fea_parity_passed": true,
+  "magnet_angles_verified": true,
+  "images": {
+    "magnet_segment_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "72b60397f1a5955971afe763c7fc46a5cbaac91247821904fc8ab3b7d7b6d8c2",
+      "width_px": 3600,
+      "height_px": 1646,
+      "source_cad_hashes": {
+        "dxf/magnet_segment_2d.dxf": "55f8c4a47d773c70564b52b8a7327e4863df11b79c917af31432dfded091530d"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "motor_axial_section_2d.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "c9a68ec14192a1e2937c328fc4405b21857724f73550939b385dfb35d760f0bc",
+      "width_px": 3616,
+      "height_px": 1746,
+      "source_cad_hashes": {
+        "dxf/motor_cross_section_2d.dxf": "7fdfd31ff843b113c2143bc993721e39b37a714fc5f9012989687e6f9eb8b998"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "motor_cross_section_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "009cfca04b8eef576fa5962b67259bf5d86fa7e91577b5998225458bf3a7ad11",
+      "width_px": 3600,
+      "height_px": 3600,
+      "source_cad_hashes": {
+        "dxf/motor_cross_section_2d.dxf": "7fdfd31ff843b113c2143bc993721e39b37a714fc5f9012989687e6f9eb8b998"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "motor_cutaway_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "c52aeec81280bf7ce3ceaa9a85b438a3e2da271973e72bb81ec1728f1735ddd4",
+      "width_px": 3600,
+      "height_px": 3180,
+      "source_cad_hashes": {
+        "step/housing_envelope.step": "709722b737724376ef80ac15655d7f6d1607720833817ed4226a74640b879030",
+        "step/rotor_core.step": "e3afda77e4b3297c34e17a92c8d43b7b4e08c1cd45c8540eec3e78d6822f990c",
+        "step/rotor_magnets.step": "f7e2a3c06decfb69abf3cfcd7a899de8b3347ebaad397425434c31a139276782",
+        "step/rotor_shaft.step": "9598382234ff9334570007028eedb619655fa55d3c2ced3b834246cd8d79e543",
+        "step/rotor_sleeve.step": "789d817c82bf5fd0205dcd484d89d0961a99be82f81fb08ad2296c56323ca256",
+        "step/stator_core.step": "df4c19c5d46e859308ce157d4ad833becae606d4c94699971f3adb6c6300dc4c",
+        "step/winding_envelope.step": "959ceb7069409317e4e8609348cc82550bfbf34a85c7ece0c948c09e98b0f36f"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "motor_exploded_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "1653f61de76ebe78c2c0739a7f608cadff26b0e5464cc966edbc3f3b5f91a6ae",
+      "width_px": 3599,
+      "height_px": 2298,
+      "source_cad_hashes": {
+        "step/housing_envelope.step": "709722b737724376ef80ac15655d7f6d1607720833817ed4226a74640b879030",
+        "step/rotor_core.step": "e3afda77e4b3297c34e17a92c8d43b7b4e08c1cd45c8540eec3e78d6822f990c",
+        "step/rotor_magnets.step": "f7e2a3c06decfb69abf3cfcd7a899de8b3347ebaad397425434c31a139276782",
+        "step/rotor_shaft.step": "9598382234ff9334570007028eedb619655fa55d3c2ced3b834246cd8d79e543",
+        "step/rotor_sleeve.step": "789d817c82bf5fd0205dcd484d89d0961a99be82f81fb08ad2296c56323ca256",
+        "step/stator_core.step": "df4c19c5d46e859308ce157d4ad833becae606d4c94699971f3adb6c6300dc4c",
+        "step/winding_envelope.step": "959ceb7069409317e4e8609348cc82550bfbf34a85c7ece0c948c09e98b0f36f"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "motor_pole_detail_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "929e57dd0c5eb2da562f01c2d8471c4cdc4ad398c8b49c4ae9f3664affcf85e3",
+      "width_px": 2475,
+      "height_px": 3600,
+      "source_cad_hashes": {
+        "dxf/motor_cross_section_2d.dxf": "7fdfd31ff843b113c2143bc993721e39b37a714fc5f9012989687e6f9eb8b998"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "rotor_cross_section_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "55ce5f3ee4242b403be799eae967cdfbb964aaa502d5c2e4e58c308a41d62db8",
+      "width_px": 3600,
+      "height_px": 3600,
+      "source_cad_hashes": {
+        "dxf/motor_cross_section_2d.dxf": "7fdfd31ff843b113c2143bc993721e39b37a714fc5f9012989687e6f9eb8b998"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "rotor_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "72fd7db8078fe5c5e8027ff5fc9db4f050f962ec91f7070772952fd28146793c",
+      "width_px": 3600,
+      "height_px": 2477,
+      "source_cad_hashes": {
+        "step/rotor_core.step": "e3afda77e4b3297c34e17a92c8d43b7b4e08c1cd45c8540eec3e78d6822f990c",
+        "step/rotor_magnets.step": "f7e2a3c06decfb69abf3cfcd7a899de8b3347ebaad397425434c31a139276782",
+        "step/rotor_shaft.step": "9598382234ff9334570007028eedb619655fa55d3c2ced3b834246cd8d79e543",
+        "step/rotor_sleeve.step": "789d817c82bf5fd0205dcd484d89d0961a99be82f81fb08ad2296c56323ca256"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "rotor_lamination_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "41beff34fc7939774ba32e450b2f2700c70870ae09151341d3475efe209ae6c4",
+      "width_px": 3600,
+      "height_px": 3600,
+      "source_cad_hashes": {
+        "dxf/rotor_lamination_2d.dxf": "0d918aac84d303171547b964ebf612480eee6d4d1e3e1013dd6b73cdabc7139c"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    },
+    "rotor_section_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "f4ec4df2a1cd9c23a3a69abe5ef20e36a6eea8a3250607440a332ee5ab409a3f",
+      "width_px": 3600,
+      "height_px": 2477,
+      "source_cad_hashes": {
+        "step/rotor_core.step": "e3afda77e4b3297c34e17a92c8d43b7b4e08c1cd45c8540eec3e78d6822f990c",
+        "step/rotor_magnets.step": "f7e2a3c06decfb69abf3cfcd7a899de8b3347ebaad397425434c31a139276782",
+        "step/rotor_shaft.step": "9598382234ff9334570007028eedb619655fa55d3c2ced3b834246cd8d79e543",
+        "step/rotor_sleeve.step": "789d817c82bf5fd0205dcd484d89d0961a99be82f81fb08ad2296c56323ca256"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "stator_core_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "70c77c246b9937525c64804e4231cb1cec0bf7ff181bbfa85a3bbfc3b401c219",
+      "width_px": 3600,
+      "height_px": 3500,
+      "source_cad_hashes": {
+        "step/stator_core.step": "df4c19c5d46e859308ce157d4ad833becae606d4c94699971f3adb6c6300dc4c"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "stator_isometric.png": {
+      "kind": "3d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "dc59072b36939aa7327671ba7565fdf67e5529099331768b7684fed1fdac886b",
+      "width_px": 3600,
+      "height_px": 3195,
+      "source_cad_hashes": {
+        "step/stator_core.step": "df4c19c5d46e859308ce157d4ad833becae606d4c94699971f3adb6c6300dc4c",
+        "step/winding_envelope.step": "959ceb7069409317e4e8609348cc82550bfbf34a85c7ece0c948c09e98b0f36f"
+      },
+      "render_settings": {
+        "width": 3600,
+        "dpi": 300,
+        "samples": 160,
+        "shadow_samples": 48
+      }
+    },
+    "stator_lamination_2d_coloured.png": {
+      "kind": "2d",
+      "script": "scripts/render_cad.py",
+      "image_sha256": "d1dbf324565fd12b7c2b310672bee1eb2b144d50e1ebdcccb1dbf3f9567bcc72",
+      "width_px": 3600,
+      "height_px": 3600,
+      "source_cad_hashes": {
+        "dxf/stator_lamination_2d.dxf": "4f059cae1d3546bf9587c34f6e39809661c83d7b913cc7891d8935c3c97571f1"
+      },
+      "render_settings": {
+        "px": 3600,
+        "dpi": 300
+      }
+    }
+  }
+}

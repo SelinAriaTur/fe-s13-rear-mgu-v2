@@ -27,7 +27,7 @@ Follow these rules strictly in every Antigravity session inside this project rep
 - Workflow playbook and individual prompts live locally in `docs/workflow/EM_Design_Workflow_Master.md` and `docs/workflow/prompts/` (indexed in `docs/workflow/prompts/README.md`). When the user says `"Run Prompt N.M"` (or invokes `/prompt-N-M`), read and execute the matching file under `docs/workflow/prompts/` directly — no upstream repo lookup is needed.
 - After completing any prompt, save its named output artifact (if applicable) and run `python3 scripts/status.py --complete N.M [--output <path>]` (or `python3 scripts/status.py --run-smoke --complete 4.2` for Prompt 4.2).
 - Run `python3 scripts/status.py` to check current stage, next prompt, gate readiness, and blockers.
-- Use `python3 scripts/lock_materials.py {list,add,remove,set}` to manage locked materials, `python3 scripts/validate_config.py` to inspect `config/design_requirements.json` by JSON path, and `python3 scripts/ingest_references.py` (`--fetch`, `--reject`) to manage PDFs.
+- Use `python3 scripts/lock_materials.py {list,add,remove,set}` to manage locked materials, `python3 scripts/validate_config.py` to inspect `config/design_requirements.json` by JSON path, `python3 scripts/render_cad.py {--draft,--final,--check}` for verified 2D/3D CAD image generation (requires Blender Cycles `bpy` in gitignored `.venv-render/`; regenerate every affected image whenever CAD changes), and `python3 scripts/ingest_references.py` (`--fetch`, `--reject`) to manage PDFs.
 
 ## 6. Scope & Company-Name Hygiene
 - Target strictly **radial-flux PM machines** (`radial_inner_rotor` or `radial_outer_rotor`).

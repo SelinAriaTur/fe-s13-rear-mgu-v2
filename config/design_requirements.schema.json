@@ -244,7 +244,11 @@
           "exclusiveMinimum": 0,
           "description": "Electrical resistivity of lamination steel in Ohm*m for physical classical eddy coefficient kc anchoring."
         },
-        "b_saturation_knee_t": { "type": "number", "exclusiveMinimum": 0 },
+        "b_saturation_knee_t": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Lamination B-H saturation knee (T) where incremental permeability rolls off steeply (e.g., ~2.05-2.15 T for Co-Fe around 1.5-2.5 kA/m, ~1.55-1.65 T for Si-Fe), NOT full saturation polarization J_s at 16-40 kA/m. Gate 7 holds Core Magnetic Saturation at PENDING if peak-load FEA bulk tooth or yoke B_steel exceeds this knee until explicitly confirmed."
+        },
         "reference_core_loss": {
           "type": "object",
           "additionalProperties": false,

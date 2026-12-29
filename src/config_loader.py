@@ -114,7 +114,14 @@ class StatorSteel(StrictBaseModel):
     stacking_factor_kst: float = Field(gt=0, le=1.0)
     mass_density_kg_m3: float = Field(gt=0)
     electrical_resistivity_ohm_m: Optional[float] = Field(default=None, gt=0)
-    b_saturation_knee_t: float = Field(gt=0)
+    b_saturation_knee_t: float = Field(
+        gt=0,
+        description=(
+            "Lamination B-H saturation knee (T) where incremental permeability rolls off steeply "
+            "(NOT full saturation polarization J_s at 16-40 kA/m). Gate 7 holds Core Magnetic Saturation "
+            "at PENDING if peak-load FEA bulk tooth or yoke B_steel exceeds this knee until confirmed."
+        ),
+    )
     reference_core_loss: ReferenceCoreLoss
     core_loss_build_factor: float = Field(ge=1.0)
 

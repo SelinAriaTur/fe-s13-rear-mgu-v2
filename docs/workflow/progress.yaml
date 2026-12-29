@@ -62,5 +62,5 @@
   completed_on: '2026-12-26'
   output: docs/deliverables/design_report_v1.md
 - prompt_id: '7.4'
-  completed_on: '2026-12-26'
+  completed_on: '2026-12-29'
   output: docs/gate7_audit.md

@@ -571,6 +571,49 @@ def _inspect_deliverables_summary(project_root: Path) -> dict[str, Any]:
         b_yoke = em.get("stator_yoke_flux_density_t")
         b_knee = stator_steel.get("b_saturation_knee_t")
         sat_confirmed = bool(em.get("saturation_exceedance_confirmed", False))
+        if em:
+            sat_prov_reasons: list[str] = []
+            fd_source = em.get("flux_density_source")
+            fd_op = em.get("flux_density_operating_point")
+            if fd_source != "fea":
+                sat_prov_reasons.append(f"source={fd_source or 'unsourced'}")
+            if fd_op not in ("peak_torque", "worst_case_flux"):
+                sat_prov_reasons.append(f"op={fd_op or 'unspecified'}")
+            fd_torque = em.get("flux_density_torque_nm")
+            fd_current = em.get("flux_density_current_arms")
+            fd_speed = em.get("flux_density_speed_rpm")
+            fd_tmag = em.get("flux_density_magnet_temp_c")
+            for lbl, val in (
+                ("torque", fd_torque),
+                ("current", fd_current),
+                ("speed", fd_speed),
+                ("T_mag", fd_tmag),
+            ):
+                if not isinstance(val, (int, float)) or isinstance(val, bool):
+                    sat_prov_reasons.append(f"missing {lbl}")
+            peak_tq = em.get("peak_torque_nm")
+            if (
+                fd_op == "peak_torque"
+                and isinstance(fd_torque, (int, float))
+                and not isinstance(fd_torque, bool)
+                and isinstance(peak_tq, (int, float))
+                and not isinstance(peak_tq, bool)
+                and fd_torque < 0.95 * peak_tq
+            ):
+                sat_prov_reasons.append(
+                    f"torque {fd_torque:.1f} Nm < 95% peak_torque_nm ({peak_tq:.1f} Nm)"
+                )
+            if sat_prov_reasons:
+                msg = (
+                    "Core Magnetic Saturation PENDING: peak-load FEA flux-density provenance missing/invalid "
+                    f"({'; '.join(sat_prov_reasons)})"
+                )
+                if msg not in result["gate7_hold_reasons"]:
+                    result["gate7_hold_reasons"].append(msg)
+                result["flags"].append(
+                    "magnetic saturation provenance: peak-load FEA B_tooth/B_yoke provenance required "
+                    f"({'; '.join(sat_prov_reasons)}) — Gate 7 stays PENDING even below b_saturation_knee_t."
+                )
         if (
             isinstance(b_tooth, (int, float))
             and isinstance(b_yoke, (int, float))
@@ -581,9 +624,25 @@ def _inspect_deliverables_summary(project_root: Path) -> dict[str, Any]:
         ):
             result["flags"].append(
                 f"magnetic saturation: B_tooth={b_tooth:.3f} T, B_yoke={b_yoke:.3f} T exceeds "
-                f"stator_steel.b_saturation_knee_t={b_knee:.3f} T — confirm you are happy to proceed "
-                "(set saturation_exceedance_confirmed=True) or revise stator geometry/material."
+                f"saturation knee (stator_steel.b_saturation_knee_t={b_knee:.3f} T, not J_s) — "
+                "confirm you are happy to proceed (set saturation_exceedance_confirmed=True) "
+                "or revise stator geometry/material."
             )
+
+        if em:
+            mag_ang_ok = em.get("cad_vs_fea_magnet_angles_verified")
+            if mag_ang_ok is False:
+                result["cad_failed"] = True
+                msg = "CAD-vs-FEA magnetisation angle parity FAILED (cad_vs_fea_magnet_angles_verified=False)"
+                if msg not in result["gate7_hold_reasons"]:
+                    result["gate7_hold_reasons"].append(msg)
+            elif mag_ang_ok is not True:
+                msg = (
+                    "CAD-vs-FEA magnetisation angle parity PENDING "
+                    "(requires cad_vs_fea_magnet_angles_verified=True)"
+                )
+                if msg not in result["gate7_hold_reasons"]:
+                    result["gate7_hold_reasons"].append(msg)
 
         if em.get("core_loss_fit_status") == "WARN":
             err_pct = em.get("core_loss_fit_max_rel_err_pct")

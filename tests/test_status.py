@@ -745,7 +745,16 @@ def test_deliverables_summary_cad_manifest_and_envelope_plot_checks(
         "em_summary": {
             "stator_tooth_flux_density_t": 2.25,
             "stator_yoke_flux_density_t": 1.80,
+            "peak_torque_nm": 400.0,
+            "flux_density_source": "fea",
+            "flux_density_operating_point": "peak_torque",
+            "flux_density_torque_nm": 400.0,
+            "flux_density_current_arms": 320.0,
+            "flux_density_speed_rpm": 7000.0,
+            "flux_density_magnet_temp_c": 180.0,
             "saturation_exceedance_confirmed": False,
+            "cad_vs_fea_parity_passed": True,
+            "cad_vs_fea_magnet_angles_verified": True,
         },
         "requirements": {"stator_steel": {"b_saturation_knee_t": 2.15}},
     }
@@ -770,6 +779,36 @@ def test_deliverables_summary_cad_manifest_and_envelope_plot_checks(
     rep_pass = st.collect_status(proj)
     assert rep_pass["gate_auto_passed"][7] is True
     assert not any("magnetic saturation:" in f for f in rep_pass["engineering_flags"])
+
+    # Gap 1: analytical or unsourced flux density values below the knee hold Gate 7 in status.py.
+    for bad_em in (
+        {
+            "stator_tooth_flux_density_t": 1.85,
+            "stator_yoke_flux_density_t": 1.50,
+            "flux_density_source": "analytical",
+            "flux_density_operating_point": "peak_torque",
+            "flux_density_torque_nm": 400.0,
+            "flux_density_current_arms": 320.0,
+            "flux_density_speed_rpm": 7000.0,
+            "flux_density_magnet_temp_c": 180.0,
+            "cad_vs_fea_parity_passed": True,
+            "cad_vs_fea_magnet_angles_verified": True,
+        },
+        {
+            "stator_tooth_flux_density_t": 1.85,
+            "stator_yoke_flux_density_t": 1.50,
+            "cad_vs_fea_parity_passed": True,
+            "cad_vs_fea_magnet_angles_verified": True,
+        },
+    ):
+        bad_payload = dict(summary_payload, em_summary=bad_em)
+        summary_path.write_text(json.dumps(bad_payload), encoding="utf-8")
+        rep_bad = st.collect_status(proj)
+        assert rep_bad["gate_auto_passed"][7] is False
+        assert any("magnetic saturation provenance" in f for f in rep_bad["engineering_flags"])
+
+    # Restore valid summary before continuing.
+    summary_path.write_text(json.dumps(summary_payload), encoding="utf-8")
 
     # Stale gate7_audit.md SHA holds Gate 7
     audit_path = proj / "docs" / "gate7_audit.md"

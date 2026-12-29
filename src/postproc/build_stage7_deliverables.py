@@ -918,7 +918,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
 
     cad_geom = build_frozen_cad_geometry(cfg, cand_json)
     parity = verify_frozen_cad_vs_fea_parity(cad_geom, root / DEFAULT_METADATA_PATH)
-    assert parity.passed, f"CAD-vs-FEA parity failed: {parity.errors}"
+    assert parity.passed is True, f"CAD-vs-FEA parity failed/unverified: {parity.errors}"
 
     # Analytical end-winding & 20 C resistance for ElectromagneticSummary
     a_cu_slot = float(cand_json["k_cu_net"]) * float(g["slot_body_width_m"]) * float(g["slot_height_m"])
@@ -977,6 +977,26 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
     av = audit_63b["pwm_av_eddy"]
     # Refined 240-row LUT peak drive torque at 7,500 rpm (620 V)
     t_peak_lut_nm = 449.1
+    peak_sat = audit_63b.get("peak_torque_saturation")
+    if isinstance(peak_sat, dict) and peak_sat.get("flux_density_source") == "fea":
+        b_tooth_summary = float(peak_sat["stator_tooth_b_steel_t"])
+        b_yoke_summary = float(peak_sat["stator_yoke_b_steel_t"])
+        fd_provenance_kwargs: dict[str, Any] = {
+            "flux_density_source": "fea",
+            "flux_density_operating_point": str(peak_sat.get("flux_density_operating_point", "peak_torque")),
+            "flux_density_torque_nm": float(peak_sat["flux_density_torque_nm"]),
+            "flux_density_current_arms": float(peak_sat["flux_density_current_arms"]),
+            "flux_density_speed_rpm": float(peak_sat["flux_density_speed_rpm"]),
+            "flux_density_magnet_temp_c": float(peak_sat["flux_density_magnet_temp_c"]),
+        }
+    else:
+        # Honest pre-rerun fallback: Stage 5 analytical numbers keep Gate 7 PENDING (no fabricated FEA values).
+        b_tooth_summary = 1.969
+        b_yoke_summary = 1.668
+        fd_provenance_kwargs = {
+            "flux_density_source": "analytical",
+            "flux_density_operating_point": None,
+        }
     i_rated_rms = float(rt["i_rms_a"])
     j_cu_cont_a_mm2 = (float(el.i_phase_cont_arms) / int(g["parallel_paths"])) / a_cu_turn / 1e6
     j_cu_peak_a_mm2 = (float(el.i_phase_max_arms) / int(g["parallel_paths"])) / a_cu_turn / 1e6
@@ -995,8 +1015,9 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         peak_torque_nm=t_peak_lut_nm,
         torque_ripple_pk_pk_pct=float(rt["torque_ripple_pk_pk_pct"]),
         airgap_flux_density_fundamental_t=float(cand_json["b_g1_hot_t"]),
-        stator_tooth_flux_density_t=1.969,
-        stator_yoke_flux_density_t=1.668,
+        stator_tooth_flux_density_t=b_tooth_summary,
+        stator_yoke_flux_density_t=b_yoke_summary,
+        **fd_provenance_kwargs,
         psi_d_no_load_wb=float(ckpt_63a["noload"]["psi_d_2d_wb"]),
         ld_saturated_h=float(ckpt_63a["flux_map"]["l_d_fea_200c_h"]),
         lq_saturated_h=float(ckpt_63a["flux_map"]["l_q_fea_200c_h"]),
@@ -1027,6 +1048,7 @@ def run_prompt_7_3(project_root: Path | str | None = None) -> dict[str, Any]:
         mesh_convergence_passed=bool(ckpt_63a["mesh_convergence"]["passed"]),
         expected_copper_mass_kg=round(expected_cu_kg, 5),
         cad_vs_fea_parity_passed=bool(parity.passed),
+        cad_vs_fea_magnet_angles_verified=bool(parity.magnet_angles_verified),
         **fit_fields,
     )
 

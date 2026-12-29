@@ -2,10 +2,12 @@
 
 from src.fea.em_analysis import (
     BertottiFitResult,
+    DutyCycleOperatingCurrent,
     MagneticSaturationAudit,
     MagnetEddy3dAudit,
     MaterialLawAudit,
     MultiTempLutPlan,
+    SectionBulkFluxDensityResult,
     SteppingPlan,
     arkkio_torque_nm,
     axial_magnet_eddy_3d_audit,
@@ -19,6 +21,8 @@ from src.fea.em_analysis import (
     check_magnetic_saturation_limits,
     check_torque_consistency,
     classical_eddy_coeff_kc,
+    compute_bulk_tooth_yoke_b_steel,
+    compute_duty_cycle_lut_currents,
     compute_stepping_plan,
     delta_circulating_current_arms,
     eggshell_nodal_weights_from_radius,
@@ -30,6 +34,7 @@ from src.fea.em_analysis import (
     plan_multi_temp_flux_maps,
     pwm_eddy_audit_plan,
     sector_boundary_condition,
+    solve_lut_mtpa_fw_trajectory,
 )
 from src.fea.fault_transient import (
     LineToLineScResult,
@@ -55,6 +60,7 @@ from src.fea.toolchain_smoke import (
 
 __all__ = [
     "BertottiFitResult",
+    "DutyCycleOperatingCurrent",
     "FeaSmokeResult",
     "LineToLineScResult",
     "MagneticSaturationAudit",
@@ -64,6 +70,7 @@ __all__ = [
     "MeshSizingTargets",
     "MultiTempLutPlan",
     "ParetoSmokeResult",
+    "SectionBulkFluxDensityResult",
     "ShortCircuitTransientResult",
     "SixPhaseScResult",
     "SteppingPlan",
@@ -80,6 +87,8 @@ __all__ = [
     "check_mesh_convergence",
     "check_torque_consistency",
     "classical_eddy_coeff_kc",
+    "compute_bulk_tooth_yoke_b_steel",
+    "compute_duty_cycle_lut_currents",
     "compute_mesh_sizing",
     "compute_stepping_plan",
     "delta_circulating_current_arms",
@@ -98,4 +107,5 @@ __all__ = [
     "solve_2phase_ll_sc_transient",
     "solve_3phase_asc_transient",
     "solve_6phase_single_channel_sc_transient",
+    "solve_lut_mtpa_fw_trajectory",
 ]

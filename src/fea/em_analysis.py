@@ -35,7 +35,7 @@ class MaterialLawAudit:
 
 @dataclass(frozen=True)
 class MagneticSaturationAudit:
-    """Bulk iron magnetic saturation limit check against material knee and B-H table ceiling."""
+    """Bulk iron magnetic saturation check against the lamination B-H saturation knee and table ceiling."""
 
     b_tooth_t: float
     b_yoke_t: float
@@ -48,6 +48,39 @@ class MagneticSaturationAudit:
     exceeds_table_max: bool
     requires_human_confirmation: bool
     flags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SectionBulkFluxDensityResult:
+    """Area-weighted bulk tooth/yoke B_steel extracted from 2D FEA element fields."""
+
+    b_tooth_bulk_t: float
+    b_yoke_bulk_t: float
+    b_tooth_single_elem_max_t: float
+    b_yoke_single_elem_max_t: float
+    worst_tooth_step_index: int
+    worst_yoke_step_index: int
+    n_tooth_elements_used: int
+    n_yoke_elements_used: int
+    n_yoke_bins_used: int
+
+
+@dataclass(frozen=True)
+class DutyCycleOperatingCurrent:
+    """Per-operating-point MTPA/FW current solved on a cross-saturated flux-linkage LUT."""
+
+    point_id: str
+    speed_rpm: float
+    torque_nm: float
+    mode: Literal["drive", "regen"]
+    weight: float
+    i_d_pk_a: float
+    i_q_pk_a: float
+    i_phase_pk_a: float
+    i_phase_rms_a: float
+    v_ph_req_pk_v: float
+    regime: Literal["MTPA", "FW", "MTPV", "CURRENT_LIMITED"]
+    feasible: bool
 
 
 @dataclass(frozen=True)
@@ -756,11 +789,14 @@ def check_magnetic_saturation_limits(
     tooth_allowance_factor: float = 1.0,
     yoke_allowance_factor: float = 1.0,
 ) -> MagneticSaturationAudit:
-    """Flag bulk recovered lamination B_steel values exceeding material saturation limits.
+    """Flag bulk recovered lamination B_steel values exceeding the B-H saturation knee.
 
+    ``b_saturation_knee_t`` denotes the lamination B-H saturation knee where incremental
+    permeability rolls off steeply (NOT full saturation polarization J_s at 16-40 kA/m).
     Local corner elements can legitimately saturate higher under peak load, so this check
     targets bulk tooth/yoke flux densities and sets ``requires_human_confirmation=True``
-    whenever any limit is exceeded so the engineer can confirm whether to proceed.
+    whenever the knee (or B-H table ceiling) is exceeded so the engineer can confirm
+    whether to proceed.
     """
     if b_tooth_t <= 0.0:
         raise ValueError(f"b_tooth_t must be > 0, got {b_tooth_t}")
@@ -789,14 +825,14 @@ def check_magnetic_saturation_limits(
     if b_tooth_t > tooth_limit:
         exceeds_knee = True
         flags.append(
-            f"Stator tooth B_steel={b_tooth_t:.3f} T exceeds material saturation limit "
+            f"Stator tooth B_steel={b_tooth_t:.3f} T exceeds saturation knee (b_saturation_knee_t) "
             f"{tooth_limit:.3f} T ({tooth_ratio:.3f}x knee {b_saturation_knee_t:.3f} T) — "
             "confirm you are happy to proceed or widen teeth / change core alloy."
         )
     if b_yoke_t > yoke_limit:
         exceeds_knee = True
         flags.append(
-            f"Stator yoke B_steel={b_yoke_t:.3f} T exceeds material saturation limit "
+            f"Stator yoke B_steel={b_yoke_t:.3f} T exceeds saturation knee (b_saturation_knee_t) "
             f"{yoke_limit:.3f} T ({yoke_ratio:.3f}x knee {b_saturation_knee_t:.3f} T) — "
             "confirm you are happy to proceed or deepen yoke / change core alloy."
         )
@@ -804,7 +840,7 @@ def check_magnetic_saturation_limits(
         exceeds_knee = True
         r_ratio = b_rotor_yoke_t / b_saturation_knee_t
         flags.append(
-            f"Rotor yoke B_steel={b_rotor_yoke_t:.3f} T exceeds material saturation limit "
+            f"Rotor yoke B_steel={b_rotor_yoke_t:.3f} T exceeds saturation knee (b_saturation_knee_t) "
             f"{yoke_limit:.3f} T ({r_ratio:.3f}x knee {b_saturation_knee_t:.3f} T) — "
             "confirm you are happy to proceed or increase rotor back-iron / change core alloy."
         )
@@ -1642,3 +1678,308 @@ def plan_multi_temp_flux_maps(
         max_rel_br_span_pct=span_pct,
         requires_multi_temp_fea_resolve=span_pct > re_solve_threshold_pct,
     )
+
+
+def compute_bulk_tooth_yoke_b_steel(
+    centroids_xy_m: Sequence[Sequence[float]],
+    elem_areas_m2: Sequence[float],
+    b_gross_xy_t: Sequence[Sequence[float]] | Sequence[Sequence[Sequence[float]]],
+    *,
+    num_slots: int,
+    r_tooth_body_inner_m: float,
+    r_tooth_body_outer_m: float,
+    r_yoke_inner_m: float,
+    r_yoke_outer_m: float,
+    k_st: float,
+    h_xy_a_m: Sequence[Sequence[float]] | Sequence[Sequence[Sequence[float]]] | None = None,
+    bh_h_a_m: Sequence[float] | None = None,
+    bh_b_steel_t: Sequence[float] | None = None,
+    tooth_center_offset_rad: float = 0.0,
+    yoke_angular_bin_deg: float = 2.0,
+    region_labels: Sequence[str] | None = None,
+) -> SectionBulkFluxDensityResult:
+    """Compute area-weighted bulk tooth (radial) and yoke (tangential) B_steel peaks.
+
+    Converts ``B_gross`` to ``B_steel`` per element using solver-exported ``h_xy_a_m``,
+    or by inverting a supplied ``(bh_h_a_m, bh_b_steel_t)`` curve (with vacuum slope
+    ``MU_0`` above ``bh_b_steel_t[-1]``), or falling back to ``B_gross / k_st``.
+    For teeth, averages the radial component ``B_r`` over each tooth body away from
+    tips/roots. For the yoke, averages the tangential component ``B_theta`` across
+    the yoke depth inside narrow angular bins. Returns the maximum section average
+    across all populated sections/bins and rotor steps (single-element maxima are
+    reported separately for diagnostics only).
+    """
+    if num_slots < 3:
+        raise ValueError(f"num_slots must be >= 3, got {num_slots}")
+    if not (0.0 < k_st <= 1.0):
+        raise ValueError(f"k_st must be in (0, 1], got {k_st}")
+    if not (0.0 < r_tooth_body_inner_m < r_tooth_body_outer_m):
+        raise ValueError(
+            "Require 0 < r_tooth_body_inner_m < r_tooth_body_outer_m, got "
+            f"({r_tooth_body_inner_m}, {r_tooth_body_outer_m})."
+        )
+    if not (0.0 < r_yoke_inner_m < r_yoke_outer_m):
+        raise ValueError(
+            "Require 0 < r_yoke_inner_m < r_yoke_outer_m, got "
+            f"({r_yoke_inner_m}, {r_yoke_outer_m})."
+        )
+    if not (0.0 < yoke_angular_bin_deg <= 30.0):
+        raise ValueError(f"yoke_angular_bin_deg must be in (0, 30], got {yoke_angular_bin_deg}")
+
+    xy = np.asarray(centroids_xy_m, dtype=float)
+    areas = np.asarray(elem_areas_m2, dtype=float)
+    if xy.ndim != 2 or xy.shape[1] != 2 or xy.shape[0] == 0:
+        raise ValueError(f"centroids_xy_m must have shape (N, 2) with N >= 1, got {xy.shape}.")
+    n_elem = xy.shape[0]
+    if areas.ndim != 1 or areas.shape[0] != n_elem:
+        raise ValueError(f"elem_areas_m2 must have shape ({n_elem},), got {areas.shape}.")
+    if np.any(areas <= 0.0):
+        raise ValueError("All element areas in elem_areas_m2 must be strictly > 0.")
+
+    b_arr = np.asarray(b_gross_xy_t, dtype=float)
+    if b_arr.ndim == 2:
+        if b_arr.shape != (n_elem, 2):
+            raise ValueError(f"b_gross_xy_t must have shape ({n_elem}, 2), got {b_arr.shape}.")
+        b_steps = b_arr[np.newaxis, :, :]
+    elif b_arr.ndim == 3:
+        if b_arr.shape[1:] != (n_elem, 2) or b_arr.shape[0] == 0:
+            raise ValueError(f"b_gross_xy_t must have shape (S, {n_elem}, 2) with S >= 1, got {b_arr.shape}.")
+        b_steps = b_arr
+    else:
+        raise ValueError(f"b_gross_xy_t must be 2D (N, 2) or 3D (S, N, 2), got {b_arr.ndim}D.")
+    n_steps = b_steps.shape[0]
+
+    h_steps: np.ndarray | None = None
+    if h_xy_a_m is not None:
+        h_arr = np.asarray(h_xy_a_m, dtype=float)
+        if h_arr.ndim == 2:
+            if h_arr.shape != (n_elem, 2) or n_steps != 1:
+                raise ValueError(
+                    f"h_xy_a_m shape {h_arr.shape} does not match b_gross_xy_t shape {b_steps.shape}."
+                )
+            h_steps = h_arr[np.newaxis, :, :]
+        elif h_arr.ndim == 3:
+            if h_arr.shape != b_steps.shape:
+                raise ValueError(
+                    f"h_xy_a_m shape {h_arr.shape} must match b_gross_xy_t shape {b_steps.shape}."
+                )
+            h_steps = h_arr
+        else:
+            raise ValueError(f"h_xy_a_m must be 2D or 3D matching b_gross_xy_t, got {h_arr.ndim}D.")
+
+    if (bh_h_a_m is None) != (bh_b_steel_t is None):
+        raise ValueError("Provide both bh_h_a_m and bh_b_steel_t together, or neither.")
+
+    bh_h_tab: np.ndarray | None = None
+    bh_bg_tab: np.ndarray | None = None
+    if h_steps is None and bh_h_a_m is not None and bh_b_steel_t is not None:
+        bh_h_tab = np.asarray(bh_h_a_m, dtype=float)
+        bh_bs_tab = np.asarray(bh_b_steel_t, dtype=float)
+        if bh_h_tab.ndim != 1 or bh_bs_tab.ndim != 1 or bh_h_tab.size < 2 or bh_h_tab.size != bh_bs_tab.size:
+            raise ValueError("bh_h_a_m and bh_b_steel_t must be matching 1D arrays with >= 2 points.")
+        if np.any(np.diff(bh_h_tab) <= 0.0) or np.any(np.diff(bh_bs_tab) <= 0.0):
+            raise ValueError("bh_h_a_m and bh_b_steel_t must be strictly increasing.")
+        bh_bg_tab = k_st * bh_bs_tab + (1.0 - k_st) * MU_0 * bh_h_tab
+
+    # Convert B_gross -> B_steel per element across all steps
+    if h_steps is not None:
+        b_steel_steps = (b_steps - (1.0 - k_st) * MU_0 * h_steps) / k_st
+    elif bh_h_tab is not None and bh_bg_tab is not None:
+        b_mag = np.hypot(b_steps[:, :, 0], b_steps[:, :, 1])
+        h_mag = np.interp(b_mag, bh_bg_tab, bh_h_tab)
+        above = b_mag > bh_bg_tab[-1]
+        if np.any(above):
+            h_mag = np.where(above, bh_h_tab[-1] + (b_mag - bh_bg_tab[-1]) / MU_0, h_mag)
+        denom = np.maximum(b_mag, 1e-30)
+        h_vec = (h_mag / denom)[:, :, np.newaxis] * b_steps
+        b_steel_steps = (b_steps - (1.0 - k_st) * MU_0 * h_vec) / k_st
+    else:
+        b_steel_steps = b_steps / k_st
+
+    radii = np.hypot(xy[:, 0], xy[:, 1])
+    theta = np.arctan2(xy[:, 1], xy[:, 0])
+    cos_t = np.cos(theta)
+    sin_t = np.sin(theta)
+
+    if region_labels is not None:
+        if len(region_labels) != n_elem:
+            raise ValueError(f"region_labels length {len(region_labels)} != {n_elem}.")
+        labels_arr = np.asarray([str(lbl).strip().lower() for lbl in region_labels], dtype=object)
+        tooth_mask = (
+            (radii >= r_tooth_body_inner_m)
+            & (radii <= r_tooth_body_outer_m)
+            & (labels_arr == "tooth")
+        )
+        yoke_mask = (
+            (radii >= r_yoke_inner_m)
+            & (radii <= r_yoke_outer_m)
+            & (labels_arr == "yoke")
+        )
+    else:
+        tooth_mask = (radii >= r_tooth_body_inner_m) & (radii <= r_tooth_body_outer_m)
+        yoke_mask = (radii >= r_yoke_inner_m) & (radii <= r_yoke_outer_m)
+
+    tooth_idx = np.flatnonzero(tooth_mask)
+    yoke_idx = np.flatnonzero(yoke_mask)
+    if tooth_idx.size == 0:
+        raise ValueError("No tooth-body elements found inside [r_tooth_body_inner_m, r_tooth_body_outer_m].")
+    if yoke_idx.size == 0:
+        raise ValueError("No yoke elements found inside [r_yoke_inner_m, r_yoke_outer_m].")
+
+    slot_pitch = 2.0 * math.pi / num_slots
+    tooth_bins_all = np.floor(
+        ((theta[tooth_idx] - tooth_center_offset_rad + 0.5 * slot_pitch) % (2.0 * math.pi)) / slot_pitch
+    ).astype(int)
+    tooth_bins_all = np.clip(tooth_bins_all, 0, num_slots - 1)
+    unique_tooth_bins = np.unique(tooth_bins_all)
+    tooth_areas = areas[tooth_idx]
+    tooth_cos = cos_t[tooth_idx]
+    tooth_sin = sin_t[tooth_idx]
+
+    n_yoke_bins = max(num_slots, int(round(360.0 / yoke_angular_bin_deg)))
+    yoke_bin_width = 2.0 * math.pi / n_yoke_bins
+    yoke_bins_all = np.floor((theta[yoke_idx] % (2.0 * math.pi)) / yoke_bin_width).astype(int)
+    yoke_bins_all = np.clip(yoke_bins_all, 0, n_yoke_bins - 1)
+    unique_yoke_bins = np.unique(yoke_bins_all)
+    yoke_areas = areas[yoke_idx]
+    yoke_cos = cos_t[yoke_idx]
+    yoke_sin = sin_t[yoke_idx]
+
+    tooth_bin_masks = [tooth_bins_all == b for b in unique_tooth_bins]
+    tooth_bin_area_sums = [float(np.sum(tooth_areas[m])) for m in tooth_bin_masks]
+    yoke_bin_masks = [yoke_bins_all == b for b in unique_yoke_bins]
+    yoke_bin_area_sums = [float(np.sum(yoke_areas[m])) for m in yoke_bin_masks]
+
+    best_tooth_bulk = 0.0
+    worst_tooth_step = 0
+    tooth_elem_max = 0.0
+    best_yoke_bulk = 0.0
+    worst_yoke_step = 0
+    yoke_elem_max = 0.0
+
+    for s_idx in range(n_steps):
+        bt_xy = b_steel_steps[s_idx, tooth_idx, :]
+        b_r = bt_xy[:, 0] * tooth_cos + bt_xy[:, 1] * tooth_sin
+        b_t_mag = np.hypot(bt_xy[:, 0], bt_xy[:, 1])
+        tooth_elem_max = max(tooth_elem_max, float(np.max(b_t_mag)))
+        for m, a_sum in zip(tooth_bin_masks, tooth_bin_area_sums):
+            avg_br = abs(float(np.sum(b_r[m] * tooth_areas[m])) / a_sum)
+            if avg_br > best_tooth_bulk:
+                best_tooth_bulk = avg_br
+                worst_tooth_step = s_idx
+
+        by_xy = b_steel_steps[s_idx, yoke_idx, :]
+        b_theta = -by_xy[:, 0] * yoke_sin + by_xy[:, 1] * yoke_cos
+        b_y_mag = np.hypot(by_xy[:, 0], by_xy[:, 1])
+        yoke_elem_max = max(yoke_elem_max, float(np.max(b_y_mag)))
+        for m, a_sum in zip(yoke_bin_masks, yoke_bin_area_sums):
+            avg_bt = abs(float(np.sum(b_theta[m] * yoke_areas[m])) / a_sum)
+            if avg_bt > best_yoke_bulk:
+                best_yoke_bulk = avg_bt
+                worst_yoke_step = s_idx
+
+    return SectionBulkFluxDensityResult(
+        b_tooth_bulk_t=float(best_tooth_bulk),
+        b_yoke_bulk_t=float(best_yoke_bulk),
+        b_tooth_single_elem_max_t=float(tooth_elem_max),
+        b_yoke_single_elem_max_t=float(yoke_elem_max),
+        worst_tooth_step_index=int(worst_tooth_step),
+        worst_yoke_step_index=int(worst_yoke_step),
+        n_tooth_elements_used=int(tooth_idx.size),
+        n_yoke_elements_used=int(yoke_idx.size),
+        n_yoke_bins_used=int(unique_yoke_bins.size),
+    )
+
+
+def compute_duty_cycle_lut_currents(
+    operating_points: Sequence[object],
+    id_grid_a: Sequence[float],
+    iq_grid_a: Sequence[float],
+    psi_d_grid_wb: Sequence[Sequence[float]],
+    psi_q_grid_wb: Sequence[Sequence[float]],
+    *,
+    v_dc_bus_v: float,
+    inverter_modulation_index_max: float,
+    i_phase_max_arms: float,
+    r_phase_ohm: float,
+    pole_pairs: int,
+    num_phases: Literal[3, 6] = 3,
+    winding_connection: Literal["star_isolated", "star_grounded", "delta"] = "star_isolated",
+    n_grid_search: int = 81,
+    raise_on_infeasible: bool = True,
+) -> tuple[DutyCycleOperatingCurrent, ...]:
+    """Solve per-point MTPA/FW/MTPV currents across duty-cycle points on a FEA flux map.
+
+    Calls ``solve_lut_mtpa_fw_trajectory()`` at each point's own speed, signed torque,
+    and DC-bus voltage limit (matching star/delta scaling in ``envelope_plots.py``).
+    Never drops field-weakening current ``i_d``; raises ``ValueError`` on any infeasible
+    point when ``raise_on_infeasible=True``.
+    """
+    if not operating_points:
+        raise ValueError("operating_points must be non-empty.")
+    if v_dc_bus_v <= 0.0 or inverter_modulation_index_max <= 0.0 or i_phase_max_arms <= 0.0:
+        raise ValueError("v_dc_bus_v, inverter_modulation_index_max, and i_phase_max_arms must be > 0.")
+
+    is_delta = winding_connection == "delta"
+    v_ll_avail = inverter_modulation_index_max * v_dc_bus_v
+    v_ph_avail_pk = v_ll_avail if is_delta else (v_ll_avail / math.sqrt(3.0))
+    i_max_pk = (math.sqrt(2.0) * i_phase_max_arms) / (math.sqrt(3.0) if is_delta else 1.0)
+
+    def _get_field(obj: object, key: str):
+        if isinstance(obj, dict):
+            return obj[key]
+        return getattr(obj, key)
+
+    results: list[DutyCycleOperatingCurrent] = []
+    for op in operating_points:
+        point_id = str(_get_field(op, "point_id"))
+        speed_rpm = float(_get_field(op, "speed_rpm"))
+        raw_torque = float(_get_field(op, "torque_nm"))
+        weight = float(_get_field(op, "weight"))
+        mode = str(_get_field(op, "mode"))
+        if mode not in ("drive", "regen"):
+            raise ValueError(f"Operating point {point_id!r} has invalid mode={mode!r}; expected 'drive' or 'regen'.")
+        if mode == "drive" and raw_torque < 0.0:
+            raise ValueError(
+                f"Operating point {point_id!r} has mode='drive' with negative torque_nm={raw_torque}."
+            )
+        signed_torque = -abs(raw_torque) if mode == "regen" else raw_torque
+
+        pt = solve_lut_mtpa_fw_trajectory(
+            id_grid_a=id_grid_a,
+            iq_grid_a=iq_grid_a,
+            psi_d_grid_wb=psi_d_grid_wb,
+            psi_q_grid_wb=psi_q_grid_wb,
+            speed_rpm=speed_rpm,
+            target_torque_nm=signed_torque,
+            v_ph_avail_pk_v=v_ph_avail_pk,
+            i_max_pk_a=i_max_pk,
+            r_phase_ohm=r_phase_ohm,
+            pole_pairs=pole_pairs,
+            num_phases=num_phases,
+            n_grid_search=n_grid_search,
+        )
+        if (not pt.feasible) and raise_on_infeasible:
+            raise ValueError(
+                f"Infeasible duty-cycle operating point {point_id!r} at "
+                f"{speed_rpm:.0f} rpm, target {signed_torque:.2f} Nm, V_dc={v_dc_bus_v:.1f} V: "
+                f"regime={pt.regime}, achieved={pt.torque_achieved_nm:.2f} Nm."
+            )
+        i_pk = math.hypot(pt.i_d_pk_a, pt.i_q_pk_a)
+        results.append(
+            DutyCycleOperatingCurrent(
+                point_id=point_id,
+                speed_rpm=speed_rpm,
+                torque_nm=signed_torque,
+                mode=mode,  # type: ignore[arg-type]
+                weight=weight,
+                i_d_pk_a=pt.i_d_pk_a,
+                i_q_pk_a=pt.i_q_pk_a,
+                i_phase_pk_a=i_pk,
+                i_phase_rms_a=i_pk / math.sqrt(2.0),
+                v_ph_req_pk_v=pt.v_ph_req_pk_v,
+                regime=pt.regime,
+                feasible=pt.feasible,
+            )
+        )
+    return tuple(results)

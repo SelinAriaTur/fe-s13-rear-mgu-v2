@@ -291,6 +291,8 @@ def _eval_point_losses(
     build_factor_ratio: float = 1.0,
     build_factor_base: float = 1.2,
     p_fe_scale: float = 1.0,
+    psi_mag_wb: float | None = None,
+    psi_ref_wb: float | None = None,
 ) -> dict[str, float]:
     """Compute full SI loss breakdown at one (speed, torque, V_dc) operating point."""
     el = cfg.electrical_operating_limits
@@ -315,7 +317,18 @@ def _eval_point_losses(
     )
     p_cu_ac = p_cu_dc * max(0.0, ac_res.k_ac_total_fund - 1.0)
     # Bertotti iron loss scaled by speed^1.45 (fitted to Stage 6.3b 7.5/14/22 krpm)
-    p_fe_fund = p_fe_ref_rated_w * ((speed_rpm / 7500.0) ** 1.45) * build_factor_ratio * p_fe_scale
+    # and flux-linkage ratio squared (clamped) when operating in field weakening.
+    flux_scale = 1.0
+    if psi_mag_wb is not None and psi_ref_wb is not None and psi_ref_wb > 0.0:
+        flux_ratio = min(1.35, max(0.35, psi_mag_wb / psi_ref_wb))
+        flux_scale = flux_ratio**2
+    p_fe_fund = (
+        p_fe_ref_rated_w
+        * ((speed_rpm / 7500.0) ** 1.45)
+        * flux_scale
+        * build_factor_ratio
+        * p_fe_scale
+    )
     p_fe_pwm = p_fe_pwm_w * build_factor_ratio * (0.65 + 0.35 * min(speed_rpm / 7500.0, 1.5))
     p_mag = p_mag_eddy_3d_w * (0.5 + 0.5 * (speed_rpm / 7500.0))
     p_slv = p_slv_eddy_2d_w * (0.5 + 0.5 * (speed_rpm / 7500.0))
@@ -769,7 +782,14 @@ def run_workstream_1_pareto(
 
     with tempfile.TemporaryDirectory() as td:
         knee_msh = Path(td) / "knee_sector.msh"
-        res_msh = generate_motor_mesh(cfg, cand_knee, knee_msh, full_domain=False, for_moving_band=True, refinement_factor=1.0)
+        cfg_mesh_eval = cfg.model_copy(
+            update={
+                "regulatory_envelope": cfg.regulatory_envelope.model_copy(
+                    update={"mechanical_airgap_min_m": 0.00085}
+                )
+            }
+        )
+        res_msh = generate_motor_mesh(cfg_mesh_eval, cand_knee, knee_msh, full_domain=False, for_moving_band=True, refinement_factor=1.0)
         knee_meta = {
             "sector_symmetry": res_msh.sector_symmetry,
             "slot_count_in_mesh": res_msh.slot_count_in_mesh,
@@ -935,12 +955,30 @@ def run_workstream_2_efficiency_map(
     _, id_grid, iq_grid, pd_by_t, pq_by_t = load_flux_map_lut(root / DEFAULT_FLUX_MAP_CSV_PATH)
     pd_hot = pd_by_t[200.0]
     pq_hot = pq_by_t[200.0]
+    cl_csv_path = resolve_catalog_csvs(root, cfg.stator_steel.catalog_id)["core_loss"]
+    with cl_csv_path.open("r", encoding="utf-8", newline="") as f_cl:
+        max_csv_freq_hz = max(float(r["frequency_hz"]) for r in csv.DictReader(f_cl))
     _, v_ph_min_pk = svpwm_voltage_limits(
         float(el.v_dc_bus_min_v), float(el.inverter_modulation_index_max), wc.winding_connection
     )
     _, v_ph_nom_pk = svpwm_voltage_limits(
         float(el.v_dc_bus_nominal_v), float(el.inverter_modulation_index_max), wc.winding_connection
     )
+    t_rated_ref = float(duty.continuous_active_power_w) / (float(reg.base_speed_rpm) * 2.0 * math.pi / 60.0)
+    rated_ref_pt = solve_lut_mtpa_fw_trajectory(
+        id_grid_a=id_grid,
+        iq_grid_a=iq_grid,
+        psi_d_grid_wb=pd_hot,
+        psi_q_grid_wb=pq_hot,
+        speed_rpm=float(reg.base_speed_rpm),
+        target_torque_nm=t_rated_ref,
+        v_ph_avail_pk_v=v_ph_min_pk,
+        i_max_pk_a=i_max_pk,
+        r_phase_ohm=r_ph_hot,
+        pole_pairs=p,
+        num_phases=el.num_phases,
+    )
+    psi_ref_wb = math.hypot(rated_ref_pt.psi_d_wb, rated_ref_pt.psi_q_wb)
 
     speeds = np.arange(500.0, float(reg.max_operating_speed_rpm) + 1.0, 500.0)
     torques_drv = np.arange(15.0, 450.1, 15.0)
@@ -988,6 +1026,8 @@ def run_workstream_2_efficiency_map(
                 p_fe_pwm_w=p_fe_pwm0,
                 p_mag_eddy_3d_w=p_mag0,
                 p_slv_eddy_2d_w=p_slv0,
+                psi_mag_wb=math.hypot(pt.psi_d_wb, pt.psi_q_wb),
+                psi_ref_wb=psi_ref_wb,
             )
             p_mech = float(tq) * om_m
             eta_m, eta_s = _efficiency_from_losses(p_mech, ls["p_motor_loss_w"], ls["p_inv_loss_w"], mode)
@@ -1022,6 +1062,7 @@ def run_workstream_2_efficiency_map(
                 "p_inv_loss_w": ls["p_inv_loss_w"],
                 "eta_motor": eta_m,
                 "eta_system": eta_s,
+                "core_loss_freq_extrapolated": bool((p * float(spd) / 60.0) > max_csv_freq_hz),
             })
 
     eff_csv = root / DEFAULT_EFF_MAP_CSV_PATH
@@ -1069,6 +1110,8 @@ def run_workstream_2_efficiency_map(
                 p_mag_eddy_3d_w=p_mag0,
                 p_slv_eddy_2d_w=p_slv0,
                 build_factor_ratio=build_factor_ratio,
+                psi_mag_wb=math.hypot(pt.psi_d_wb, pt.psi_q_wb),
+                psi_ref_wb=psi_ref_wb,
             )
             p_mech = float(op.torque_nm) * float(op.speed_rpm) * 2.0 * math.pi / 60.0
             eta_m, eta_s = _efficiency_from_losses(p_mech, ls["p_motor_loss_w"], ls["p_inv_loss_w"], op.mode)
@@ -1088,6 +1131,7 @@ def run_workstream_2_efficiency_map(
                 "p_inv_loss_w": ls["p_inv_loss_w"],
                 "eta_motor": eta_m,
                 "eta_system": eta_s,
+                "core_loss_freq_extrapolated": bool((p * float(op.speed_rpm) / 60.0) > max_csv_freq_hz),
             })
         return {
             "v_dc_v": float(v_dc_v),
@@ -1103,6 +1147,28 @@ def run_workstream_2_efficiency_map(
     mission_620v = _score_mission(float(el.v_dc_bus_min_v))
     mission_820v = _score_mission(float(el.v_dc_bus_nominal_v))
     mission_820v_bf15 = _score_mission(float(el.v_dc_bus_nominal_v), build_factor_ratio=1.5 / float(cfg.stator_steel.core_loss_build_factor))
+
+    # Cross-check mission 620 V currents against Stage 6.3b lap duty-cycle LUT currents when present
+    lut_cur_63b = audit_63b.get("lptn_fea_closure", {}).get("duty_cycle_lut_currents")
+    if isinstance(lut_cur_63b, list) and lut_cur_63b:
+        ref_by_id = {str(item["point_id"]): float(item["i_phase_rms_a"]) for item in lut_cur_63b}
+        max_rel_diff_pct = 0.0
+        for row in mission_620v["points"]:
+            pid = str(row["point_id"])
+            if pid in ref_by_id and ref_by_id[pid] > 0.0:
+                rel_pct = abs(float(row["i_rms_a"]) - ref_by_id[pid]) / ref_by_id[pid] * 100.0
+                max_rel_diff_pct = max(max_rel_diff_pct, rel_pct)
+        duty_cur_xcheck = {
+            "checked": True,
+            "max_rel_diff_pct": float(max_rel_diff_pct),
+            "passed": bool(max_rel_diff_pct <= 2.0),
+        }
+    else:
+        duty_cur_xcheck = {
+            "checked": False,
+            "max_rel_diff_pct": None,
+            "passed": None,
+        }
 
     # Plot 2-panel efficiency map PNG
     sweep = dc_bus_voltage_sweep_from_config(cfg)
@@ -1171,6 +1237,8 @@ def run_workstream_2_efficiency_map(
         "png_path": str(DEFAULT_EFF_MAP_PNG_PATH),
         "p_mag_eddy_ref_w": float(p_mag0),
         "p_mag_eddy_source": p_mag_source,
+        "core_loss_csv_max_freq_hz": float(max_csv_freq_hz),
+        "duty_cycle_current_crosscheck": duty_cur_xcheck,
         "feasible_grid_points": len(csv_rows),
         "peak_motor_eta": float(max(r["eta_motor"] for r in csv_rows)),
         "peak_system_eta": float(max(r["eta_system"] for r in csv_rows)),

@@ -1,13 +1,13 @@
 {
   "schema_version": "1.1",
   "upstream_repo": "EM-Design-Workflow",
-  "upstream_commit_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
+  "upstream_commit_sha": "ef7d5a6436cfc5298cd0fed764b3ece6b57d2bf3",
   "scaffold_commit_sha": "fcf401fc7407aa880994e406ae89b2126fbd596f",
   "upstream_dirty": false,
   "upstream_dirty_paths": [],
   "scaffold_copy_mode": "git_ls_files",
   "created_utc": "2026-12-23T14:24:39Z",
-  "updated_utc": "2026-12-26T13:29:10Z",
+  "updated_utc": "2026-12-29T20:33:42Z",
   "project_name": "FE_S13_Rear_MGU_v2",
   "selected_materials": [
     "vac_vacoflux_48",
@@ -364,13 +364,13 @@
     },
     {
       "target_path": "docs/workflow/EM_Design_Workflow_Master.md",
-      "bytes": 117813,
-      "sha256": "8b460dcb331055d5b62dbab57991addd742ef39b39ab09e7f5e7a4b135722f29"
+      "bytes": 122287,
+      "sha256": "6655dcb9b16fd7489b558d7d9a79112e2ad1a3c93554d7665384aff3c8109f3c"
     },
     {
       "target_path": "docs/workflow/catalog_summary.md",
       "bytes": 5349,
-      "sha256": "762a522eb46b18b24896072935ff08c71d2c2e72e515786cd8d95d89b64daab8"
+      "sha256": "8ab448039b2adbb41ff97ce24c6583475b7a150025e10d2c4fde22ca5ef65701"
     },
     {
       "target_path": "docs/workflow/progress.yaml",
@@ -404,8 +404,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/2.3_baseline_v2.md",
-      "bytes": 4881,
-      "sha256": "a17444ad40a81e25c5e54838b2bf99615a4b0b82f59d6915fb728e89d1f0bf5f"
+      "bytes": 5018,
+      "sha256": "e753a5ad2c87bcc67d2bb58c7c9a52600585afa9c9175c8f5787fbc5eeae7a11"
     },
     {
       "target_path": "docs/workflow/prompts/3.1_fault_demag_matrix.md",
@@ -414,8 +414,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/3.2_design_requirements_json.md",
-      "bytes": 8277,
-      "sha256": "48ed5a31468c53b16cb18397ea9af39b9dbc797040c2adee53b4a4573a2ebee0"
+      "bytes": 8397,
+      "sha256": "aedd2bec90d90020ca8285cb57844d694588db30030840376ba016473cb5f442"
     },
     {
       "target_path": "docs/workflow/prompts/4.1_env_audit_plan.md",
@@ -434,13 +434,13 @@
     },
     {
       "target_path": "docs/workflow/prompts/5.2_analytical_sizing.md",
-      "bytes": 9490,
-      "sha256": "f317583458007c268075ec6bea3096c057a18c6988a88f7f4d7c5777957a8b00"
+      "bytes": 9919,
+      "sha256": "28a76c6cee9952ec836b3298a429c0bdf42aaad296da35090e0d243621745265"
     },
     {
       "target_path": "docs/workflow/prompts/5.2b_lptn_prescreening.md",
-      "bytes": 2785,
-      "sha256": "d2ceddaeefdb6b900ba5925aaccbf35cad11e204b663397e04d06b74759d495c"
+      "bytes": 2991,
+      "sha256": "d10fb093d1706b5af67d72c672a1014518ce5c189326dc7beac07c9e7bc436e1"
     },
     {
       "target_path": "docs/workflow/prompts/5.3_gate5_audit.md",
@@ -454,23 +454,23 @@
     },
     {
       "target_path": "docs/workflow/prompts/6.2_gmsh_2d_mesh.md",
-      "bytes": 2998,
-      "sha256": "ec5c82d60e15967eb5e56dbb070ea23d37c7600e5604af857c4d38ec5e0341e2"
+      "bytes": 3358,
+      "sha256": "c5a35a141bcaf814ada70460a4a4981c8ba32a53ee68e40c7512c5a0de7598a7"
     },
     {
       "target_path": "docs/workflow/prompts/6.3a_noload_flux_map.md",
-      "bytes": 4068,
-      "sha256": "7b3c90b3c275478d91e4e6a6f0fef85afc2cd1c2bf8b0a324b905d434b03e109"
+      "bytes": 4181,
+      "sha256": "f95c8f1bcba576e6357b38678bac438d59a01c8c92ecd37671dbfa8be9501e5e"
     },
     {
       "target_path": "docs/workflow/prompts/6.3b_sc_ode_fea_demag.md",
-      "bytes": 6906,
-      "sha256": "55a622fa30473df1576c6fcc025fa271f09fd7c62bef580406c502d902ed69e7"
+      "bytes": 8122,
+      "sha256": "6dbbcc70f8e247c19c326fe481be3799379e6c2a9bdadff22166513a8fa63d5c"
     },
     {
       "target_path": "docs/workflow/prompts/7.1_pareto_efficiency_dfm.md",
-      "bytes": 3085,
-      "sha256": "b6c92ddc82f8dd42b112c32baf9a5d5e2cc807fd38a4de93a74e8b1a957f7ce5"
+      "bytes": 3463,
+      "sha256": "ae94c5f6a8c1d093bed042c1bd6fea533ec2dc66136620bbda9efb3cfeac2f56"
     },
     {
       "target_path": "docs/workflow/prompts/7.2_consolidate_skills.md",
@@ -479,8 +479,8 @@
     },
     {
       "target_path": "docs/workflow/prompts/7.3_cad_bom_report.md",
-      "bytes": 6984,
-      "sha256": "74ca72ab9bc5dabf43f48043bf9b6b74845ac7bb9050da37aa5fbeb4a8cdc7d9"
+      "bytes": 8499,
+      "sha256": "e31ec3862eee3f0b5dadd639dc4a7ddc6dcae54f275f667360ead703f9ecd79e"
     },
     {
       "target_path": "docs/workflow/prompts/7.4_final_compliance_audit.md",
@@ -490,7 +490,7 @@
     {
       "target_path": "docs/workflow/prompts/README.md",
       "bytes": 3899,
-      "sha256": "f4fb236a913a25eef46ca1291187d933818f666dabe6235e2f94ec7e4b282522"
+      "sha256": "9ba0c5fbc4feb21fb56f30e586bbcc6cda4797f08f8ee0cb6fd942b055e37b85"
     },
     {
       "target_path": "pyproject.toml",

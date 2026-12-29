@@ -170,6 +170,14 @@ class ElectromagneticSummary(StrictReportModel):
     airgap_flux_density_fundamental_t: float = Field(gt=0.0)
     stator_tooth_flux_density_t: float = Field(gt=0.0)
     stator_yoke_flux_density_t: float = Field(gt=0.0)
+    flux_density_source: Optional[Literal["fea", "analytical"]] = None
+    flux_density_operating_point: Optional[
+        Literal["peak_torque", "worst_case_flux", "rated_load", "no_load"]
+    ] = None
+    flux_density_torque_nm: Optional[float] = Field(default=None, ge=0.0)
+    flux_density_current_arms: Optional[float] = Field(default=None, ge=0.0)
+    flux_density_speed_rpm: Optional[float] = Field(default=None, ge=0.0)
+    flux_density_magnet_temp_c: Optional[float] = None
     psi_d_no_load_wb: float = Field(gt=0.0)
     ld_saturated_h: float = Field(gt=0.0)
     lq_saturated_h: float = Field(gt=0.0)
@@ -192,6 +200,7 @@ class ElectromagneticSummary(StrictReportModel):
     saturation_exceedance_confirmed: bool = False
     expected_copper_mass_kg: Optional[float] = Field(default=None, gt=0.0)
     cad_vs_fea_parity_passed: Optional[bool] = None
+    cad_vs_fea_magnet_angles_verified: Optional[bool] = None
     flux_map_lut_path: str = "docs/flux_map_lut.csv"
 
     @model_validator(mode="after")
@@ -595,33 +604,71 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
         b_yoke_t=em.stator_yoke_flux_density_t,
         b_saturation_knee_t=req.stator_steel.b_saturation_knee_t,
     )
-    if not sat.requires_human_confirmation:
-        sat_status: Literal["PASS", "FAIL", "PENDING"] = "PASS"
-        sat_measured = (
-            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
-            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
-            f"<= {req.stator_steel.b_saturation_knee_t:.2f} T"
+    sat_prov_reasons: list[str] = []
+    if em.flux_density_source != "fea":
+        sat_prov_reasons.append(f"source={em.flux_density_source or 'unsourced'}")
+    if em.flux_density_operating_point not in ("peak_torque", "worst_case_flux"):
+        sat_prov_reasons.append(f"op={em.flux_density_operating_point or 'unspecified'}")
+    missing_op_fields = [
+        lbl
+        for lbl, val in (
+            ("torque", em.flux_density_torque_nm),
+            ("current", em.flux_density_current_arms),
+            ("speed", em.flux_density_speed_rpm),
+            ("T_mag", em.flux_density_magnet_temp_c),
         )
-    elif em.saturation_exceedance_confirmed:
-        sat_status = "PASS"
+        if val is None
+    ]
+    if missing_op_fields:
+        sat_prov_reasons.append(f"missing {', '.join(missing_op_fields)}")
+    if (
+        em.flux_density_operating_point == "peak_torque"
+        and em.flux_density_torque_nm is not None
+        and em.flux_density_torque_nm < 0.95 * em.peak_torque_nm
+    ):
+        sat_prov_reasons.append(
+            f"torque {em.flux_density_torque_nm:.1f} Nm < 95% peak_torque_nm ({em.peak_torque_nm:.1f} Nm)"
+        )
+
+    if sat_prov_reasons:
+        sat_status: Literal["PASS", "FAIL", "PENDING"] = "PENDING"
         sat_measured = (
-            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
-            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
-            f"> {req.stator_steel.b_saturation_knee_t:.2f} T (confirmed by user)"
+            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T, B_yoke={em.stator_yoke_flux_density_t:.3f} T "
+            f"(PENDING: peak-load FEA provenance required — {'; '.join(sat_prov_reasons)})"
         )
     else:
-        sat_status = "PENDING"
-        sat_measured = (
-            f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
-            f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
-            f"> {req.stator_steel.b_saturation_knee_t:.2f} T (confirm to proceed)"
+        op_summary = (
+            f"FEA {em.flux_density_operating_point}: {em.flux_density_torque_nm:.1f} Nm, "
+            f"{em.flux_density_current_arms:.1f} Arms, {em.flux_density_speed_rpm:.0f} rpm, "
+            f"T_mag={em.flux_density_magnet_temp_c:.0f} C"
         )
+        if not sat.requires_human_confirmation:
+            sat_status = "PASS"
+            sat_measured = (
+                f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+                f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+                f"<= knee {req.stator_steel.b_saturation_knee_t:.2f} T [{op_summary}]"
+            )
+        elif em.saturation_exceedance_confirmed:
+            sat_status = "PASS"
+            sat_measured = (
+                f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+                f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+                f"> knee {req.stator_steel.b_saturation_knee_t:.2f} T (confirmed by user) [{op_summary}]"
+            )
+        else:
+            sat_status = "PENDING"
+            sat_measured = (
+                f"B_tooth={em.stator_tooth_flux_density_t:.3f} T ({sat.tooth_ratio_to_knee:.2f}x), "
+                f"B_yoke={em.stator_yoke_flux_density_t:.3f} T ({sat.yoke_ratio_to_knee:.2f}x) "
+                f"> knee {req.stator_steel.b_saturation_knee_t:.2f} T (confirm to proceed) [{op_summary}]"
+            )
     items.append(
         Gate7SignoffItem(
             gate_item="Core Magnetic Saturation",
             criterion=(
-                f"B_tooth & B_yoke <= B_sat_knee ({req.stator_steel.b_saturation_knee_t:.2f} T), "
-                "or explicitly confirmed by user"
+                f"Peak-load FEA bulk B_tooth & B_yoke <= saturation knee b_saturation_knee_t "
+                f"({req.stator_steel.b_saturation_knee_t:.2f} T, not J_s), or explicitly confirmed by user"
             ),
             measured=sat_measured,
             status=sat_status,
@@ -987,13 +1034,15 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
     if pkg.cad_manifest is not None:
         clash_val = pkg.cad_manifest.assembly_interference_passed
         parity_val = pkg.em_summary.cad_vs_fea_parity_passed
+        mag_ang_val = pkg.em_summary.cad_vs_fea_magnet_angles_verified
         cad_hard_fail = (
             (not pkg.cad_manifest.step_roundtrip_passed)
             or (not pkg.cad_manifest.dxf_check_passed)
             or (clash_val is False)
             or (parity_val is False)
+            or (mag_ang_val is False)
         )
-        cad_pending = (clash_val is None) or (parity_val is None)
+        cad_pending = (clash_val is None) or (parity_val is None) or (mag_ang_val is None)
         cad_status: Literal["PASS", "FAIL", "PENDING"] = (
             "FAIL" if cad_hard_fail else ("PENDING" if cad_pending else "PASS")
         )
@@ -1017,10 +1066,16 @@ def evaluate_gate_7_readiness(pkg: DesignDeliverablePackage) -> list[Gate7Signof
             cad_measured += ", CAD-vs-FEA=PASS"
         else:
             cad_measured += ", CAD-vs-FEA=PENDING"
+        if mag_ang_val is False:
+            cad_measured += ", MagAngles=FAIL"
+        elif mag_ang_val is True:
+            cad_measured += ", MagAngles=PASS"
+        else:
+            cad_measured += ", MagAngles=PENDING"
         items.append(
             Gate7SignoffItem(
                 gate_item="CAD Deliverables (STEP AP214 & 2D DXF)",
-                criterion="Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA parity pass",
+                criterion="Round-trip OCC STEP, DXF, zero assembly clashes & CAD-vs-FEA geometry+magnet-angle parity pass",
                 measured=cad_measured,
                 status=cad_status,
             )
@@ -1301,6 +1356,22 @@ def render_design_report_markdown(pkg: DesignDeliverablePackage) -> str:
     lines.append(f"| Winding Factor `k_w1` / Turns/ph | `{em.winding_factor_kw1:.4f}` / `{em.turns_per_phase_series}` (`a={em.parallel_paths}`) | Net Copper Fill `k_cu` | `{em.net_copper_fill_kcu:.3f}` |")
     lines.append(f"| `J_cu` (Cont / Peak) | `{em.current_density_cont_a_mm2:.2f}` / `{em.current_density_peak_a_mm2:.2f}` A/mm^2 | Linear Loading `A_lin` / `A*J` | `{em.linear_loading_a_m/1e3:.1f} kA/m` / `{em.a_j_product_a2_m3:.2e} A^2/m^3` |")
     lines.append(f"| `B_gap,1` / `B_tooth` / `B_yoke` | `{em.airgap_flux_density_fundamental_t:.3f}` / `{em.stator_tooth_flux_density_t:.3f}` / `{em.stator_yoke_flux_density_t:.3f}` T | Torque Ripple (pk-pk) | `{em.torque_ripple_pk_pk_pct:.2f}%` |")
+    if (
+        em.flux_density_source is not None
+        or em.flux_density_operating_point is not None
+        or em.flux_density_torque_nm is not None
+    ):
+        src_s = em.flux_density_source or "unsourced"
+        op_s = em.flux_density_operating_point or "unspecified"
+        t_s = f"{em.flux_density_torque_nm:.1f} Nm" if em.flux_density_torque_nm is not None else "N/A"
+        i_s = f"{em.flux_density_current_arms:.1f} Arms" if em.flux_density_current_arms is not None else "N/A"
+        n_s = f"{em.flux_density_speed_rpm:.0f} rpm" if em.flux_density_speed_rpm is not None else "N/A"
+        tm_s = f"{em.flux_density_magnet_temp_c:.0f} C" if em.flux_density_magnet_temp_c is not None else "N/A"
+        lines.append(
+            f"| Flux-Density Source / Op Point | `{src_s}` / `{op_s}` | Operating Conditions | `{t_s}`, `{i_s}`, `{n_s}`, `T_mag={tm_s}` |"
+        )
+    else:
+        lines.append("| Flux-Density Source / Op Point | `unsourced (PENDING)` | Operating Conditions | Missing provenance fields |")
     lines.append(f"| `psi_d` (no-load) / `L_d` / `L_q` | `{em.psi_d_no_load_wb*1e3:.2f} mWb` / `{em.ld_saturated_h*1e6:.1f} uH` / `{em.lq_saturated_h*1e6:.1f} uH` | End-Turn `R_ew` / `L_ew` | `{em.r_ew_20c_ohm*1e3:.3f} mOhm` / `{em.l_ew_h*1e6:.2f} uH` |")
     lines.append(f"| Rated Losses (`Cu` / `Fe` / `Mag` / `Slv` / `Wind`) | `{em.copper_loss_rated_w:.0f}` / `{em.iron_loss_rated_w:.0f}` / `{em.magnet_eddy_loss_rated_w:.0f}` / `{em.sleeve_eddy_loss_rated_w:.0f}` / `{em.windage_and_bearing_loss_rated_w:.0f}` W | Top-Layer `k_AC` | `{em.top_layer_k_ac_max:.3f}` |")
     conv_label = "PASS" if em.mesh_convergence_passed is True else ("FAIL" if em.mesh_convergence_passed is False else "PENDING")
@@ -1613,6 +1684,25 @@ def render_design_report_pdf(pkg: DesignDeliverablePackage, pdf_path: Path) -> P
         ["Efficiency (Weighted / Peak)", "Mission Duty Cycle", f"{em.mission_weighted_efficiency_pct:.2f}%", f"Peak {em.peak_efficiency_pct:.2f}%"],
         ["SVPWM / PDIV Headroom", f"m_i <= {req.electrical_operating_limits.inverter_modulation_index_max:.3f} / {req.electrical_operating_limits.pdiv_min_v_pk:.0f} Vpk", f"SVPWM {inv.svpwm_headroom_pct:+.1f}%", f"PDIV {inv.pdiv_margin_pct:+.1f}%"],
         ["Thermal Hotspots (Wdg / Mag)", f"<= {req.winding_and_cooling.max_winding_hotspot_c:.0f} C / {req.permanent_magnet.t_magnet_max_c:.0f} C", f"{th.steady_winding_hotspot_c:.1f} C / {th.steady_magnet_temp_c:.1f} C", f"Margins {th.winding_cont_margin_k:+.1f} K / {th.magnet_margin_k:+.1f} K"],
+        [
+            "Bulk B_steel (Tooth / Yoke)",
+            f"Knee <= {req.stator_steel.b_saturation_knee_t:.2f} T (not J_s)",
+            f"{em.stator_tooth_flux_density_t:.3f} / {em.stator_yoke_flux_density_t:.3f} T",
+            (
+                f"{em.flux_density_source}/{em.flux_density_operating_point} "
+                f"{em.flux_density_torque_nm:.0f} Nm, {em.flux_density_current_arms:.0f} A, "
+                f"{em.flux_density_speed_rpm:.0f} rpm, {em.flux_density_magnet_temp_c:.0f} C"
+                if (
+                    em.flux_density_source is not None
+                    and em.flux_density_operating_point is not None
+                    and em.flux_density_torque_nm is not None
+                    and em.flux_density_current_arms is not None
+                    and em.flux_density_speed_rpm is not None
+                    and em.flux_density_magnet_temp_c is not None
+                )
+                else f"PENDING ({em.flux_density_source or 'unsourced'}/{em.flux_density_operating_point or 'unspecified'})"
+            ),
+        ],
     ]
     if ms is not None:
         kpi_rows.append(["Active+Insul Mass", f"<= {ms.regulatory_active_mass_limit_kg:.2f} kg", f"{ms.active_plus_insulation_rss_kg.nom_kg:.3f} kg", f"RSS [{ms.active_plus_insulation_rss_kg.min_kg:.2f}, {ms.active_plus_insulation_rss_kg.max_kg:.2f}] kg"])

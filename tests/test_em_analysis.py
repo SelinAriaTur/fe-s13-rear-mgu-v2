@@ -803,6 +803,161 @@ def test_check_magnetic_saturation_limits() -> None:
         check_magnetic_saturation_limits(1.8, 1.5, 2.15, b_table_max_t=-1.0)
 
 
+def test_compute_bulk_tooth_yoke_b_steel_ignores_corner_spike() -> None:
+    """Gap 1: Section-average helper recovers exact bulk B_steel and ignores a tiny extreme corner spike."""
+    from src.fea.em_analysis import MU_0, compute_bulk_tooth_yoke_b_steel
+
+    k_st = 0.92
+    num_slots = 12
+    b_tooth_steel_true = 2.00
+    b_yoke_steel_true = 1.65
+    h_tooth_true = 5000.0
+    h_yoke_true = 2000.0
+    b_tooth_gross_true = k_st * b_tooth_steel_true + (1.0 - k_st) * MU_0 * h_tooth_true
+    b_yoke_gross_true = k_st * b_yoke_steel_true + (1.0 - k_st) * MU_0 * h_yoke_true
+
+    centroids: list[tuple[float, float]] = []
+    areas: list[float] = []
+    b_xy: list[tuple[float, float]] = []
+    h_xy: list[tuple[float, float]] = []
+    labels: list[str] = []
+
+    # Build 12 teeth (each centered at theta_k = k * 30 deg) with uniform radial field.
+    for k in range(num_slots):
+        th = k * (2.0 * math.pi / num_slots)
+        for r in (0.066, 0.072):
+            centroids.append((r * math.cos(th), r * math.sin(th)))
+            areas.append(2.0e-5)
+            b_xy.append((b_tooth_gross_true * math.cos(th), b_tooth_gross_true * math.sin(th)))
+            h_xy.append((h_tooth_true * math.cos(th), h_tooth_true * math.sin(th)))
+            labels.append("tooth")
+
+    # Add one extreme tiny corner element inside tooth 0 (10 T gross) and one at the tip (excluded radially).
+    centroids.append((0.066, 0.0))
+    areas.append(1.0e-11)
+    b_xy.append((10.0, 0.0))
+    h_xy.append((1.0e6, 0.0))
+    labels.append("tooth")
+
+    centroids.append((0.061, 0.0))  # inside tooth tip, outside tooth body [0.064, 0.075]
+    areas.append(2.0e-5)
+    b_xy.append((8.0, 0.0))
+    h_xy.append((5.0e5, 0.0))
+    labels.append("tooth")
+
+    # Build yoke elements across angular bins with pure tangential field.
+    for deg in range(1, 360, 2):
+        th = math.radians(deg)
+        for r in (0.082, 0.087):
+            centroids.append((r * math.cos(th), r * math.sin(th)))
+            areas.append(1.5e-5)
+            b_xy.append((-b_yoke_gross_true * math.sin(th), b_yoke_gross_true * math.cos(th)))
+            h_xy.append((-h_yoke_true * math.sin(th), h_yoke_true * math.cos(th)))
+            labels.append("yoke")
+
+    res = compute_bulk_tooth_yoke_b_steel(
+        centroids,
+        areas,
+        b_xy,
+        num_slots=num_slots,
+        r_tooth_body_inner_m=0.064,
+        r_tooth_body_outer_m=0.075,
+        r_yoke_inner_m=0.080,
+        r_yoke_outer_m=0.090,
+        k_st=k_st,
+        h_xy_a_m=h_xy,
+        region_labels=labels,
+    )
+    assert res.b_tooth_bulk_t == pytest.approx(b_tooth_steel_true, rel=1e-4)
+    assert res.b_yoke_bulk_t == pytest.approx(b_yoke_steel_true, rel=1e-4)
+    assert res.b_tooth_single_elem_max_t > 9.0  # diagnostic catches the corner spike!
+
+    # Also test inversion from a monotonic scalar B-H curve (no solver H_xy supplied).
+    h_tab = [0.0, 1000.0, 2000.0, 5000.0, 10000.0]
+    b_tab = [0.0, 1.40, b_yoke_steel_true, b_tooth_steel_true, 2.20]
+    res_bh = compute_bulk_tooth_yoke_b_steel(
+        centroids,
+        areas,
+        b_xy,
+        num_slots=num_slots,
+        r_tooth_body_inner_m=0.064,
+        r_tooth_body_outer_m=0.075,
+        r_yoke_inner_m=0.080,
+        r_yoke_outer_m=0.090,
+        k_st=k_st,
+        bh_h_a_m=h_tab,
+        bh_b_steel_t=b_tab,
+        region_labels=labels,
+    )
+    assert res_bh.b_tooth_bulk_t == pytest.approx(b_tooth_steel_true, rel=1e-3)
+    assert res_bh.b_yoke_bulk_t == pytest.approx(b_yoke_steel_true, rel=1e-3)
+
+
+def test_compute_duty_cycle_lut_currents_field_weakening_and_infeasible() -> None:
+    """Gap 2: High-speed FW point returns higher current than id=0 formula; infeasible point raises."""
+    import numpy as np
+    from src.fea.em_analysis import compute_duty_cycle_lut_currents
+
+    p = 4
+    m = 3
+    psi_f = 0.085
+    l_d = 1.6e-4
+    l_q = 1.6e-4
+    r_ph = 0.012
+    v_dc = 500.0
+    m_i = 1.0
+    i_max_arms = 350.0
+
+    id_grid = np.linspace(-450.0, 0.0, 19)
+    iq_grid = np.linspace(0.0, 450.0, 19)
+    dd, qq = np.meshgrid(id_grid, iq_grid, indexing="ij")
+    psi_d = psi_f + l_d * dd
+    psi_q = l_q * qq
+
+    ops = [
+        {"point_id": "base_drive", "speed_rpm": 4000.0, "torque_nm": 120.0, "weight": 0.4, "mode": "drive"},
+        {"point_id": "high_speed_fw", "speed_rpm": 16000.0, "torque_nm": 80.0, "weight": 0.6, "mode": "drive"},
+    ]
+    currents = compute_duty_cycle_lut_currents(
+        ops,
+        id_grid,
+        iq_grid,
+        psi_d,
+        psi_q,
+        v_dc_bus_v=v_dc,
+        inverter_modulation_index_max=m_i,
+        i_phase_max_arms=i_max_arms,
+        r_phase_ohm=r_ph,
+        pole_pairs=p,
+        num_phases=m,
+    )
+    base_pt, hs_pt = currents
+    assert base_pt.regime == "MTPA"
+    assert abs(base_pt.i_d_pk_a) < 10.0
+
+    i_id0_arms = (80.0 / (0.5 * m * p * psi_f)) / math.sqrt(2.0)
+    assert hs_pt.regime == "FW"
+    assert hs_pt.i_d_pk_a < -50.0
+    assert hs_pt.i_phase_rms_a > 1.3 * i_id0_arms
+
+    # Infeasible torque/speed point must raise ValueError, never skip silently.
+    bad_ops = [{"point_id": "impossible", "speed_rpm": 25000.0, "torque_nm": 300.0, "weight": 1.0, "mode": "drive"}]
+    with pytest.raises(ValueError, match="Infeasible duty-cycle operating point 'impossible'"):
+        compute_duty_cycle_lut_currents(
+            bad_ops,
+            id_grid,
+            iq_grid,
+            psi_d,
+            psi_q,
+            v_dc_bus_v=v_dc,
+            inverter_modulation_index_max=m_i,
+            i_phase_max_arms=i_max_arms,
+            r_phase_ohm=r_ph,
+            pole_pairs=p,
+            num_phases=m,
+        )
+
+
 def test_axial_magnet_eddy_3d_helmholtz_reaction_limited() -> None:
     """Group B: Skin-depth-aware Helmholtz factor matches reaction-limited regime instead of l^2/(l^2+w^2)."""
     from src.fea.em_analysis import (

@@ -1,6 +1,6 @@
 {
   "project_name": "FE_S13_Rear_MGU_v2",
-  "runtime_s": 802.8512683750014,
+  "runtime_s": 847.8332459170051,
   "gate6_overall_passed": true,
   "material_law_audit": {
     "stage_6_3a_audit": {
@@ -381,7 +381,7 @@
       "p_contact_min_mpa": 28.829677363102185,
       "p_hub_magnet_min_mpa": 5.660275274129834,
       "hoop_sf": 1.614957733828065,
-      "radial_sf": 1.34217728e+16,
+      "radial_sf": Infinity,
       "torque_cap_min_nm": 1531.6377217498996,
       "violations": []
     },
@@ -401,12 +401,9 @@
     },
     "shaft_hub_shrink": {
       "passed": true,
-      "r_interface_m": 0.024,
-      "fit_length_m": 0.025,
-      "radial_interference_m": 4.5e-05,
-      "p_cold_mpa": 47.9945,
-      "p_hot_mpa": 60.2059,
-      "slip_torque_min_nm": 651.37,
+      "p_cold_mpa": 61.82084201523442,
+      "p_hot_mpa": 74.03225804547093,
+      "slip_torque_min_nm": 839.0127014515974,
       "violations": []
     },
     "shaft_rotordynamics": {
@@ -566,7 +563,7 @@
       "12": 0.5897623135360045,
       "24": 0.005804366237186538
     },
-    "efficiency_rated": 0.9727729171280117
+    "efficiency_rated": 0.9703940603275245
   },
   "losses_and_bertotti": {
     "bertotti_fit": {
@@ -659,7 +656,7 @@
       },
       "max_abs_net_current_a": 9.269565391204789e-13,
       "converged": true,
-      "solve_time_s": 0.9910590419895016
+      "solve_time_s": 0.9886902919970453
     },
     "av_2fsw_40khz": {
       "frequency_hz": 40000.0,
@@ -674,28 +671,26 @@
       },
       "max_abs_net_current_a": 7.00098970301358e-13,
       "converged": true,
-      "solve_time_s": 0.998590332979802
+      "solve_time_s": 0.9757432920014253
     },
     "max_abs_net_current_a": 9.269565391204789e-13,
     "axial_3d_audit_nmax": {
-      "factor": 0.01016786188198662,
+      "factor": 0.01229807227526937,
+      "resistance_limited_factor": 0.01016786188198662,
       "is_reaction_limited": true,
-      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (6.08 mm) at 1467 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA.",
-      "helmholtz_factor": 0.012298,
-      "getdp_factor": 0.012234
+      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (6.08 mm) at 1467 Hz: resistance-limited l^2/(l^2+w^2) factor may severely underestimate eddy losses due to suppressed reaction shielding; use axial_magnet_eddy_3d_helmholtz_factor() / axial_magnet_eddy_3d_audit_detailed() or verify with 3D a-v FEA."
     },
     "axial_3d_audit_fsw": {
-      "factor": 0.01016786188198662,
+      "factor": 0.3436817016904298,
+      "resistance_limited_factor": 0.01016786188198662,
       "is_reaction_limited": true,
-      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (1.65 mm) at 20000 Hz: resistance-limited l^2/(l^2+w^2) factor may underestimate eddy losses due to suppressed reaction shielding; verify with 3D a-v FEA.",
-      "helmholtz_factor": 0.343682,
-      "getdp_factor": 0.341887
+      "warning": "Magnet thickness 13.00 mm >= 0.5*delta (1.65 mm) at 20000 Hz: resistance-limited l^2/(l^2+w^2) factor may severely underestimate eddy losses due to suppressed reaction shielding; use axial_magnet_eddy_3d_helmholtz_factor() / axial_magnet_eddy_3d_audit_detailed() or verify with 3D a-v FEA."
     },
     "p_mag_eddy_2d_w": 807.1489878005974,
-    "p_mag_eddy_3d_factored_w": 461.636,
-    "p_sleeve_eddy_2d_w": 237.83024147714244,
-    "p_mag_eddy_legacy_resistance_limited_w": 8.207,
-    "p_mag_eddy_3d_helmholtz_w": 464.031
+    "p_mag_eddy_legacy_resistance_limited_w": 8.206979426141777,
+    "p_mag_eddy_3d_helmholtz_w": 464.0305401331343,
+    "p_mag_eddy_3d_factored_w": 464.0305401331343,
+    "p_sleeve_eddy_2d_w": 237.83024147714244
   },
   "nvh_and_ump": {
     "dominant_2d_fft_modes": [
@@ -748,11 +743,11 @@
     "fea_to_lptn_closed": true,
     "ss_180kw_3d_eddy": {
       "passed": true,
-      "t_winding_hotspot_c": 96.231,
-      "t_magnet_c": 145.784,
-      "t_sleeve_c": 144.824,
-      "t_bearing_c": 103.603,
-      "t_coolant_out_c": 67.175,
+      "t_winding_hotspot_c": 96.24808712214951,
+      "t_magnet_c": 146.03681326402892,
+      "t_sleeve_c": 145.00144676199764,
+      "t_bearing_c": 103.67926668323636,
+      "t_coolant_out_c": 67.1798550359827,
       "violations": []
     },
     "ss_180kw_2d_eddy_upper_bound": {
@@ -766,35 +761,34 @@
     },
     "ss_230a_15krpm": {
       "passed": true,
-      "t_winding_hotspot_c": 118.20098138260732,
-      "t_magnet_c": 116.16751510322017,
-      "t_sleeve_c": 130.52876415334254,
-      "t_bearing_c": 114.78276980956748,
-      "t_coolant_out_c": 70.98359313861747,
+      "t_winding_hotspot_c": 122.36685023010003,
+      "t_magnet_c": 162.22136908889362,
+      "t_sleeve_c": 160.86839776482148,
+      "t_bearing_c": 129.07968725575404,
+      "t_coolant_out_c": 72.06997309598482,
       "violations": []
     },
     "tr_peak_pulse_10s": {
       "passed": true,
-      "t_winding_peak_c": 138.975,
-      "t_magnet_peak_c": 146.829,
+      "t_winding_peak_c": 139.00204339296178,
+      "t_magnet_peak_c": 147.08730345713576,
+      "t_sleeve_peak_c": 146.76685517926137,
       "violations": []
     },
     "tr_stall_3s": {
       "passed": true,
-      "t_winding_peak_c": 151.284,
-      "t_magnet_peak_c": 145.784,
+      "t_winding_peak_c": 151.31439232606104,
       "violations": []
     },
     "tr_soak_120s": {
       "passed": true,
-      "t_winding_peak_c": 125.647,
-      "t_magnet_peak_c": 146.829,
+      "t_magnet_peak_c": 147.08730345713576,
       "violations": []
     },
     "tr_duty_cycle_lap": {
       "passed": true,
-      "t_winding_peak_c": 115.47770020476464,
-      "t_magnet_peak_c": 100.20254544561928,
+      "t_winding_peak_c": 124.36171089839797,
+      "t_magnet_peak_c": 175.87895173061423,
       "violations": []
     },
     "onb_chf_ss": {
@@ -807,11 +801,11 @@
       "passed": true
     },
     "onb_chf_pk": {
-      "wall_heat_flux_w_m2": 42381.00046006287,
+      "wall_heat_flux_w_m2": 45277.84241370066,
       "t_sat_c": 154.0,
-      "delta_t_onb_k": 2.4802263407331973,
-      "t_wall_onb_c": 156.4802263407332,
-      "chf_ratio": 0.16952400184025146,
+      "delta_t_onb_k": 2.5580726702698406,
+      "t_wall_onb_c": 156.55807267026984,
+      "chf_ratio": 0.18111136965480262,
       "violations": [],
       "passed": true
     },
@@ -825,7 +819,114 @@
         "Wall heat flux 156.8 kW/m^2 >= 50% CHF limit (250.0 kW/m^2)."
       ],
       "passed": false
-    }
+    },
+    "duty_cycle_lut_currents": [
+      {
+        "point_id": "OP1_LAUNCH_EXIT",
+        "speed_rpm": 8000.0,
+        "torque_nm": 415.0,
+        "mode": "drive",
+        "weight": 0.08,
+        "i_d_pk_a": -106.1367278561008,
+        "i_q_pk_a": 480.638156842026,
+        "i_phase_pk_a": 492.2174751189762,
+        "i_phase_rms_a": 348.0503144751488,
+        "v_ph_req_pk_v": 328.3120476873323,
+        "regime": "FW",
+        "feasible": true
+      },
+      {
+        "point_id": "OP2_RACE_ACCEL",
+        "speed_rpm": 13000.0,
+        "torque_nm": 190.0,
+        "mode": "drive",
+        "weight": 0.2,
+        "i_d_pk_a": -147.44944154692482,
+        "i_q_pk_a": 211.93757999113797,
+        "i_phase_pk_a": 258.18380201902676,
+        "i_phase_rms_a": 182.56351720017884,
+        "v_ph_req_pk_v": 339.81823368372534,
+        "regime": "FW",
+        "feasible": true
+      },
+      {
+        "point_id": "OP3_CRUISE_EM",
+        "speed_rpm": 16500.0,
+        "torque_nm": 65.0,
+        "mode": "drive",
+        "weight": 0.27,
+        "i_d_pk_a": -160.212718947342,
+        "i_q_pk_a": 72.88503147080338,
+        "i_phase_pk_a": 176.0123379908352,
+        "i_phase_rms_a": 124.45951776581813,
+        "v_ph_req_pk_v": 339.03725342002343,
+        "regime": "FW",
+        "feasible": true
+      },
+      {
+        "point_id": "OP4_TOP_SPEED_FW",
+        "speed_rpm": 21000.0,
+        "torque_nm": 135.0,
+        "mode": "drive",
+        "weight": 0.05,
+        "i_d_pk_a": -274.0745883879058,
+        "i_q_pk_a": 151.47995019968815,
+        "i_phase_pk_a": 313.1502120588456,
+        "i_phase_rms_a": 221.4306384768151,
+        "v_ph_req_pk_v": 339.4303907610889,
+        "regime": "FW",
+        "feasible": true
+      },
+      {
+        "point_id": "OP5_PEAK_REGEN",
+        "speed_rpm": 14500.0,
+        "torque_nm": -230.0,
+        "mode": "regen",
+        "weight": 0.14,
+        "i_d_pk_a": -224.02910594942796,
+        "i_q_pk_a": -256.9449266136617,
+        "i_phase_pk_a": 340.89549076659847,
+        "i_phase_rms_a": 241.04951319697787,
+        "v_ph_req_pk_v": 339.4794083919843,
+        "regime": "FW",
+        "feasible": true
+      },
+      {
+        "point_id": "OP6_LIFT_REGEN",
+        "speed_rpm": 9500.0,
+        "torque_nm": -80.0,
+        "mode": "regen",
+        "weight": 0.26,
+        "i_d_pk_a": 0.0,
+        "i_q_pk_a": -90.01469324504752,
+        "i_phase_pk_a": 90.01469324504752,
+        "i_phase_rms_a": 63.65000000000001,
+        "v_ph_req_pk_v": 302.1812709698679,
+        "regime": "MTPA",
+        "feasible": true
+      }
+    ]
+  },
+  "peak_torque_saturation": {
+    "flux_density_source": "fea",
+    "flux_density_operating_point": "peak_torque",
+    "flux_density_torque_nm": 453.6110973375753,
+    "flux_density_current_arms": 379.83193158290413,
+    "flux_density_speed_rpm": 7500.0,
+    "flux_density_magnet_temp_c": 200.0,
+    "i_d_pk_a": -132.33503409906237,
+    "i_q_pk_a": 520.6073676485956,
+    "stator_tooth_b_steel_t": 2.1981124034145676,
+    "stator_yoke_b_steel_t": 2.27671256670875,
+    "b_tooth_bulk_t": 2.1981124034145676,
+    "b_yoke_bulk_t": 2.27671256670875,
+    "b_tooth_single_elem_max_t": 2.3129510769280515,
+    "b_yoke_single_elem_max_t": 2.372714126751885,
+    "worst_tooth_step_index": 0,
+    "worst_yoke_step_index": 0,
+    "n_tooth_elements_used": 9959,
+    "n_yoke_elements_used": 3446,
+    "n_yoke_bins_used": 45
   },
   "demag_knees": {
     "hot_200c": {
